@@ -68,6 +68,32 @@ class SQLWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 400)
         worker._get_sql_primary.assert_not_called()
 
+    async def test_plinko_mutations_require_a_draw_operator_and_route_to_sql(self):
+        paths = ('/api/plinko/start', '/api/plinko/drop')
+        for role, expected in (('lucky_draw_operator', 200), ('checkin_staff', 403)):
+            worker = self.worker()
+            primary = SimpleNamespace(handle=AsyncMock(return_value={'status': 200, 'headers': [], 'body': b'{}'}))
+            worker._get_sql_primary = Mock(return_value=primary)
+            token, profile = self.module.app.sign_session(role, worker.config)
+            for path in paths:
+                with self.subTest(role=role, path=path):
+                    incoming = request(path, headers={
+                        'X-EventDesk-Operation-Id': 'c8a94140-e19e-4c9f-8a23-dfc6f8a8ac04',
+                        'Cookie': 'party_session=' + token, 'X-CSRF-Token': profile['csrf'],
+                        'Content-Type': 'application/json'}, method='POST',
+                        body=SimpleNamespace(getReader=lambda: Reader([b'{}'])))
+                    self.assertEqual((await worker.fetch(incoming)).status, expected)
+            self.assertEqual([call.args[0]['path'] for call in primary.handle.await_args_list],
+                             list(paths) if expected == 200 else [])
+
+    async def test_sql_fallback_does_not_show_stale_plinko_results(self):
+        worker = self.worker()
+        worker._fetch_sqlite = AsyncMock()
+        response = await worker._fallback_event({'path': '/api/plinko?prize_id=1', 'method': 'GET'}, None)
+        self.assertEqual(response['status'], 503)
+        self.assertIn(b'Plinko', response['body'])
+        worker._fetch_sqlite.assert_not_awaited()
+
     async def test_sql_transport_preserves_config_rejection_as_protocol_failure(self):
         worker = self.worker(PHOTO_PILOT_ACCESS_TOKEN='Synthetic-event-gateway-token-0123456789',
             PHOTO_PILOT=SimpleNamespace(fetch=AsyncMock(return_value=SimpleNamespace(status=401,

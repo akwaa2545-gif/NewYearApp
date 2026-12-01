@@ -127,6 +127,10 @@ window.EventDeskProjectorAudio = (() => {
         if (roll) ramp(roll.playbackRate, 1.29, .42);
         if (context) ramp(duckGain.gain, .08, .15);
       }
+      lockDigit(index);
+    }
+
+    function lockDigit(index) {
       const chime = play('lock', effectsGain, {rate:2 ** ((index + (index === 6 ? 3 : 0)) / 12)});
       if (chime) {
         cues.add(chime);
@@ -185,7 +189,7 @@ window.EventDeskProjectorAudio = (() => {
       ramp(effectsGain.gain, volumes.effects, .045);
     }
 
-    return {open, close, unlock, toggle, reloadVolumes, startDraw, reelTick, finishDraw, celebrate, reset};
+    return {open, close, unlock, toggle, reloadVolumes, startDraw, reelTick, lockDigit, finishDraw, celebrate, reset};
   }
 
   return {create, readVolumes, saveVolumes, volumeKey};

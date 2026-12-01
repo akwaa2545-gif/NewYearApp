@@ -82,6 +82,35 @@ class EventBackendTests(unittest.TestCase):
         with self.store.transaction() as tx:
             self.assertEqual(tx.db.execute('SELECT COUNT(*) FROM staff_sessions').fetchone()[0], 1)
 
+    def test_plinko_mutations_share_event_receipts_and_replication(self):
+        with patch.object(app, 'DB_PATH', self.path):
+            for name in ['Special Gift from MD'] + [f'Synthetic prize {number}' for number in range(1, 10)]:
+                app.save_prize({'name': name}, 'test')
+            watch = app.save_prize({'name': 'Apple Watch Series 12 GPS'}, 'test')['id']
+        cookie, csrf = self.staff()
+        headers = [('Cookie', cookie), ('X-CSRF-Token', csrf)]
+        checkin = self.engine.handle(self.command('/api/scan/checkin', data={'code': '0000123'}, headers=headers))
+        self.assertEqual(checkin['status'], 200)
+        start = self.engine.handle(self.command('/api/plinko/start', data={'prize_id': watch},
+                                                headers=headers, after_revision=checkin['revision']))
+        self.assertEqual(start['status'], 200)
+        draw = json.loads(base64.b64decode(start['body_base64']))['draw']
+        self.assertIn('plinko_draws', {change['table'] for batch in start['changes'] for change in batch['changes']})
+        command = self.command('/api/plinko/drop', data={'draw_id': draw['id'], 'round': draw['round']},
+                               headers=headers, after_revision=start['revision'])
+        result = self.engine.handle(command)
+        self.assertEqual(result['status'], 200)
+        completed = json.loads(base64.b64decode(result['body_base64']))['draw']
+        self.assertEqual(completed['winner']['employee_id'], '0000123')
+        replay = self.engine.handle({**command, 'after_revision': result['revision']})
+        self.assertTrue(replay['receipt_found'])
+        self.assertEqual(replay['body_base64'], result['body_base64'])
+        refresh = self.engine.handle(self.command('/api/plinko', method='GET', headers=headers,
+                                                   after_revision=result['revision']))
+        self.assertEqual(refresh['body_base64'], result['body_base64'])
+        with self.store.transaction() as tx:
+            self.assertEqual(tx.db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 1)
+
     def test_sql_only_get_and_post_do_not_read_replication(self):
         from photo_api.event_store import EventTransaction
         with patch.object(EventTransaction, 'replication', side_effect=AssertionError('Replica unavailable')) as replica:

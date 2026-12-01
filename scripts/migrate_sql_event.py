@@ -147,7 +147,7 @@ def _read_sqlite(path):
                 raise MigrationError('The SQLite source failed its integrity check.')
             names = {row[0] for row in backup.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             missing = set(TABLES) - names
-            if missing - {'_eventdesk_projector_images'}:
+            if missing - {'_eventdesk_projector_images', 'plinko_draws'}:
                 raise MigrationError('The SQLite export is missing event tables.')
             tables = {}
             for table, metadata in TABLES.items():

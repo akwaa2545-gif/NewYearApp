@@ -57,18 +57,22 @@ function updateDrawAvailability() {
   const busy = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering || state.prizeImageUploading || status?.offline === true
     || Boolean(phase && ['preparing','spinning','winner_selected'].includes(phase));
   const selectedPrize = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
+  const plinko = isStaffPlinko(selectedPrize);
   if (button) {
     button.disabled = busy || !selectedPrize;
-    button.textContent = status?.uncertain ? 'Retry same draw' : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
+    button.textContent = status?.uncertain ? 'Retry same draw' : plinko ? 'Open Plinko'
+      : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
   }
   document.querySelectorAll('.reward-card-tile').forEach(card => {
-    card.disabled = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering;
+    card.disabled = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering
+      || staffProjectorState?.plinko_active === true;
   });
   const nextButton = $('readyNextDraw');
-  if (nextButton) nextButton.disabled = busy || status?.uncertain === true || !nextSelectablePrize();
+  if (nextButton) nextButton.disabled = busy || staffProjectorState?.plinko_active === true
+    || status?.uncertain === true || !nextSelectablePrize();
   const clearButton = $('selectedPrizeClear');
   clearButton.hidden = !selectedPrize;
-  clearButton.disabled = busy;
+  clearButton.disabled = busy || staffProjectorState?.plinko_active === true;
   const pending = selectedPrize && rewardData.drafts.find(draft => Number(draft.source_id) === Number(selectedPrize.id));
   $('selectedPrizeAdd').disabled = state.drawing || state.winnerHistorySaving || state.rewardReordering;
   $('selectedPrizeEdit').disabled = !selectedPrize || state.drawing || state.winnerHistorySaving || state.rewardReordering;
@@ -1545,6 +1549,11 @@ function createWorkspace(hostId, mode) {
   state.workspaces[mode] = workspace;
 }
 
+function isStaffPlinko(prize) {
+  return prize != null && staffProjectorState?.plinko_prize_id != null
+    && String(prize.id) === String(staffProjectorState.plinko_prize_id);
+}
+
 async function drawWinner(event) {
   event.preventDefault();
   if (state.drawing) return;
@@ -1554,6 +1563,10 @@ async function drawWinner(event) {
       && !window.EventDeskStorage?.current().uncertain) return;
   const selected = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   if (!selected) return;
+  if (isStaffPlinko(selected) && !window.EventDeskStorage?.current().uncertain) {
+    openProjectorWindow(selected.id);
+    return;
+  }
   let prizeId = selected.id;
   let prize = selected.name;
   let round = $('roundInput').value.trim();
@@ -1798,14 +1811,17 @@ function bindProjectorVolumes() {
   window.addEventListener('storage', event => { if (event.key === audio.volumeKey) update(); });
 }
 
-function openProjectorWindow() {
+function openProjectorWindow(plinkoPrizeId) {
+  const plinko = typeof plinkoPrizeId === 'number' || typeof plinkoPrizeId === 'string';
   if (projectorPopup && !projectorPopup.closed) {
+    if (plinko) projectorPopup.postMessage({type:'eventdesk-open-plinko', prizeId:plinkoPrizeId}, location.origin);
     projectorPopup.focus();
     setProjectorButtonState('open');
     return;
   }
   setProjectorButtonState('opening');
-  const projector = window.open('/projector?intro=1', 'eventdesk-projector');
+  const url = plinko ? `/projector?plinko=${encodeURIComponent(plinkoPrizeId)}` : '/projector?intro=1';
+  const projector = window.open(url, 'eventdesk-projector');
   if (!projector) {
     setProjectorButtonState('closed');
     toast('Allow pop-ups to open the screen.', 'error');

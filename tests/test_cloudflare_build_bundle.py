@@ -24,7 +24,8 @@ class BuildBundleTests(unittest.TestCase):
         (self.root / 'cloudflare' / 'worker.py').write_text('ENTRYPOINT = True\n', encoding='utf-8')
         for name in ('__init__.py', 'crypto_compat.py', 'handler_adapter.py',
                      'hosted_storage.py', 'qr_image.py', 'sqlite_adapter.py',
-                     'event_primary.py', 'event_runtime.py', 'event_policy.py', 'replica.py', 'sql_online.py'):
+                     'event_primary.py', 'event_runtime.py', 'event_policy.py', 'replica.py', 'sql_online.py',
+                     'direct_api.py', 'read_proxy.py'):
             (self.root / 'cloudflare' / name).write_text('RUNTIME_ADAPTER = True\n', encoding='utf-8')
         metadata = self.root / 'eventdesk_storage'
         metadata.mkdir()
@@ -69,6 +70,8 @@ class BuildBundleTests(unittest.TestCase):
             self.assertNotIn('cloudflare/credentials.py', names)
             self.assertIn('cloudflare/event_runtime.py', names)
             self.assertIn('cloudflare/sql_online.py', names)
+            self.assertIn('cloudflare/direct_api.py', names)
+            self.assertIn('cloudflare/read_proxy.py', names)
             self.assertIn('eventdesk_storage/table_catalog.json', names)
             self.assertNotIn('eventdesk_storage/connection.py', names)
             self.assertFalse(any(secret.encode() in archive.read(name) for name in names))
@@ -106,6 +109,10 @@ class BuildBundleTests(unittest.TestCase):
             self.build()
         expected = {
             'projector-audio.js': 'text/javascript; charset=utf-8',
+            'plinko-board.js': 'text/javascript; charset=utf-8',
+            'plinko.css': 'text/css',
+            'plinko-stage.js': 'text/javascript; charset=utf-8',
+            'plinko-stage.css': 'text/css',
             'assets/lucky-draw-2027-title.png': 'image/png',
             'assets/prize-rank-ribbon.png': 'image/png',
             'assets/md-best-prize-medal.png': 'image/png',

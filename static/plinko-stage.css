@@ -1,0 +1,150 @@
+.plinko-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.plinko-stage button { pointer-events: auto; }
+.plinko-stage button:disabled { opacity: .64; cursor: default; }
+.plinko-stage button:focus-visible { outline: 2px solid #fff3b9; outline-offset: 3px; }
+
+.is-plinko-view .prize-track {
+  transition: translate 550ms cubic-bezier(.45,0,.2,1);
+}
+
+.is-plinko-playing .prize-track { translate: -26cqw; }
+
+.plinko-prize-base {
+  position: absolute;
+  left: 23.6%;
+  top: 61.2%;
+  width: 21.4%;
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.plinko-prize-base .poster-prize-base { position: static; width: 100%; }
+.is-plinko-playing .plinko-prize-base { opacity: 1; }
+.is-plinko-playing .prize-viewport { z-index: 1; pointer-events: none; }
+
+.plinko-machine {
+  position: absolute;
+  z-index: 2;
+  top: 29%;
+  left: 65%;
+  width: min(38cqw, 63cqh);
+  opacity: 0;
+  translate: 65cqw 0;
+  transform: translateX(-50%);
+  visibility: hidden;
+  transition: opacity 550ms ease, translate 550ms cubic-bezier(.45,0,.2,1), visibility 550ms;
+}
+
+.is-plinko-playing .plinko-machine {
+  opacity: 1;
+  translate: 0;
+  visibility: visible;
+  @starting-style {
+    opacity: 0;
+    translate: 65cqw 0;
+  }
+}
+
+.plinko-drop, .plinko-start {
+  border: 1px solid #fff0a0;
+  box-shadow: inset 0 1px #fffade, 0 .27cqh .55cqh #24143370;
+  background: linear-gradient(#fff2b3, #f5c85e 50%, #aa640d 52%, #f4bc45);
+  color: #092653;
+  font: 800 clamp(15px, 2.35cqh, 26px)/1 Cinzel, Georgia, serif;
+  padding: 1.25cqh 2cqw;
+}
+
+.plinko-drop { margin-top: 1.3cqh; }
+.plinko-start { position: absolute; top: 72%; left: 50%; translate: -50% 0; }
+
+.plinko-progress {
+  position: absolute;
+  z-index: 2;
+  top: 80%;
+  left: 50%;
+  width: 56%;
+  translate: -50% 0;
+  transition: left 550ms cubic-bezier(.45,0,.2,1), top 550ms cubic-bezier(.45,0,.2,1);
+}
+
+.is-plinko-playing .plinko-progress { left: 23.5%; top: 72.5%; width: 37%; }
+.is-plinko-winner .plinko-progress { top: 71.5%; }
+.plinko-id { display: flex; justify-content: center; gap: .42cqw; }
+
+.plinko-id-digit {
+  display: grid;
+  place-items: center;
+  width: min(4.7cqw, 6.9cqh);
+  height: min(5.1cqw, 7.5cqh);
+  min-width: 0;
+  border: 1px solid #efb844;
+  border-radius: .72cqh;
+  background: linear-gradient(#082b66, #12529a 44%, #061d48);
+  box-shadow: inset 0 0 .65cqh #031536, 0 .18cqh .3cqh #7750218a;
+  color: #ffe293;
+  font: 800 min(2.75cqw, 4.1cqh)/1 Cinzel, Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.plinko-id-digit:not(.is-filled) { color: #c0dbf7; }
+
+.plinko-message, .plinko-remaining {
+  width: fit-content;
+  margin: .7cqh auto 0;
+  padding: .28em .75em;
+  border-radius: .65cqh;
+  background: #091f47ed;
+  color: #fff1ba;
+  font-size: clamp(12px, 1.7cqh, 20px);
+  font-weight: 650;
+}
+
+.plinko-message:empty { display: none; }
+
+.plinko-winner {
+  display: grid;
+  gap: .25cqh;
+  width: fit-content;
+  max-width: 100%;
+  margin: .85cqh auto 0;
+  padding: .9cqh 2.2cqw;
+  border: 1px solid #ffcf63;
+  border-radius: 1.2cqh;
+  background: linear-gradient(#0c4285, #061d48);
+  box-shadow: inset 0 0 .7cqh #071a3d, 0 0 1.2cqh #f6c55a70;
+  color: white;
+  font: 600 clamp(13px, 2.1cqh, 26px)/1.25 Pridi, Georgia, serif;
+  overflow-wrap: anywhere;
+  animation: reveal-winner-panel 550ms ease-out;
+}
+
+.plinko-winner strong {
+  color: #ffe191;
+  font: 700 clamp(18px, 3.6cqh, 42px)/1.17 Cinzel, Pridi, Georgia, serif;
+}
+
+.plinko-flying-digit {
+  position: fixed;
+  z-index: 10;
+  top: var(--digit-top);
+  left: var(--digit-left);
+  padding: .13em .32em;
+  border: 1px solid #fff2a7;
+  border-radius: .19em;
+  background: linear-gradient(#ffedb2, #edaa25);
+  box-shadow: 0 0 .38em #ffd25f;
+  color: #092653;
+  font: 800 clamp(18px, 3.7vh, 42px)/1 Cinzel, Georgia, serif;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-plinko-view .prize-track, .plinko-prize-base, .plinko-machine, .plinko-progress { transition: none; }
+  .plinko-winner { animation: none; }
+}

@@ -20,10 +20,15 @@ RUNTIME_FILES = (
     '__init__.py', 'crypto_compat.py', 'handler_adapter.py', 'hosted_storage.py',
     'qr_image.py', 'sqlite_adapter.py',
     'event_primary.py', 'event_runtime.py', 'event_policy.py', 'replica.py', 'sql_online.py',
+    'direct_api.py', 'read_proxy.py',
 )
 PACKAGES = ('qrcode', 'openpyxl', 'et_xmlfile')
 PROJECTOR_ASSETS = (
     'projector-audio.js',
+    'plinko-board.js',
+    'plinko.css',
+    'plinko-stage.js',
+    'plinko-stage.css',
     'assets/lucky-draw-2027-title.png',
     'assets/prize-rank-ribbon.png',
     'assets/md-best-prize-medal.png',

@@ -6,10 +6,14 @@
   <meta name="theme-color" content="#abd3f0">
   <title>Projector | EventDesk</title>
   <link rel="stylesheet" href="/static/projector.css">
+  <link rel="stylesheet" href="/static/plinko.css">
+  <link rel="stylesheet" href="/static/plinko-stage.css">
   <script defer src="/static/activity.js"></script>
   <script defer src="/static/storage-status.js"></script>
   <script defer src="/static/digit-draw.js"></script>
   <script defer src="/static/projector-audio.js"></script>
+  <script defer src="/static/plinko-board.js"></script>
+  <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
 <body data-theme="gold">
@@ -182,6 +186,24 @@
     </div>
 
     <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
+
+    <section id="plinkoStage" class="plinko-stage" aria-label="Plinko draw" hidden>
+      <div id="plinkoPrizeBase" class="plinko-prize-base" aria-hidden="true"></div>
+      <div id="plinkoMachine" class="plinko-machine" hidden>
+        <div id="plinkoBoard"></div>
+        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space">DROP BALL</button>
+      </div>
+      <div class="plinko-progress">
+        <div id="plinkoId" class="plinko-id" aria-label="Employee ID"></div>
+        <p id="plinkoRemaining" class="plinko-remaining"></p>
+        <div id="plinkoWinner" class="plinko-winner" aria-live="polite" hidden>
+          <strong id="plinkoWinnerName"></strong>
+          <span id="plinkoWinnerDepartment"></span>
+        </div>
+        <p id="plinkoMessage" class="plinko-message" role="status"></p>
+      </div>
+      <button id="plinkoStart" class="projector-tool primary-tool plinko-start" type="button">Start</button>
+    </section>
 
     <section id="drawStage" class="projector-stage" hidden>
       <div class="id-draw-wrap">

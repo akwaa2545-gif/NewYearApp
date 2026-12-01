@@ -38,6 +38,11 @@ class EventMigrationValidationTests(unittest.TestCase):
         self.assertEqual(summarize(load_source(path)), summary)
         self.assertNotIn('\u54e1\u5de5', json.dumps(summary))
 
+    def test_pre_plinko_sqlite_backup_has_no_game_history(self):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('DROP TABLE plinko_draws')
+        self.assertEqual(load_source(self.path)['tables']['plinko_draws'], [])
+
     def test_partial_duplicate_and_bad_foreign_key_sources_are_rejected(self):
         source = load_source(self.path)
         partial = {**source, 'tables': {key: value for key, value in source['tables'].items() if key != 'audit_logs'}}

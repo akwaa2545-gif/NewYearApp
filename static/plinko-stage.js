@@ -1,0 +1,277 @@
+(function (global) {
+'use strict';
+
+// The stage presents server decisions. It does not choose digits or candidates.
+global.EventDeskPlinkoStage = Object.freeze({create});
+
+function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
+  const element = id => document.getElementById(id);
+  const stage = element('plinkoStage'), machine = element('plinkoMachine');
+  const drop = element('plinkoDrop'), start = element('plinkoStart');
+  const progress = element('plinkoId'), message = element('plinkoMessage');
+  const board = window.EventDeskPlinkoBoard.create(element('plinkoBoard'));
+  const storage = window.EventDeskStorage;
+  const commandKey = 'eventdesk-plinko-pending-command';
+  let draw = null, canStart = false, startMessage = '', prizeId = null, selected = false, settled = false;
+  let showId = true, working = false, syncing = false, hasPlayed = false, slotKey = '', mutation = 0;
+  let pending = readPending();
+
+  function readPending() {
+    try {
+      const command = JSON.parse(sessionStorage.getItem(commandKey));
+      if (['start', 'drop'].includes(command?.action) && command.body) return command;
+    } catch (_) { /* Requests remain idempotent without session storage. */ }
+    return null;
+  }
+
+  function savePending(command) {
+    pending = command;
+    try {
+      if (command) sessionStorage.setItem(commandKey, JSON.stringify(command));
+      else sessionStorage.removeItem(commandKey);
+    } catch (_) { /* In-memory retries still work. */ }
+  }
+
+  function pause(ms) {
+    return reducedMotion.matches ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function renderDigits(prefix, length) {
+    if (progress.children.length !== length) {
+      progress.replaceChildren(...Array.from({length}, () => {
+        const digit = document.createElement('span');
+        digit.className = 'plinko-id-digit';
+        return digit;
+      }));
+    }
+    Array.from(progress.children).forEach((digit, index) => {
+      const value = prefix[index] ?? '–';
+      if (digit.textContent !== value) digit.textContent = value;
+      digit.classList.toggle('is-filled', index < prefix.length);
+    });
+    if (progress.hidden) progress.removeAttribute('aria-label');
+    else progress.setAttribute('aria-label', prefix ? `Employee ID ${prefix}` : 'Employee ID');
+  }
+
+  function display() {
+    const visible = selected && settled;
+    const active = draw?.status === 'active';
+    const completed = draw?.status === 'completed' && Boolean(draw.winner);
+    const playing = selected && active;
+    if (visible && active) hasPlayed = true;
+    document.getElementById('presentation').classList.toggle('is-plinko-playing', playing);
+    stage.hidden = !visible;
+    stage.classList.toggle('is-plinko-playing', playing);
+    stage.classList.toggle('is-plinko-winner', completed);
+    machine.hidden = !visible || (!active && !hasPlayed);
+    start.hidden = active || completed || pending?.action === 'drop';
+    start.disabled = working || !storage || prizeId == null || (!canStart && !pending);
+    drop.disabled = !active || working || !storage;
+    const forced = draw?.slots?.length === 1;
+    drop.textContent = forced ? `CONFIRM ${draw.slots[0].digit}` : 'DROP BALL';
+    drop.title = forced ? 'Only one digit is possible in this round' : 'Drop ball (Spacebar)';
+    const remaining = element('plinkoRemaining');
+    remaining.hidden = !active;
+    if (active) {
+      remaining.textContent = `${draw.remaining_count.toLocaleString()} remaining · Digit ${draw.prefix.length + 1} of ${draw.id_length}`;
+    }
+    if (!working && !active && !completed && !pending) {
+      if (!message.textContent || message.dataset.availability === 'true') {
+        message.textContent = draw?.failure || startMessage;
+        message.dataset.availability = 'true';
+      }
+    } else if (message.dataset.availability === 'true') {
+      message.textContent = '';
+      delete message.dataset.availability;
+    }
+    const winner = element('plinkoWinner');
+    winner.hidden = !completed;
+    if (completed) {
+      element('plinkoWinnerName').textContent = draw.winner.name || 'Winner';
+      const department = element('plinkoWinnerDepartment');
+      department.textContent = draw.winner.department || '';
+      department.hidden = !department.textContent;
+    }
+    progress.hidden = !(active || (completed && showId));
+    renderDigits(draw?.prefix || '', draw?.id_length || 0);
+    if (active) {
+      const key = JSON.stringify([draw.id, draw.round, draw.slots]);
+      if (slotKey !== key) {
+        slotKey = key;
+        board.render(draw.slots);
+      }
+    } else slotKey = '';
+  }
+
+  function show({visible, ready, showEmployeeId}) {
+    if (!visible && selected) {
+      hasPlayed = false;
+      slotKey = '';
+      board.reset();
+      message.textContent = '';
+    }
+    selected = visible;
+    settled = ready;
+    showId = showEmployeeId;
+    display();
+  }
+
+  function accept(result) {
+    prizeId = result.prize_id;
+    canStart = result.can_start;
+    startMessage = result.start_message || '';
+    if (result.draw) {
+      if (!draw || result.draw.id !== draw.id || result.draw.round >= draw.round) draw = result.draw;
+    } else draw = null;
+  }
+
+  async function request(action, data) {
+    const path = `/api/plinko/${action}`, csrf = getCsrf();
+    const body = JSON.stringify(data);
+    const key = JSON.stringify([path, 'POST', body, csrf]);
+    if (!storage?.prepareOperation) throw new Error('Refresh this page before drawing.');
+    if (storage.current().offline) throw new Error('Reconnect to the server to continue this draw.');
+    const operationId = await storage.prepareOperation(key), observation = storage.beginRequest();
+    const wasUncertain = storage.current().uncertain;
+    savePending({action, body:data});
+    let response, result;
+    try {
+      response = await fetch(path, {method:'POST', credentials:'same-origin', body,
+        headers:{'Content-Type':'application/json', 'X-CSRF-Token':csrf, 'X-EventDesk-Operation-Id':operationId}});
+      result = await response.json();
+      const receipt = response.headers.get('X-EventDesk-Operation-Resolved');
+      if (!result || typeof result !== 'object' || (receipt && receipt !== operationId)
+          || (response.ok && (!result.draw || result.prize_id == null))
+          || (!response.ok && typeof result.error !== 'string' && typeof result.message !== 'string')) {
+        throw new Error('Invalid response');
+      }
+      if (response.ok || receipt === operationId || (response.status < 500 && !wasUncertain)) {
+        if (await storage.completeOperation(operationId) !== false) savePending(null);
+      } else storage.markUncertain(operationId, observation);
+      storage.update(response.headers, result, observation);
+    } catch (_) {
+      storage.markUncertain(operationId, observation);
+      throw new Error('Connection lost. Retry to confirm the same Plinko action.');
+    }
+    if (!response.ok) throw new Error(result.error || result.message);
+    return result;
+  }
+
+  function transfer(slot, index) {
+    const target = progress.children[index];
+    if (reducedMotion.matches || !slot?.animate || !target) return Promise.resolve();
+    const source = slot.getBoundingClientRect(), destination = target.getBoundingClientRect();
+    const digit = document.createElement('span');
+    digit.className = 'plinko-flying-digit';
+    digit.textContent = slot.textContent;
+    digit.style.setProperty('--digit-left', `${source.left + source.width / 2}px`);
+    digit.style.setProperty('--digit-top', `${source.top + source.height / 2}px`);
+    document.body.append(digit);
+    const movement = digit.animate([
+      {transform:'translate(-50%, -50%) scale(1)'},
+      {transform:`translate(calc(-50% + ${destination.left + destination.width / 2 - source.left - source.width / 2}px), calc(-50% + ${destination.top + destination.height / 2 - source.top - source.height / 2}px)) scale(.82)`}
+    ], {duration:360, easing:'cubic-bezier(.45,0,.2,1)'});
+    return movement.finished.catch(() => {}).finally(() => digit.remove());
+  }
+
+  async function act(action, body, replay = false) {
+    if (working || (!replay && !settled)) return;
+    mutation += 1;
+    working = true;
+    const before = draw;
+    message.textContent = '';
+    delete message.dataset.availability;
+    display();
+    onChange();
+    try {
+      const result = await request(action, body);
+      const next = result.draw;
+      const round = action === 'drop' && before?.id === next.id && before.round === body.round && next.round > body.round
+        ? next.rounds[body.round] : null;
+      if (round && selected && !replay) {
+        const forced = before.slots.length === 1;
+        if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
+        if (!forced) audio?.startDraw();
+        const slot = await board.play(round.selected_digit, {forced});
+        audio?.finishDraw();
+        audio?.lockDigit(Math.min(before.prefix.length, 6));
+        await transfer(slot, before.prefix.length);
+        if (next.remaining_count === 1 && next.prefix.length > before.prefix.length + 1) {
+          message.textContent = 'One employee remains. Confirming the remaining fixed digits.';
+          for (let length = before.prefix.length + 1; length <= next.prefix.length; length += 1) {
+            renderDigits(next.prefix.slice(0, length), next.id_length);
+            await pause(85);
+          }
+        }
+      }
+      accept(result);
+      if (draw?.status === 'active') {
+        hasPlayed = true;
+        display();
+        await pause(action === 'start' ? 560 : 270);
+      } else if (draw?.status === 'completed' && round && selected && !replay) {
+        display();
+        await pause(560);
+        onWinner();
+      }
+      if (draw?.status !== 'completed' || !round || replay) {
+        // Allow the metallic lock cue to finish before restoring music.
+        if (round && !replay) await pause(150);
+        audio?.reset();
+      }
+      message.textContent = '';
+    } catch (error) {
+      audio?.reset();
+      message.textContent = error.message || 'Unable to continue the draw.';
+    } finally {
+      working = false;
+      display();
+      onChange();
+    }
+  }
+
+  async function sync() {
+    if (syncing || working) return;
+    syncing = true;
+    try {
+      if (pending && !storage?.current().offline) await act(pending.action, pending.body, true);
+      if (pending || working) return;
+      const version = mutation;
+      const response = await fetch('/api/plinko', {credentials:'same-origin', cache:'no-store'});
+      if (!response.ok) throw new Error('unavailable');
+      if (working) return;
+      const result = await response.json();
+      if (!working && !pending && version === mutation) {
+        accept(result);
+        display();
+        onChange();
+      }
+    } catch (_) {
+      if (prizeId == null) {
+        startMessage = 'Reconnecting to Plinko…';
+        display();
+      }
+    }
+    finally { syncing = false; }
+  }
+
+  start.addEventListener('click', () => {
+    if (!selected || start.disabled || prizeId == null) return;
+    const command = pending || {action:'start', body:{prize_id:prizeId}};
+    void act(command.action, command.body);
+  });
+  function dropBall() {
+    if (!selected || drop.disabled || draw?.status !== 'active') return;
+    const command = pending || {action:'drop', body:{draw_id:draw.id, round:draw.round}};
+    void act(command.action, command.body);
+  }
+  drop.addEventListener('click', dropBall);
+  document.addEventListener('keydown', event => {
+    if (!selected || draw?.status !== 'active' || event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+        || event.target.closest?.('input, select, textarea, [contenteditable], a, button:not(#plinkoDrop)')) return;
+    event.preventDefault();
+    if (!event.repeat) dropBall();
+  });
+  return {show, sync, busy:() => working, draw:() => draw};
+}
+})(window);

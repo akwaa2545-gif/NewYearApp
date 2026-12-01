@@ -1,0 +1,219 @@
+from concurrent.futures import ThreadPoolExecutor
+import http.cookiejar
+import json
+from pathlib import Path
+import random
+import sqlite3
+from tempfile import TemporaryDirectory
+import threading
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import HTTPCookieProcessor, Request, build_opener
+
+import app
+from tests.temp_directory_cleanup import cleanup_test_directory
+from tests.test_app import test_config as fixture_config
+
+
+class PlinkoTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = TemporaryDirectory(dir=app.ROOT / 'data')
+        self.addCleanup(cleanup_test_directory, self.temp)
+        database = patch.object(app, 'DB_PATH', Path(self.temp.name) / 'test.db')
+        database.start()
+        self.addCleanup(database.stop)
+        app.init_db()
+        for name in ['Special Gift from MD'] + [f'Fixture reward {i}' for i in range(1, 10)]:
+            app.save_prize({'name': name}, 'test')
+        self.watch = app.save_prize({'name': 'Apple Watch Series 12 GPS'}, 'test')['id']
+
+    def employees(self, *ids):
+        app.import_employees([(code, f'Synthetic {index}', 'Rehearsal')
+                              for index, code in enumerate(ids)], 'test')
+
+    def check_in(self, *ids):
+        with app.db_connection() as db:
+            tokens = [db.execute('SELECT qr_token FROM employees WHERE employee_id=?', (code,)).fetchone()[0]
+                      for code in ids]
+        for token in tokens:
+            self.assertEqual(app.scan_action(token, 'checkin', 'test')[1], 'done')
+
+    def start(self):
+        return app.start_plinko_draw(self.watch, 'test')['draw']
+
+    def drop(self, draw):
+        return app.drop_plinko_ball(draw['id'], draw['round'], 'test')['draw']
+
+    def test_no_checked_in_employee_and_other_reward_unaffected(self):
+        self.employees('0100000')
+        self.assertEqual(app.get_plinko_state()['eligible_count'], 0)
+        with self.assertRaises(app.PlinkoError) as error:
+            self.start()
+        self.assertEqual(error.exception.code, 'no_eligible')
+        with self.assertRaises(app.PlinkoError):
+            app.start_plinko_draw(self.watch - 1, 'test')
+        self.check_in('0100000')
+        self.assertEqual(app.draw_configured_prize(self.watch - 1, 'test')[1], 'drawn')
+        self.assertEqual(app.draw_configured_prize(self.watch, 'test')[1], 'plinko_required')
+
+    def test_unique_checked_in_snapshot_dynamic_slots_and_refresh(self):
+        codes = ('0100000', '0900000', '1000000', '2000000', '9900000')
+        self.employees(*codes)
+        with app.db_connection() as db, self.assertRaises(sqlite3.IntegrityError):
+            db.execute("INSERT INTO employees(employee_id,name,qr_token) VALUES ('0100000','Duplicate','duplicate-token')")
+        self.check_in(*codes[:-1])
+        original = self.start()
+        self.assertEqual(original['eligible_count'], 4)
+        self.assertEqual(original['slots'], [
+            {'digit': '0', 'count': 2, 'probability': .5},
+            {'digit': '1', 'count': 1, 'probability': .25},
+            {'digit': '2', 'count': 1, 'probability': .25},
+        ])
+        self.check_in('9900000')
+        self.assertEqual(self.start(), original)
+        with patch.object(app.secrets, 'randbelow', return_value=0):
+            second = self.drop(original)
+            self.assertEqual(self.drop(original), second)
+            self.assertEqual(app.get_plinko_state()['draw'], second)
+            self.assertEqual([slot['digit'] for slot in second['slots']], ['1', '9'])
+            completed = self.drop(second)
+        self.assertEqual(completed['prefix'], '0100000')
+        self.assertEqual(completed['winner']['employee_id'], '0100000')
+        self.assertEqual(completed['status'], 'completed')
+        self.assertTrue(all(round_['forced'] for round_ in completed['rounds'][2:]))
+        self.assertEqual(completed, app.get_plinko_state()['draw'])
+        self.assertEqual(completed, self.drop(second))
+        self.assertEqual(completed, self.start())
+        with app.db_connection() as db:
+            history = db.execute('SELECT * FROM plinko_draws').fetchone()
+            self.assertEqual(len(json.loads(history['candidates_json'])), 4)
+            self.assertEqual(len(json.loads(history['rounds_json'])), 7)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 1)
+
+    def test_single_eligible_employee_forces_digits_and_concurrent_retries(self):
+        self.employees('0012345')
+        self.check_in('0012345')
+        started = self.start()
+        with patch.object(app.secrets, 'randbelow', side_effect=AssertionError('A fixed digit is not random')):
+            with ThreadPoolExecutor(max_workers=4) as executor:
+                results = list(executor.map(lambda _: self.drop(started), range(4)))
+        self.assertTrue(all(result == results[0] for result in results))
+        self.assertEqual(results[0]['prefix'], '0012345')
+        self.assertEqual(results[0]['winner']['department'], 'Rehearsal')
+        self.assertTrue(all(round_['forced'] for round_ in results[0]['rounds']))
+
+    def test_existing_exclusions_and_overlap(self):
+        self.employees('0010000', '0100000', '1000000')
+        self.check_in('0010000')
+        awarded = app.draw_configured_prize(self.watch - 1, 'test')[0]
+        self.assertTrue(awarded)
+        with app.db_connection() as db:
+            app.set_projector_state(db, 'winner_announced', 'test', awarded)
+        self.check_in('0100000', '1000000')
+        with app.db_connection() as db:
+            db.execute("UPDATE employees SET checked_in_at=NULL WHERE employee_id='0100000'")
+        started = self.start()
+        self.assertEqual(started['eligible_count'], 2)
+        self.assertEqual([slot['digit'] for slot in started['slots']], ['0', '1'])
+        self.assertEqual(app.draw_configured_prize(self.watch - 1, 'test')[1], 'draw_in_progress')
+        with self.assertRaisesRegex(app.PlinkoError, 'in progress'):
+            app.draw_winner('Legacy reward', 'test')
+
+    def test_statistical_fairness_over_uneven_prefix_tree(self):
+        candidates = {code: position for position, code in enumerate(
+            ('0000000', '0100000', '1000000', '1100000', '1110000', '1120000', '2000000'))}
+        rng = random.Random(2027)
+        wins = dict.fromkeys(candidates, 0)
+        with patch.object(app.secrets, 'randbelow', side_effect=rng.randrange):
+            for _ in range(14000):
+                prefix = ''
+                while len(prefix) < 7:
+                    slots = app.plinko_slots([code for code in candidates if code.startswith(prefix)], len(prefix))
+                    prefix += app.choose_plinko_digit(slots)
+                wins[prefix] += 1
+        for total in wins.values():
+            self.assertLess(abs(total - 2000), 160, wins)
+
+    def test_revoked_checkin_blocks_award_and_next_snapshot_includes_new_arrival(self):
+        self.employees('0100000', '2000000')
+        self.check_in('0100000')
+        first = self.start()
+        self.check_in('2000000')
+        app.remove_attendance({'scope': 'one', 'employee_id': '0100000', 'reason': 'Correction',
+                               'confirmation': 'REMOVE', 'expected_count': 2}, 'test')
+        blocked = self.drop(first)
+        self.assertEqual(blocked['status'], 'blocked')
+        self.assertIsNone(blocked['winner'])
+        self.assertEqual(self.drop(first), blocked)
+        second = self.start()
+        self.assertNotEqual(second['id'], first['id'])
+        self.assertEqual(self.drop(second)['winner']['employee_id'], '2000000')
+
+    def test_existing_id_display_setting_and_invalid_format_are_respected(self):
+        self.employees('STAFF-ONE', '0100000')
+        self.check_in('STAFF-ONE', '0100000')
+        with self.assertRaises(app.PlinkoError) as error:
+            self.start()
+        self.assertEqual(error.exception.code, 'unsupported_employee_id')
+        app.update_settings({'projector_show_employee_id': False}, 'test')
+        self.assertFalse(app.get_plinko_state()['can_start'])
+        with self.assertRaises(app.PlinkoError) as error:
+            self.start()
+        self.assertEqual(error.exception.code, 'employee_ids_hidden')
+
+    def test_an_existing_watch_award_prevents_an_extra_award(self):
+        self.employees('0100000', '2000000')
+        self.check_in('0100000', '2000000')
+        with app.db_connection() as db:
+            legacy, _ = app._draw_with_db(db, None, 'test', prize_id=self.watch)
+            app.set_projector_state(db, 'winner_announced', 'test', legacy)
+        self.assertFalse(app.get_plinko_state()['can_start'])
+        self.assertIn('fully drawn', app.get_plinko_state()['start_message'])
+        with self.assertRaises(app.PlinkoError) as error:
+            self.start()
+        self.assertEqual(error.exception.code, 'prize_exhausted')
+
+    def test_http_endpoints_require_session_and_csrf_and_recover_after_reopen(self):
+        self.employees('0100000')
+        self.check_in('0100000')
+        server = app.make_server('127.0.0.1', 0, fixture_config())
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        client = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+        def request(path, data=None, csrf=None):
+            headers = {'Content-Type': 'application/json'}
+            if csrf:
+                headers['X-CSRF-Token'] = csrf
+            req = Request(f'http://127.0.0.1:{server.server_port}' + path,
+                          data=json.dumps(data).encode() if data is not None else None, headers=headers)
+            try:
+                with client.open(req, timeout=4) as response:
+                    return response.status, json.load(response)
+            except HTTPError as error:
+                return error.code, json.load(error)
+
+        self.assertEqual(request('/api/plinko')[0], 401)
+        status, user = request('/api/login', {'password': 'safestaffpass'})
+        self.assertEqual(status, 200)
+        self.assertEqual(request('/api/plinko/start', {'prize_id': self.watch})[0], 403)
+        csrf = user['csrf']
+        self.assertEqual(request('/api/draw', {'prize_id': self.watch}, csrf)[1]['code'], 'plinko_required')
+        status, state = request('/api/plinko/start', {'prize_id': self.watch}, csrf)
+        self.assertEqual(status, 200)
+        self.assertEqual(request('/api/plinko')[1], state)
+        self.assertTrue(request('/api/projector/state')[1]['plinko_active'])
+        active = state['draw']
+        status, completed = request('/api/plinko/drop', {'draw_id': active['id'], 'round': 0}, csrf)
+        self.assertEqual(status, 200)
+        self.assertEqual(completed['draw']['winner']['employee_id'], '0100000')
+        self.assertEqual(request('/api/plinko')[1], completed)
+        self.assertEqual(request('/api/projector/state')[1]['phase'], 'winner_announced')
+
+
+if __name__ == '__main__':
+    unittest.main()

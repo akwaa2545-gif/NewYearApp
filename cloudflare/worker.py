@@ -450,6 +450,10 @@ class EventDesk(DurableObject):
 
     async def _fallback_event(self, envelope, queue_kind):
         path = envelope['path'].split('?', 1)[0]
+        if path == '/api/plinko':
+            return {'status': 503, 'headers': [('Content-Type', 'application/json; charset=utf-8'),
+                                               ('Cache-Control', 'no-store')],
+                    'body': b'{"error":"Plinko results are unavailable until SQL reconnects."}'}
         if path.startswith('/api/employee-photo/'):
             return {'status': 503, 'headers': [('Content-Type', 'application/json')],
                     'body': b'{"error":"Photo unavailable."}'}

@@ -8,7 +8,7 @@ except ModuleNotFoundError as error:
     if error.name != 'sqlglot':
         raise
     compile_sql = None
-from eventdesk_storage.schema import TABLES, validate_schema
+from eventdesk_storage.schema import TABLES, schema_statements, validate_schema
 
 
 @unittest.skipUnless(compile_sql, 'Install the optional SQL Server backend dependencies.')
@@ -34,6 +34,20 @@ class SqlServerCompilerTests(unittest.TestCase):
         second = compile_sql('SELECT name FROM employees WHERE employee_id=?', ('second',))
         self.assertEqual(first.parameters, ('first',))
         self.assertEqual(second.parameters, ('second',))
+
+    def test_plinko_queries_bind_the_application_generated_id(self):
+        identity = '9fdccdf6-30ad-45f0-bbac-b6daea1ddc57'
+        snapshot = '[[1,"0000001"]]'
+        inserted = compile_sql(
+            "INSERT INTO plinko_draws(id,prize_id,started_at,status,candidates_json) VALUES (?,?,?,'active',?)",
+            (identity, 4, '2027-01-01T00:00:00+00:00', snapshot))
+        self.assertIn('OUTPUT INSERTED.[id]', inserted.sql.replace('OUTPUT [INSERTED]', 'OUTPUT INSERTED'))
+        self.assertEqual(inserted.parameters, (identity, 4, '2027-01-01T00:00:00+00:00', snapshot))
+        selected = compile_sql(
+            'SELECT * FROM plinko_draws WHERE prize_id=? ORDER BY started_at DESC,id DESC LIMIT 1', (4,))
+        self.assertIn('[eventdesk].[plinko_draws]', selected.sql)
+        self.assertIn('TOP 1', selected.sql)
+        self.assertEqual(selected.parameters, (4,))
 
     def test_sqlite_boolean_sum_is_a_case_expression(self):
         compiled = compile_sql('SELECT SUM(checked_in_at IS NOT NULL) AS checked FROM employees')
@@ -153,6 +167,18 @@ class SqlServerCompilerTests(unittest.TestCase):
         self.assertIn('_eventdesk_projector_images', TABLES)
         self.assertEqual(TABLES['employees']['primary_key'], ('id',))
         self.assertNotIn('EventOperationReceipt', TABLES)
+
+
+class PlinkoSchemaTests(unittest.TestCase):
+    def test_sql_server_schema_has_text_uuid_and_an_active_draw_guard(self):
+        self.assertIsNone(TABLES['plinko_draws']['identity'])
+        statements = list(schema_statements())
+        table = next(sql for sql in statements if 'CREATE TABLE [eventdesk].[plinko_draws]' in sql)
+        self.assertIn('[id] NVARCHAR(400) COLLATE Latin1_General_100_BIN2 NOT NULL', table)
+        self.assertIn('[candidates_json] NVARCHAR(MAX) NOT NULL', table)
+        self.assertIn("[status] IN ('active', 'completed', 'blocked')", table)
+        self.assertTrue(any("UNIQUE INDEX [ed_plinko_draws_" in sql and "WHERE status='active'" in sql
+                            for sql in statements))
 
 
 if __name__ == '__main__':
