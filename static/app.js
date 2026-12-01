@@ -61,8 +61,8 @@ function updateDrawAvailability() {
     button.disabled = busy || !selectedPrize;
     button.textContent = status?.uncertain ? 'Retry same draw' : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
   }
-  document.querySelectorAll('.reward-select-button').forEach(selectButton => {
-    selectButton.disabled = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering;
+  document.querySelectorAll('.reward-card-tile').forEach(card => {
+    card.disabled = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering;
   });
   const nextButton = $('readyNextDraw');
   if (nextButton) nextButton.disabled = busy || status?.uncertain === true || !nextSelectablePrize();
@@ -730,7 +730,9 @@ function renderSelectedPrize() {
     if (image.getAttribute('src') !== url) image.src = url;
   } else image.removeAttribute('src');
   document.querySelectorAll('.reward-card-tile').forEach(card => {
-    card.classList.toggle('is-selected', card.dataset.prizeId === String(state.selectedPrizeId));
+    const selected = card.dataset.prizeId === String(state.selectedPrizeId);
+    card.classList.toggle('is-selected', selected);
+    card.setAttribute('aria-pressed', String(selected));
   });
   renderSelectedPrizeWinners();
   updateDrawAvailability();
@@ -821,8 +823,10 @@ async function deleteSelectedPrize() {
   finally { updateDrawAvailability(); }
 }
 function rewardRow(item, isDraft, number) {
-  const row = document.createElement('div'); row.className = 'reward-row';
+  const row = document.createElement(isDraft ? 'div' : 'button');
+  row.className = 'reward-row';
   if (!isDraft) {
+    row.type = 'button';
     row.classList.add('reward-card-tile');
     row.draggable = true;
     row.title = 'Click to select or drag to reorder';
@@ -838,26 +842,21 @@ function rewardRow(item, isDraft, number) {
   const detail = document.createElement('span');
   detail.textContent = `${item.name} · ${item.quantity}${item.action === 'remove' ? ' · To delete' : ''}${item.drawn ? ` · ${item.drawn} awarded` : ''}`;
   if (item.has_image) { const img = document.createElement('img'); img.className = 'reward-thumbnail'; img.alt = ''; img.draggable = false; img.src = `/api/rewards/image?${isDraft ? 'draft' : 'id'}=${encodeURIComponent(item.id)}&v=${isDraft ? Date.now() : encodeURIComponent(item.updated_at || '')}`; detail.prepend(img); }
+  row.append(detail);
+  if (!isDraft) return row;
   const actions = document.createElement('div');
-  if (!isDraft) {
-    const select = document.createElement('button');
-    select.type = 'button'; select.className = 'reward-select-button'; select.textContent = 'Select';
-    select.addEventListener('click', event => { event.stopPropagation(); selectReward(item); });
-    actions.append(select);
-  }
-  if (isDraft) {
-    const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
-    edit.addEventListener('click', () => rewardEdit(item, true));
-    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
-    remove.addEventListener('click', async () => {
-      try {
-        await api('/api/rewards/draft/delete', {method:'POST', data:{id:item.id}});
-        resetRewardForm(); await loadRewards();
-      } catch (error) { $('rewardMessage').textContent = error.message; }
-    });
-    actions.append(edit, remove);
-  }
-  row.append(detail, actions); return row;
+  const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
+  edit.addEventListener('click', () => rewardEdit(item, true));
+  const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
+  remove.addEventListener('click', async () => {
+    try {
+      await api('/api/rewards/draft/delete', {method:'POST', data:{id:item.id}});
+      resetRewardForm(); await loadRewards();
+    } catch (error) { $('rewardMessage').textContent = error.message; }
+  });
+  actions.append(edit, remove);
+  row.append(actions);
+  return row;
 }
 function renderPublishedRewards() {
   const published = $('rewardPublishedList');

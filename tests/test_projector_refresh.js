@@ -32,6 +32,8 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
   const node = id => {
     if (id === 'prizePlaqueLayer') return {content:{cloneNode:() => element('svg')}};
     if (id === 'mysteryPrizeLayer') return {content:{cloneNode:() => element('mystery-svg')}};
+    if (id === 'posterGiftLaurels') return {content:{cloneNode:() => element('laurel-svg')}};
+    if (id === 'posterPrizeBase') return {content:{cloneNode:() => element('base-svg')}};
     for (const group of nodes.get('prizeTrack')?.children || []) {
       for (const part of group.children) {
         if (part.id === id) return part;
@@ -78,6 +80,7 @@ test('the projector finishes seven mechanical reels before showing an announced 
   const advance = time => { clock = time; tick(time); };
   const winner = {employee_id:'2606801', name:'Test guest', department:'Operations'};
   const state = {sequence:2, prize:'Prize one', draw_employee_id:winner.employee_id};
+  f.render(f.state());
   f.render(f.state({...state, phase:'spinning'}));
   const digits = f.node('projectorDigits').children;
   advance(5000);
@@ -96,6 +99,89 @@ test('the projector finishes seven mechanical reels before showing an announced 
   assert.equal(f.node('projectorWinnerMeta').textContent, winner.department);
 });
 
+function holdShowcaseEntry(f, button) {
+  button.animate = () => {};
+  f.run(`animatePosterEntry = button => {
+    posterMotion = {animations:[]};
+    button.classList.add('is-selected');
+    byId('posterPrizes').classList.add('is-selecting');
+    window.finishShowcaseEntry = () => {
+      if (!posterMotion) return;
+      clearPosterSelection();
+      renderView();
+    };
+  }`);
+}
+
+test('projector card selection reveals the reels after the prize settles and ignores a second click', () => {
+  const f = fixture({reducedMotion:false});
+  const state = f.state();
+  state.prizes.push({id:2, name:'Prize two', quantity:1, has_image:false, winners:[]});
+  f.render(state);
+  const host = f.node('posterPrizes');
+  const first = host.children.find(card => card.title === 'Prize one');
+  const second = host.children.find(card => card.title === 'Prize two');
+  holdShowcaseEntry(f, first);
+  first.listeners.click();
+  second.listeners.click();
+  assert.equal(first.classList.contains('is-selected'), true);
+  assert.equal(host.classList.contains('is-selecting'), true);
+  assert.equal(f.node('drawStage').hidden, true);
+  assert.equal(f.node('prizeBoard').hidden, false);
+  f.run('window.finishShowcaseEntry()');
+  assert.equal(f.run('selectedPrizeId'), 1);
+  assert.equal(f.node('drawStage').hidden, false);
+  assert.equal(host.classList.contains('is-selecting'), false);
+});
+
+test('a live staff selection takes precedence over the projector showcase entry', () => {
+  const f = fixture({reducedMotion:false});
+  const state = f.state();
+  state.prizes.push({id:2, name:'Prize two', quantity:1, has_image:false, winners:[]});
+  f.render(state);
+  const card = f.node('posterPrizes').children[0];
+  holdShowcaseEntry(f, card);
+  card.listeners.click();
+  assert.equal(card.classList.contains('is-selected'), true);
+  f.render({...state, sequence:2, phase:'preparing', prize:'Prize two'});
+  f.run('window.finishShowcaseEntry()');
+  assert.equal(f.run('selectedPrizeId'), 2);
+  assert.equal(f.run('localPrizePreviewId'), null);
+});
+
+test('projector toolbar advances prizes and returns to the board without clearing staff selection', () => {
+  const f = fixture();
+  const prizes = [
+    {id:2, number:2, name:'Prize two', quantity:1, has_image:false, winners:[]},
+    {id:1, number:1, name:'Prize one', quantity:1, has_image:false, winners:[]},
+  ];
+  f.render(f.state({prizes}));
+  assert.equal(f.node('drawNavigation').hidden, true);
+  const selected = f.state({sequence:2, phase:'ready_for_next', prize:'Prize two', prizes});
+  f.render(selected);
+  assert.equal(f.node('drawNavigation').hidden, false);
+  assert.equal(f.node('confirmProjectorDraw').disabled, false);
+  f.node('prizeNext').listeners.click();
+  assert.equal(f.run('selectedPrizeId'), 1);
+  assert.equal(f.node('prizeNext').textContent, 'Finish show');
+  f.node('prizeNext').listeners.click();
+  assert.equal(f.node('prizeBoard').hidden, false);
+  assert.equal(f.node('drawNavigation').hidden, true);
+  f.render({...selected, eligible:9});
+  assert.equal(f.node('prizeBoard').hidden, false);
+  assert.equal(f.requests.length, 0);
+  f.render({...selected, sequence:3, phase:'preparing'});
+  assert.equal(f.node('prizeBoard').hidden, true);
+  assert.equal(f.run('selectedPrizeId'), 2);
+  f.node('showRewards').listeners.click();
+  assert.equal(f.node('prizeBoard').hidden, false);
+  f.render({...selected, sequence:3, phase:'spinning', draw_employee_id:'0000001'});
+  assert.equal(f.node('drawNavigation').hidden, false);
+  assert.equal(f.node('showRewards').disabled, true);
+  assert.equal(f.node('confirmProjectorDraw').disabled, true);
+  assert.equal(f.node('prizeNext').disabled, true);
+});
+
 test('unchanged projector snapshots do not rebuild cards, even when server time advances', () => {
   const f = fixture();
   f.run('var renderCount = 0; var originalRenderView = renderView; renderView = () => { renderCount++; originalRenderView(); };');
@@ -106,7 +192,7 @@ test('unchanged projector snapshots do not rebuild cards, even when server time 
   assert.equal(f.node('prizeBoardRows').children[0], card);
 });
 
-test('projector stays neutral until staff selects a prize, then shows its draw', () => {
+test('projector shows the published prizes until staff selects one, then returns to the board', () => {
   const f = fixture();
   const names = ['Special Gift form MD', 'Yamaha Grand Filano Hybrid 2026 Motorcycle',
     'iPhone 18 Pro Max 256GB', 'iPad Pro 11 inch', 'Samsung Galaxy S26 Ultra 256GB',
@@ -115,30 +201,57 @@ test('projector stays neutral until staff selects a prize, then shows its draw',
     'Samsung Mini LED Smart TV 4K 55"', 'Apple Watch Series 12 GPS'];
   const prizes = names.map((name, index) => ({id:index + 1, name, quantity:1, has_image:true, winners:[]}));
   f.render(f.state({prizes}));
-  assert.equal(f.node('prizeTrack').firstElementChild.children[0].id, 'mystery-svg');
-  assert.equal(f.node('prizeBoard').hidden, true);
+  assert.equal(f.node('prizeTrack').children.length, 0);
+  assert.equal(f.node('prizeBoard').hidden, false);
+  const poster = f.node('posterPrizes'), cards = poster.children;
+  assert.ok(poster.classList.contains('poster-prizes--showcase'));
+  assert.deepEqual(cards.map(prize => prize.title), names);
+  assert.ok(cards[0].classList.contains('poster-prize--featured'));
+  assert.equal(cards[0].firstElementChild.children[1].id, 'laurel-svg');
+  assert.equal(cards[0].firstElementChild.children.some(child => child.id === 'base-svg'), false);
+  assert.ok(cards.slice(1).every(card => card.firstElementChild.children.filter(child => child.id === 'base-svg').length === 1));
+  assert.ok(cards.every(card => card.children.find(child => child.className === 'poster-prize-label')
+    ?.firstElementChild?.id === 'svg'));
+  assert.ok(cards.every(card => !card.children.find(child => child.className === 'poster-prize-label')
+    .children.some(child => child.className === 'poster-prize-rank')));
+  assert.deepEqual(cards.map(card => card.children.find(child => child.className === 'poster-prize-rank')?.textContent),
+    [undefined, '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']);
+  assert.equal(cards[0].children.find(child => child.classList.contains('poster-prize-rank--award'))
+    ?.getAttribute('aria-label'), 'Best Prize');
   f.render(f.state({sequence:2, phase:'ready_for_next', prizes}));
   assert.equal(f.node('drawStage').hidden, true);
-  assert.equal(f.node('prizeBoard').hidden, true);
+  assert.equal(f.node('prizeBoard').hidden, false);
   assert.equal(f.node('prizeBoardRows').children.length, 11);
   assert.equal(f.node('prizeBoardRows').children[0].title, names[10]);
   assert.equal(f.node('prizeBoardRows').children[10].title, names[0]);
   f.render(f.state({sequence:3, phase:'spinning', prize:names[10], prizes}));
   assert.equal(f.run('selectedPrizeId'), 11);
   assert.equal(f.node('projectorPrizeNumber').textContent, 'PRIZE #11');
-  assert.equal(f.node('drawNavigation').hidden, true);
+  assert.equal(f.node('prizeBoard').hidden, true);
+  assert.equal(f.node('drawNavigation').hidden, false);
+  assert.equal(f.node('confirmProjectorDraw').disabled, true);
   prizes[10].winners = [{name:'Winner', employee_id:'0000001'}];
   f.render(f.state({sequence:3, phase:'winner_announced', prize:names[10],
     winner:{name:'Winner', employee_id:'0000001'}, prizes}));
   f.render(f.state({sequence:4, phase:'ready_for_next', prizes}));
-  assert.equal(f.node('prizeTrack').firstElementChild.children[0].id, 'mystery-svg');
-  assert.equal(f.node('prizeBoard').hidden, true);
+  assert.equal(f.node('prizeTrack').children.length, 0);
+  assert.equal(f.node('prizeBoard').hidden, false);
   assert.equal(f.run('nextUnfinishedPrize().id'), 10);
 });
 
-test('a staff-selected prize replaces the waiting screen', () => {
+test('the audience board includes prizes beyond the old eleven-item page', () => {
   const f = fixture();
-  f.run('openingWelcome = true');
+  const prizes = Array.from({length:14}, (_, index) =>
+    ({id:index+1, name:`Prize ${index+1}`, quantity:1, has_image:index % 2 === 0, winners:[]}));
+  f.render(f.state({prizes}));
+  assert.equal(f.node('prizeBoard').hidden, false);
+  assert.deepEqual(f.node('posterPrizes').children.map(prize => prize.title), prizes.map(prize => prize.name));
+});
+
+test('a live staff prize selection opens the draw after the board has loaded', () => {
+  const f = fixture();
+  f.render(f.state());
+  assert.equal(f.node('prizeBoard').hidden, false);
   f.render(f.state({sequence:2, phase:'ready_for_next', prize:'Prize one'}));
   assert.equal(f.node('drawStage').hidden, false);
   assert.equal(f.node('projectorPrize').textContent, 'Prize one');
@@ -152,13 +265,13 @@ test('mystery and selected prizes share the slide and clearing cancels an incomi
     slides.push(slide);
     return slide;
   };
-  f.render(f.state());
+  f.render(f.state({prizes:[]}));
   assert.equal(track.firstElementChild.children.length, 1);
   assert.equal(track.firstElementChild.children[0].id, 'mystery-svg');
   f.render(f.state({sequence:2, phase:'ready_for_next', prize:'Prize one'}));
   assert.equal(track.children.length, 2);
   assert.deepEqual(Array.from(slides[0].frames, frame => frame.transform), ['translateX(0%)','translateX(100%)']);
-  f.render(f.state({sequence:3, phase:'ready_for_next', prize:null}));
+  f.render(f.state({sequence:3, phase:'ready_for_next', prize:null, prizes:[]}));
   assert.equal(slides[0].cancelled, true);
   slides[0].onfinish();
   assert.equal(track.children.length, 1);
@@ -167,7 +280,7 @@ test('mystery and selected prizes share the slide and clearing cancels an incomi
   f.render(f.state({sequence:4, phase:'ready_for_next', prize:'Prize one'}));
   slides[1].onfinish();
   assert.equal(f.node('projectorPrize').textContent, 'Prize one');
-  f.render(f.state({sequence:5, phase:'ready_for_next', prize:null}));
+  f.render(f.state({sequence:5, phase:'ready_for_next', prize:null, prizes:[]}));
   slides[2].onfinish();
   assert.equal(track.children.length, 1);
   assert.equal(track.firstElementChild.children[0].id, 'mystery-svg');
@@ -185,11 +298,12 @@ test('a prize image decoded after clearing the selection never reaches the stage
   };
   f.render(f.state());
   f.render(f.state({sequence:2, phase:'ready_for_next', prize:'Prize one'}));
+  assert.equal(f.node('prizeBoard').hidden, false);
   f.render(f.state({sequence:3, phase:'ready_for_next', prize:null}));
   finishDecode();
   await f.settle();
-  assert.equal(track.children.length, 1);
-  assert.equal(track.firstElementChild.children[0].id, 'mystery-svg');
+  assert.equal(track.children.length, 0);
+  assert.equal(f.node('prizeBoard').hidden, false);
   assert.equal(f.node('drawStage').hidden, true);
 });
 
@@ -210,6 +324,7 @@ test('decoded prize groups share one horizontal animation and coalesce rapid sel
   const prizes = ['Tablet','Watch','Scooter','Phone'].map((name,i) =>
     ({id:i+1,name,has_image:true,quantity:1,winners:[]}));
   const select = (sequence, i) => f.render(f.state({sequence,phase:'ready_for_next',prize:prizes[i].name,prizes}));
+  f.render(f.state({sequence:0, prizes}));
   select(1,0); loads[0].resolve(); await f.settle();
   select(2,1); select(3,2);
   loads[1].resolve(); await f.settle();
@@ -243,6 +358,7 @@ test('a new selection waits for the last spinning digit before moving the prize'
   f.context.requestAnimationFrame = callback => { tick=callback; return 1; };
   f.context.cancelAnimationFrame = () => {};
   const prizes = ['Tablet','Watch'].map((name,i) => ({id:i+1,name,quantity:1,winners:[]}));
+  f.render(f.state({sequence:0, prizes}));
   f.render(f.state({sequence:1,phase:'spinning',prize:'Tablet',draw_employee_id:'0000042',prizes}));
   tick(5000);
   f.render(f.state({sequence:2,phase:'ready_for_next',prize:'Watch',prizes}));
@@ -267,6 +383,7 @@ test('an early next-prize selection waits for the current winner and fanfare', (
   f.context.window.onCelebration = () => celebrations++;
   const prizes = ['Tablet','Watch','Phone'].map((name,i) => ({id:i+1,name,quantity:1,winners:[]}));
   const winner = {employee_id:'0000042',name:'Guest',department:'Operations'};
+  f.render(f.state({sequence:0, prizes}));
   f.render(f.state({sequence:1,phase:'spinning',prize:'Tablet',draw_employee_id:winner.employee_id,prizes}));
   tick(7000);
   f.render(f.state({sequence:1,phase:'winner_announced',prize:'Tablet',winner,prizes}));
@@ -296,6 +413,7 @@ test('the next snapshot can recover the saved winner when the announcement was m
   const winner = {employee_id:'0000042',name:'Guest',department:'Operations'};
   const prizes = ['Tablet','Watch'].map((name,i) => ({id:i+1,name,quantity:1,winners:[]}));
   prizes[0].winners = [history];
+  f.render(f.state({sequence:0, prizes}));
   f.render(f.state({sequence:1,phase:'spinning',prize:'Tablet',draw_employee_id:winner.employee_id,prizes}));
   tick(7000);
   f.render(f.state({sequence:2,phase:'ready_for_next',prize:'Watch',
@@ -315,6 +433,7 @@ test('a draw arriving mid-slide starts only after its prize reaches the platform
   f.context.cancelAnimationFrame = () => {};
   const prizes = ['Tablet','Watch'].map((name,i) => ({id:i+1,name,quantity:1,winners:[]}));
   f.node('prizeTrack').animate = () => (animation={cancel() {}});
+  f.render(f.state({sequence:0, prizes}));
   f.render(f.state({sequence:1,phase:'ready_for_next',prize:'Tablet',prizes}));
   f.render(f.state({sequence:2,phase:'ready_for_next',prize:'Watch',prizes}));
   f.render(f.state({sequence:3,phase:'spinning',prize:'Watch',draw_employee_id:'0000042',prizes}));
@@ -327,13 +446,34 @@ test('a draw arriving mid-slide starts only after its prize reaches the platform
   assert.equal(f.node('projectorDrawWinnerName').textContent,'Guest');
 });
 
-test('opening the projector with a saved winner shows the prize instead of the waiting poster', () => {
-  const f = fixture();
-  f.run('openingWelcome = true');
-  f.render(f.state({sequence:2, phase:'winner_announced', prize:'Prize one',
-    winner:{name:'First', employee_id:'0000001'}}));
-  assert.equal(f.node('drawStage').hidden, false);
-  assert.equal(f.node('projectorDrawWinnerName').textContent, 'First');
+test('opening or refreshing with a saved selection or winner starts on All Prizes', () => {
+  const winner = {name:'First', employee_id:'0000001'};
+  const prizes = Array.from({length:11}, (_, index) => ({
+    id:index+1, name:`Prize ${index+1}`, has_image:true, quantity:1, winners:index === 0 ? [winner] : [],
+  }));
+  for (const phase of ['ready_for_next','preparing','spinning','winner_announced']) {
+    const f = fixture();
+    f.run('openingWelcome = true');
+    const saved = f.state({sequence:2, phase, prizes, prize:'Prize 1', winner});
+    f.render(saved);
+    f.render({...saved, eligible:9});
+    assert.equal(f.node('drawStage').hidden, true, phase);
+    assert.equal(f.node('prizeBoard').hidden, false, phase);
+    assert.equal(f.node('posterPrizes').children.length, 11);
+    assert.equal(f.run('selectedPrizeId'), null);
+    assert.equal(f.run('latestState.prizes[0].winners[0].name'), 'First');
+    assert.equal(f.requests.length, 0);
+    if (phase === 'spinning') {
+      f.render({...saved, phase:'winner_announced'});
+      assert.equal(f.node('prizeBoard').hidden, false);
+    }
+    f.node('posterPrizes').children[0].listeners.click();
+    assert.equal(f.node('drawStage').hidden, false, phase);
+    assert.equal(f.node('projectorPrize').textContent, 'Prize 1');
+    assert.equal(f.node('confirmProjectorDraw').textContent, 'Draw again');
+    f.node('showRewards').listeners.click();
+    assert.equal(f.node('prizeBoard').hidden, false);
+  }
 });
 
 test('clicking a projector prize shows it above seven zero digits', () => {
@@ -350,14 +490,31 @@ test('clicking a projector prize shows it above seven zero digits', () => {
   assert.equal(f.node('drawStage').hidden, false);
 });
 
+test('the draw nameplate carries the matching separate showcase rank badge', () => {
+  const f = fixture();
+  const prizes = [{id:100, name:'Special Gift from MD', number:1, winners:[]},
+    ...Array.from({length:10}, (_, i) => ({id:i+1, name:`Prize ${i+1}`, number:11-i, winners:[]}))];
+  f.render(f.state({prizes}));
+  const cards = f.node('posterPrizes').children;
+  cards[10].listeners.click();
+  const drawParts = f.node('prizeTrack').children[0].children;
+  assert.equal(drawParts.find(child => child.className === 'poster-prize-rank')?.textContent, '10th');
+  assert.equal(f.node('projectorPrize').textContent, 'Prize 10');
+  f.node('showRewards').listeners.click();
+  cards[0].listeners.click();
+  const medal = f.node('prizeTrack').children[0].children.find(child => child.classList.contains('poster-prize-rank--award'));
+  assert.equal(medal?.getAttribute('aria-label'), 'Best Prize');
+  assert.equal(f.node('projectorPrize').textContent, 'Special Gift from MD');
+});
+
 test('poster uses published reward photos and refreshes them after a change', () => {
   const f = fixture();
   const prize = {id:7, name:'Bosch 10 kg Front-Loading Washing Machine', quantity:1, has_image:true, winners:[]};
   f.render(f.state({sequence:1, prizes:[prize]}));
   assert.equal(f.node('posterPrizes').children.length, 1);
-  assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=1');
+  assert.equal(f.node('posterPrizes').children[0].firstElementChild.firstElementChild.src, '/api/rewards/image?id=7&v=1');
   f.render(f.state({sequence:2, prizes:[prize]}));
-  assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=2');
+  assert.equal(f.node('posterPrizes').children[0].firstElementChild.firstElementChild.src, '/api/rewards/image?id=7&v=2');
 });
 
 function drawReplies(f, replies) {
@@ -450,7 +607,7 @@ test('a failed display refresh after a confirmed draw cannot make the draw uncer
 test('a synced SQL state re-enables the original draw retry without resolving its saved UUID', async () => {
   const f = fixture();
   const display = f.state({phase:'preparing', prize:'Prize one', prizes:[{id:1, name:'Prize one', quantity:1, has_image:false, winners:[]}]});
-  f.render(display); f.run("selectedPrizeId = 1; currentView = 'draw'; renderView();");
+  f.render(display); f.node('posterPrizes').children[0].listeners.click();
   drawReplies(f, [{status:503, payload:{error:'Draws are unavailable offline.'},
     headers:{'x-eventdesk-storage':'sqlite', 'x-eventdesk-sync':'pending'}}]);
   const send = f.context.fetch;
@@ -474,7 +631,7 @@ test('a synced SQL state re-enables the original draw retry without resolving it
 test('direct SQL online state enables the projector retry while retaining a separate pending queue', async () => {
   const f = fixture();
   const display = f.state({phase:'preparing', prize:'Prize one', prizes:[{id:1, name:'Prize one', quantity:1, has_image:false, winners:[]}]});
-  f.render(display); f.run("selectedPrizeId = 1; currentView = 'draw'; renderView();");
+  f.render(display); f.node('posterPrizes').children[0].listeners.click();
   const posts = drawReplies(f, [new Error('Draw reply lost'), {status:200, resolved:true,
     headers:{'x-eventdesk-storage':'sql','x-eventdesk-sync':'online','x-eventdesk-queue':'unknown'}}]);
   await f.run('drawProjectorPrize({id:1})');
@@ -528,11 +685,14 @@ test('projector loads deferred storage helper before the draw script', () => {
 test('projector draws the stage poster once, outside the SVG effects layer', () => {
   const html = fs.readFileSync('static/projector.html', 'utf8');
   const poster = '/static/assets/tokin-stage-no-title.png';
-  const sources = html.match(/<(?:img|image)\b[^>]*>/gi) || [];
+  const baseTemplate = /<template id="posterPrizeBase">[\s\S]*?<\/template>/;
+  assert.match(html.match(baseTemplate)?.[0] || '', /<image [^>]*clip-path="url\(#poster-base-outline\)"/);
+  const stage = html.replace(baseTemplate, '');
+  const sources = stage.match(/<(?:img|image)\b[^>]*>/gi) || [];
   const posterElements = sources.filter(tag => tag.includes(`"${poster}"`));
   assert.equal(posterElements.length, 1);
   assert.match(posterElements[0], /^<img\b/i);
-  for (const [svg] of html.matchAll(/<svg\b[\s\S]*?<\/svg>/gi)) {
+  for (const [svg] of stage.matchAll(/<svg\b[\s\S]*?<\/svg>/gi)) {
     assert.ok(!svg.includes(poster), 'SVG effects must not resample the poster');
   }
 });
@@ -574,6 +734,7 @@ test('same-sequence eligibility and prize changes refresh the display', async ()
 test('projector shows the saved seven-digit ID without polling the eligible ID list', () => {
   const f = fixture(), winner = {name:'Winner', employee_id:'0000042', department:'IT'};
   assert.equal(f.node('projectorDigits').children.map(visibleDigit).join(''), '0000000');
+  f.render(f.state());
   f.render(f.state({sequence:2, phase:'spinning', prize:'Prize one',
     draw_employee_id:'0000042', show_employee_id:true}));
   assert.equal(f.node('projectorDigits').children.length, 7);
@@ -591,6 +752,7 @@ test('projector shows the saved seven-digit ID without polling the eligible ID l
 
 test('legacy nonnumeric employee IDs remain readable at the winner reveal', () => {
   const f = fixture();
+  f.render(f.state());
   f.render(f.state({sequence:2, phase:'spinning', prize:'Prize one', draw_employee_id:'P100'}));
   f.render(f.state({sequence:2, phase:'winner_announced', prize:'Prize one',
     winner:{name:'Winner', employee_id:'P100'}}));

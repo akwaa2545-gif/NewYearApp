@@ -568,11 +568,20 @@ test('an awarded prize offers Draw again beyond its quantity', () => {
   assert.equal(f.node('spinButton').textContent, 'Retry same draw');
 });
 
-test('selecting a prize sends it to the projector', async () => {
+test('clicking the published prize card sends it directly to the projector', async () => {
   const f = fixture([]);
   f.node('selectedPrize').scrollIntoView = () => {};
+  f.context.document.createElement = tag => ({
+    tag, dataset:{}, children:[], classList:{add() {}},
+    append(...children) { this.children.push(...children); },
+    addEventListener(type, callback) { this[type] = callback; }
+  });
   f.run('var projectorSelections = []; renderSelectedPrize = () => {}; setProjectorPhase = async (...args) => { projectorSelections.push(args); };');
-  await f.run("selectReward({id:3,name:'Tablet'})");
+  const card = f.run("rewardRow({id:3,name:'Tablet',quantity:1}, false, 1)");
+  assert.equal(card.tag, 'button');
+  assert.equal(card.type, 'button');
+  assert.ok(card.children.every(child => child.tag !== 'button'));
+  card.click();
   assert.equal(f.run('state.selectedPrizeId'), 3);
   assert.equal(f.run('JSON.stringify(projectorSelections)'),
     '[["ready_for_next",{"prize":"Tablet"},false]]');

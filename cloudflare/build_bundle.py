@@ -24,6 +24,10 @@ RUNTIME_FILES = (
 PACKAGES = ('qrcode', 'openpyxl', 'et_xmlfile')
 PROJECTOR_ASSETS = (
     'projector-audio.js',
+    'assets/lucky-draw-2027-title.png',
+    'assets/prize-rank-ribbon.png',
+    'assets/md-best-prize-medal.png',
+    'assets/tokin-projector-logo.png',
     'assets/nameplate/cinzel-variable.ttf',
     'assets/nameplate/pridi-semibold.ttf',
     'assets/audio/festival-loop.wav',

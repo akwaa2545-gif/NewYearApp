@@ -15,7 +15,7 @@
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
     <div class="scene-frame">
-    <img class="scene-art" src="/static/assets/tokin-stage-no-title.png" width="2310" height="1302" alt="YAGEO Tokin - Built into Tomorrow 2027">
+    <img class="scene-art" src="/static/assets/tokin-stage-no-title.png" width="2310" height="1302" alt="">
     <svg class="scene-effects" viewBox="0 0 1670 942" aria-hidden="true" focusable="false">
       <defs>
         <symbol id="award-plaque" viewBox="0 0 600 72">
@@ -98,6 +98,20 @@
           <stop offset="1" stop-color="#fff9da" stop-opacity="0"/>
         </linearGradient>
         <clipPath id="mystery-surface"><use href="#mystery-glyph"/></clipPath>
+        <linearGradient id="poster-gold" x2="0" y2="1">
+          <stop stop-color="#fff5bf"/>
+          <stop offset=".36" stop-color="#f9cf60"/>
+          <stop offset=".58" stop-color="#a95313"/>
+          <stop offset=".82" stop-color="#ffe078"/>
+          <stop offset="1" stop-color="#d08a23"/>
+        </linearGradient>
+        <g id="poster-laurel" fill="url(#poster-gold)">
+          <path d="M42 96C18 81 9 58 13 27" fill="none" stroke="#f6cc66" stroke-width="2"/>
+          <path d="M13 38C4 28 7 17 13 10C19 20 18 30 13 38ZM14 49C3 44 0 34 1 28C11 33 14 41 14 49ZM15 49C18 38 24 34 30 33C28 43 23 47 15 49ZM19 65C7 62 2 55 1 47C12 50 17 56 19 65ZM21 65C20 55 26 50 33 46C34 54 29 61 21 65ZM29 80C18 80 10 75 7 67C17 66 25 71 29 80ZM31 80C27 71 32 63 38 59C40 67 37 75 31 80ZM42 92C30 95 22 92 17 85C28 82 36 85 42 92Z"/>
+        </g>
+        <clipPath id="poster-base-outline">
+          <path d="M882 787C882 770 1001 756 1146 756C1291 756 1411 770 1411 787V809C1411 826 1291 837 1146 837C1001 837 882 826 882 809Z"/>
+        </clipPath>
       </defs>
       <g class="journey-glints" fill="none" stroke-linecap="round">
         <path class="road-glint" pathLength="100" d="M883 731 C1020 750 966 760 906 776 S706 840 1004 940"/>
@@ -139,18 +153,33 @@
         </g>
       </svg>
     </template>
+    <template id="posterGiftLaurels">
+      <svg class="poster-gift-laurels" viewBox="0 0 230 108" aria-hidden="true" focusable="false">
+        <use href="#poster-laurel" x="6"/>
+        <use href="#poster-laurel" transform="translate(224 0) scale(-1 1)"/>
+        <g class="poster-gift-sparkles" fill="#fff2ad">
+          <use href="#star-glint" transform="translate(48 21) scale(.56)"/>
+          <use href="#star-glint" transform="translate(186 19) scale(.79)"/>
+          <use href="#star-glint" transform="translate(171 61) scale(.37)"/>
+          <use href="#star-glint" transform="translate(52 72) scale(.44)"/>
+        </g>
+      </svg>
+    </template>
+    <template id="posterPrizeBase">
+      <svg class="poster-prize-base" viewBox="880 754 534 85" aria-hidden="true" focusable="false">
+        <image href="/static/assets/tokin-stage-no-title.png" width="2310" height="1302" clip-path="url(#poster-base-outline)"/>
+      </svg>
+    </template>
     <div class="scene-content">
-    <header class="event-lockup">
-      <p class="event-brand">TOKIN</p>
-      <p class="event-party">NEW YEAR PARTY</p>
-      <div class="event-ornament" aria-hidden="true"><span class="bow"><i></i></span></div>
-      <h1>THE JOURNEY CONTINUE</h1>
-      <p class="event-year">2027</p>
-      <div class="presentation-tools">
-        <span id="connectionBadge" class="connection-badge is-connecting"><i></i><span>Connecting</span></span>
-        <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
-      </div>
-    </header>
+    <h1 class="projector-heading">
+      <span class="projector-wordmark">TOKIN</span>
+      <span class="projector-tagline">Electronics</span>
+      <img class="projector-year" src="/static/assets/lucky-draw-2027-title.png" width="500" height="69" alt="2027">
+    </h1>
+    <div class="presentation-tools">
+      <span id="connectionBadge" class="connection-badge is-connecting"><i></i><span>Connecting</span></span>
+      <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
+    </div>
 
     <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
 
@@ -168,10 +197,18 @@
       </div>
       <div class="stage-status"><strong id="phaseTitle">Ready</strong><span id="phaseDetail"></span></div>
     </section>
+    <section id="prizeBoard" class="reward-overview" aria-label="Published prizes" hidden>
+      <div class="reward-overview-heading" hidden><div><h2>Tonight's prizes</h2><p id="prizeBoardGuide">Start with prize 11, then draw down to prize 1.</p></div><span id="prizeBoardPage"></span></div>
+      <div class="reward-overview-stage">
+        <div class="poster-show">
+          <div id="posterPrizes" class="poster-prizes"></div>
+        </div>
+        <div id="prizeBoardRows" class="reward-overview-grid poster-data-grid" hidden></div>
+      </div>
+      <div class="overview-actions" hidden><button id="boardPrevious" class="projector-tool" type="button">Previous page</button><span id="overviewMessage"></span><button id="startShowDraw" class="projector-tool primary-tool" type="button">Start draw · Prize #11</button><button id="boardNext" class="projector-tool" type="button">Next page</button></div>
+    </section>
     </div>
-
     </div>
-
     <section id="winnerStage" class="winner-stage" hidden>
       <img id="winnerPrizeImage" class="winner-prize-image" alt="" hidden>
       <p class="winner-kicker">CONGRATULATIONS</p>
@@ -181,23 +218,12 @@
       <div class="winner-prize-label" id="winnerPrize">Prize</div>
       <small id="winnerRound"></small>
     </section>
-
-    <section id="prizeBoard" class="reward-overview" aria-label="Rewards and winners" hidden>
-      <div class="reward-overview-heading"><div><h2>Tonight's prizes</h2><p id="prizeBoardGuide">Start with prize 11, then draw down to prize 1.</p></div><span id="prizeBoardPage"></span></div>
-      <div class="reward-overview-stage">
-        <div class="poster-show" aria-label="Prize poster waiting for staff selection">
-          <span class="waiting-question" aria-hidden="true">?</span>
-          <div id="posterPrizes" class="poster-prizes"></div>
-        </div>
-        <div id="prizeBoardRows" class="reward-overview-grid poster-data-grid" aria-hidden="true"></div>
-      </div>
-      <div class="overview-actions"><button id="boardPrevious" class="projector-tool" type="button">Previous page</button><span id="overviewMessage"></span><button id="startShowDraw" class="projector-tool primary-tool" type="button">Start draw · Prize #11</button><button id="boardNext" class="projector-tool" type="button">Next page</button></div>
-    </section>
     <nav id="drawNavigation" class="draw-navigation" aria-label="Draw navigation" hidden>
-      <button id="showRewards" class="projector-tool" type="button">All rewards</button>
-      <button id="confirmProjectorDraw" class="projector-tool primary-tool" type="button">Draw</button>
-      <button id="prizeNext" class="projector-tool" type="button">Next prize</button>
-      <span id="showProgress"></span>
+      <div class="draw-navigation-actions">
+        <button id="showRewards" class="projector-tool" type="button">Back to All Prizes</button>
+        <button id="confirmProjectorDraw" class="projector-tool primary-tool" type="button">Draw</button>
+        <button id="prizeNext" class="projector-tool" type="button">Next Prize</button>
+      </div>
       <span id="projectorMessage" role="status"></span>
     </nav>
 

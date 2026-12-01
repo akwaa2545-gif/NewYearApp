@@ -208,6 +208,16 @@ class BusinessRulesTests(unittest.TestCase):
         with app.db_connection() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM reward_images').fetchone()[0], 1)
 
+    def test_reward_upload_uses_detected_image_type_when_filename_misleads_browser(self):
+        encoded = 'UklGRhoAAABXRUJQVlA4TA4AAAAvAAAAAAcQEf0PRET/Aw=='
+        draft = app.save_reward_draft({'name':'Samsung TV', 'data_url':'data:image/png;base64,' + encoded})
+        app.publish_reward_drafts({'ids':[draft['id']]}, 'staff')
+        with app.db_connection() as db:
+            image = db.execute('SELECT content_type,data FROM reward_images').fetchone()
+        self.assertEqual(tuple(image), ('image/webp', base64.b64decode(encoded)))
+        with self.assertRaisesRegex(ValueError, 'Image must be a valid'):
+            app.save_reward_draft({'name':'Invalid', 'data_url':'data:image/png;base64,bm90IGFuIGltYWdl'})
+
     def test_projector_numbers_known_prizes_for_draw_order(self):
         ids = [app.save_reward_draft({'name': name, 'quantity': 1})['id'] for name in (
             'Special Gift from MD', 'Bosch 10 kg Front-Loading Washing Machine',
@@ -1123,6 +1133,10 @@ class APITests(unittest.TestCase):
     def test_projector_audio_and_typefaces_are_public_static_assets(self):
         assets = {
             'projector-audio.js': 'text/javascript',
+            'assets/lucky-draw-2027-title.png': 'image/png',
+            'assets/prize-rank-ribbon.png': 'image/png',
+            'assets/md-best-prize-medal.png': 'image/png',
+            'assets/tokin-projector-logo.png': 'image/png',
             'assets/nameplate/cinzel-variable.ttf': 'font/ttf',
             'assets/nameplate/pridi-semibold.ttf': 'font/ttf',
             'assets/audio/festival-loop.wav': 'audio/wav',

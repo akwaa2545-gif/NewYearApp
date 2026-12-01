@@ -2380,9 +2380,11 @@ def save_reward_draft(data):
             raise ValueError('Choose a PNG, JPEG, or WebP image.')
         try: image = base64.b64decode(match.group(2), validate=True)
         except (binascii.Error, ValueError): raise ValueError('Invalid image.') from None
-        if not image or len(image) > PRIZE_IMAGE_MAX_BYTES or _detect_prize_image_type(image) != match.group(1):
+        # Browsers can infer the advertised type from a misleading filename.
+        content_type = _detect_prize_image_type(image)
+        if len(image) > PRIZE_IMAGE_MAX_BYTES or content_type is None:
             raise ValueError('Image must be a valid PNG, JPEG, or WebP, at most 4 MB.')
-        content_type, image_changed = match.group(1), True
+        image_changed = True
     with db_connection() as db:
         db.execute('BEGIN IMMEDIATE')
         if source_id and not db.execute('SELECT 1 FROM prizes WHERE id=? AND active=1', (source_id,)).fetchone():
@@ -3037,8 +3039,9 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/nameplate/pridi-semibold.ttf',
                                     'assets/thai-temple-fair-background.png', 'assets/hometown-festival-background.png',
                                     'assets/childhood-hometown-background.png',
-                                    'assets/tokin-logo.png', 'assets/tokin-2070-stage-background.png',
-                                    'assets/tokin-stage-no-title.png'):
+                                    'assets/tokin-logo.png', 'assets/tokin-projector-logo.png', 'assets/tokin-2070-stage-background.png',
+                                    'assets/tokin-stage-no-title.png', 'assets/lucky-draw-2027-title.png',
+                                    'assets/prize-rank-ribbon.png', 'assets/md-best-prize-medal.png'):
                     return self.fail('Not found.', 404)
                 return self.serve_static(FRONTEND / filename)
             if path == '/api/me':

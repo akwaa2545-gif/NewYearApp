@@ -106,6 +106,10 @@ class BuildBundleTests(unittest.TestCase):
             self.build()
         expected = {
             'projector-audio.js': 'text/javascript; charset=utf-8',
+            'assets/lucky-draw-2027-title.png': 'image/png',
+            'assets/prize-rank-ribbon.png': 'image/png',
+            'assets/md-best-prize-medal.png': 'image/png',
+            'assets/tokin-projector-logo.png': 'image/png',
             'assets/nameplate/cinzel-variable.ttf': 'font/ttf',
             'assets/nameplate/pridi-semibold.ttf': 'font/ttf',
             'assets/audio/festival-loop.wav': 'audio/wav',
