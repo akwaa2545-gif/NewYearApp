@@ -24,7 +24,9 @@ class PlinkoTests(unittest.TestCase):
         database.start()
         self.addCleanup(database.stop)
         app.init_db()
-        for name in ['Special Gift from MD'] + [f'Fixture reward {i}' for i in range(1, 10)]:
+        app.save_prize({'name': 'Special Gift from MD'}, 'test')
+        self.motorcycle = app.save_prize({'name': 'Yamaha Grand Filano Hybrid 2026 Motorcycle'}, 'test')['id']
+        for name in [f'Fixture reward {i}' for i in range(2, 10)]:
             app.save_prize({'name': name}, 'test')
         self.watch = app.save_prize({'name': 'Apple Watch Series 12 GPS'}, 'test')['id']
 
@@ -40,7 +42,7 @@ class PlinkoTests(unittest.TestCase):
             self.assertEqual(app.scan_action(token, 'checkin', 'test')[1], 'done')
 
     def start(self):
-        return app.start_plinko_draw(self.watch, 'test')['draw']
+        return app.start_plinko_draw(self.motorcycle, 'test')['draw']
 
     def drop(self, draw):
         return app.drop_plinko_ball(draw['id'], draw['round'], 'test')['draw']
@@ -52,10 +54,41 @@ class PlinkoTests(unittest.TestCase):
             self.start()
         self.assertEqual(error.exception.code, 'no_eligible')
         with self.assertRaises(app.PlinkoError):
-            app.start_plinko_draw(self.watch - 1, 'test')
+            app.start_plinko_draw(self.watch, 'test')
         self.check_in('0100000')
-        self.assertEqual(app.draw_configured_prize(self.watch - 1, 'test')[1], 'drawn')
-        self.assertEqual(app.draw_configured_prize(self.watch, 'test')[1], 'plinko_required')
+        self.assertEqual(app.draw_configured_prize(self.watch, 'test')[1], 'drawn')
+        self.assertEqual(app.draw_configured_prize(self.motorcycle, 'test')[1], 'plinko_required')
+
+    def test_explicit_assignment_survives_rename_and_order_change(self):
+        self.assertEqual(app.get_plinko_state()['prize_id'], self.motorcycle)
+        app.update_settings({'arcade_game_assignments': {'plinko': self.motorcycle}}, 'admin')
+        app.save_prize({'id': self.motorcycle, 'name': 'Renamed motorcycle'}, 'test')
+        with app.db_connection() as db:
+            app.set_setting(db, 'reward_order', [self.watch, self.motorcycle], 'test')
+        self.assertEqual(app.get_projector_state()['plinko_prize_id'], self.motorcycle)
+        with self.assertRaises(ValueError):
+            app.update_settings({'arcade_game_assignments': {'plinko': 9999}}, 'admin')
+        app.update_settings({'arcade_game_assignments': {}}, 'admin')
+        self.assertIsNone(app.get_plinko_state()['prize_id'])
+
+    def test_upgrade_retires_old_watch_round_without_awarding_it(self):
+        self.employees('0100000', '2000000')
+        self.check_in('0100000', '2000000')
+        with patch.object(app, 'plinko_prize_id', return_value=self.watch):
+            legacy = app.start_plinko_draw(self.watch, 'test')['draw']
+        state = app.get_projector_state()
+        self.assertFalse(state['plinko_active'])
+        self.assertEqual(state['phase'], 'ready_for_next')
+        with self.assertRaises(app.PlinkoError):
+            self.drop(legacy)
+        with app.db_connection() as db:
+            app.set_projector_state(db, 'preparing', 'test', prize='Synthetic regular prize')
+        self.assertEqual(app.get_projector_state()['phase'], 'preparing')
+        self.assertEqual(self.start()['prize_id'], self.motorcycle)
+        with app.db_connection() as db:
+            archived = db.execute('SELECT status,winner_id FROM plinko_draws WHERE id=?', (legacy['id'],)).fetchone()
+            self.assertEqual(tuple(archived), ('blocked', None))
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 0)
 
     def test_unique_checked_in_snapshot_dynamic_slots_and_refresh(self):
         codes = ('0100000', '0900000', '1000000', '2000000', '9900000')
@@ -162,11 +195,11 @@ class PlinkoTests(unittest.TestCase):
             self.start()
         self.assertEqual(error.exception.code, 'employee_ids_hidden')
 
-    def test_an_existing_watch_award_prevents_an_extra_award(self):
+    def test_an_existing_grand_filano_award_prevents_an_extra_award(self):
         self.employees('0100000', '2000000')
         self.check_in('0100000', '2000000')
         with app.db_connection() as db:
-            legacy, _ = app._draw_with_db(db, None, 'test', prize_id=self.watch)
+            legacy, _ = app._draw_with_db(db, None, 'test', prize_id=self.motorcycle)
             app.set_projector_state(db, 'winner_announced', 'test', legacy)
         self.assertFalse(app.get_plinko_state()['can_start'])
         self.assertIn('fully drawn', app.get_plinko_state()['start_message'])
@@ -200,10 +233,10 @@ class PlinkoTests(unittest.TestCase):
         self.assertEqual(request('/api/plinko')[0], 401)
         status, user = request('/api/login', {'password': 'safestaffpass'})
         self.assertEqual(status, 200)
-        self.assertEqual(request('/api/plinko/start', {'prize_id': self.watch})[0], 403)
+        self.assertEqual(request('/api/plinko/start', {'prize_id': self.motorcycle})[0], 403)
         csrf = user['csrf']
-        self.assertEqual(request('/api/draw', {'prize_id': self.watch}, csrf)[1]['code'], 'plinko_required')
-        status, state = request('/api/plinko/start', {'prize_id': self.watch}, csrf)
+        self.assertEqual(request('/api/draw', {'prize_id': self.motorcycle}, csrf)[1]['code'], 'plinko_required')
+        status, state = request('/api/plinko/start', {'prize_id': self.motorcycle}, csrf)
         self.assertEqual(status, 200)
         self.assertEqual(request('/api/plinko')[1], state)
         self.assertTrue(request('/api/projector/state')[1]['plinko_active'])
