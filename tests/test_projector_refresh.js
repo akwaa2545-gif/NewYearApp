@@ -316,12 +316,9 @@ test('a prize image decoded after clearing the selection never reaches the stage
   };
   f.render(f.state());
   f.render(f.state({sequence:2, phase:'ready_for_next', prize:'Prize one'}));
-  assert.equal(f.node('prizeImageLoading').hidden, false);
   f.render(f.state({sequence:3, phase:'ready_for_next', prize:null}));
-  assert.equal(f.node('prizeImageLoading').hidden, true);
   finishDecode();
   await f.settle();
-  assert.equal(f.node('prizeImageLoading').hidden, true);
   assert.equal(track.children.length, 1);
   assert.equal(track.firstElementChild.children[0].id, 'mystery-svg');
   assert.equal(f.node('drawStage').hidden, true);
@@ -346,13 +343,13 @@ test('decoded prize groups share one horizontal animation and coalesce rapid sel
   const select = (sequence, i) => f.render(f.state({sequence,phase:'ready_for_next',prize:prizes[i].name,prizes}));
   select(1,0); loads[0].resolve(); await f.settle();
   select(2,1); select(3,2);
-  assert.equal(f.node('prizeImageLoading').hidden, false);
+  assert.equal(animations.length, 0);
+  assert.equal(f.node('projectorPrize').textContent, 'Tablet');
   loads[1].resolve(); await f.settle();
-  assert.equal(f.node('prizeImageLoading').hidden, false);
+  assert.equal(animations.length, 0);
   assert.equal(track.children.length, 1);
   assert.equal(f.node('projectorPrize').textContent, 'Tablet');
   loads[2].resolve(); await f.settle();
-  assert.equal(f.node('prizeImageLoading').hidden, true);
   assert.equal(track.children.length, 2);
   assert.equal(track.children[1].children[2].textContent, 'Scooter');
   assert.equal(f.run('selectedPrizeId'), 1);
@@ -360,7 +357,6 @@ test('decoded prize groups share one horizontal animation and coalesce rapid sel
   assert.equal(animations[0].timing.duration, 1200);
   assert.deepEqual(Array.from(animations[0].frames, frame => frame.transform), ['translateX(0%)','translateX(100%)']);
   select(4,3); loads[3].reject(); await f.settle();
-  assert.equal(f.node('prizeImageLoading').hidden, true);
   assert.equal(animations.length, 1);
   animations[0].onfinish();
   assert.equal(f.node('projectorPrize').textContent, 'Scooter');

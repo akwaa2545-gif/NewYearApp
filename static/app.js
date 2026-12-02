@@ -741,7 +741,8 @@ function renderRewardPicture(frame, url) {
   image.hidden = true;
   const status = document.createElement('span');
   status.className = 'reward-photo-status is-loading';
-  status.textContent = 'Loading picture…';
+  status.setAttribute('role', 'img');
+  status.setAttribute('aria-label', 'Loading picture');
   image.onload = () => {
     if (frame.firstElementChild !== image) return;
     image.hidden = false;
@@ -750,6 +751,8 @@ function renderRewardPicture(frame, url) {
   image.onerror = () => {
     if (frame.firstElementChild !== image) return;
     status.className = 'reward-photo-status';
+    status.removeAttribute('role');
+    status.removeAttribute('aria-label');
     status.textContent = 'Picture unavailable';
   };
   frame.replaceChildren(image, status);

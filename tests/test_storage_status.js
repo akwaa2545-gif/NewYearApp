@@ -47,22 +47,29 @@ function fixture(replies, localStorage = memoryStorage()) {
 
 test('reward pictures load in place and ignore a replaced picture finishing late', () => {
   const f = fixture([]);
-  f.context.document.createElement = () => ({});
+  f.context.document.createElement = () => ({
+    attributes:{}, textContent:'',
+    setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; }
+  });
   const frame = f.node('selectedPrizePhoto');
   frame.replaceChildren = (...children) => { frame.children = children; frame.firstElementChild = children[0]; };
   f.run("renderRewardPicture($('selectedPrizePhoto'), '/first.png')");
   const [first, firstStatus] = frame.children;
   assert.equal(frame.hidden, false);
   assert.equal(first.hidden, true);
-  assert.equal(firstStatus.textContent, 'Loading picture…');
+  assert.equal(firstStatus.textContent, '');
+  assert.equal(firstStatus.attributes['aria-label'], 'Loading picture');
   f.run("renderRewardPicture($('selectedPrizePhoto'), '/second.png')");
   const [second, secondStatus] = frame.children;
   first.onload();
   assert.equal(second.hidden, true);
-  assert.equal(secondStatus.textContent, 'Loading picture…');
+  assert.equal(secondStatus.textContent, '');
+  assert.equal(secondStatus.attributes['aria-label'], 'Loading picture');
   second.onerror();
   assert.equal(second.hidden, true);
   assert.equal(secondStatus.textContent, 'Picture unavailable');
+  assert.equal(secondStatus.attributes['aria-label'], undefined);
   f.run("renderRewardPicture($('selectedPrizePhoto'), '/third.png')");
   const [third, thirdStatus] = frame.children;
   third.onload();

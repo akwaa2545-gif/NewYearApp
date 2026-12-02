@@ -417,15 +417,12 @@ function renderPrizeGroup(id, state, number) {
   }
   const request = {id, url, label, number, round, ready:false, image:null};
   requestedPrize = request;
-  const status = byId('prizeImageLoading');
-  status.hidden = !url || (displayedPrize?.id === id && Boolean(displayedPrize.image));
   if (url) {
     const image = document.createElement('img');
     image.alt = `Prize: ${label}`;
     image.fetchPriority = 'high';
     const loaded = decoded => {
       if (requestedPrize !== request) return;
-      status.hidden = true;
       request.image = decoded;
       request.ready = true;
       presentPrize(request);
@@ -441,7 +438,6 @@ function renderPrizeGroup(id, state, number) {
     image.src = url;
     if (!image.complete || !image.naturalWidth) return;
     image.onload = image.onerror = null;
-    status.hidden = true;
     request.image = image;
   }
   request.ready = true;
