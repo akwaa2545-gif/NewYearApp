@@ -112,6 +112,7 @@ function startProjectorBackground() {
     if (document.hidden) return pauseProjectorBackground();
     if (statePollingEnabled) return;
     statePollingEnabled = true;
+    prepareUpcomingPrizePhoto();
     if (refreshInFlight) queuedStateRefresh = true;
     else void refreshProjectorState();
   };
@@ -427,16 +428,28 @@ function prizePhotoUrl(prize, sequence=lastRenderedSequence) {
   return `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || sequence)}`;
 }
 
-function prepareDeferredPrizePhoto(state) {
-  if (!['ready_for_next', 'preparing'].includes(state.phase)) return;
-  const prize = Array.isArray(state.prizes) && state.prizes.find(item => item.name === state.prize);
-  const url = prize?.has_image ? prizePhotoUrl(prize, state.sequence) : '';
-  if (!url || url === requestedPrize?.url || url === preparedPrizePhoto?.url) return;
+function preparePrizePhoto(prize, sequence) {
+  if (!prize?.has_image) return;
+  const url = prizePhotoUrl(prize, sequence);
+  if (url === requestedPrize?.url || url === preparedPrizePhoto?.url) return;
   const image = document.createElement('img');
   if (!image.decode) return;
   image.fetchPriority = 'low';
   image.src = url;
-  preparedPrizePhoto = {url, decoded:image.decode().then(() => image, () => null)};
+  preparedPrizePhoto = {url, image, decoded:image.decode().then(() => image, () => null)};
+}
+
+function prepareDeferredPrizePhoto(state) {
+  if (!['ready_for_next', 'preparing'].includes(state.phase)) return;
+  const prize = Array.isArray(state.prizes) && state.prizes.find(item => item.name === state.prize);
+  preparePrizePhoto(prize, state.sequence);
+}
+
+function prepareUpcomingPrizePhoto() {
+  if (document.hidden || deferredProjectorState || !displayedPrize || displayedPrize !== requestedPrize) return;
+  const currentIndex = boardPrizes.findIndex(prize => prize.id === displayedPrize.id);
+  const upcoming = boardPrizes[currentIndex + 1];
+  if (upcoming?.updated_at) preparePrizePhoto(upcoming);
 }
 
 function renderPrizeGroup(id, state, number) {
@@ -478,7 +491,8 @@ function renderPrizeGroup(id, state, number) {
       presentPrize(request);
     };
     if (preparedPrizePhoto?.url === url) {
-      const {decoded} = preparedPrizePhoto;
+      const {image, decoded} = preparedPrizePhoto;
+      image.fetchPriority = 'high';
       preparedPrizePhoto = null;
       void decoded.then(image => { if (image) loaded(image); else loadVisiblePhoto(); });
     } else {
@@ -659,6 +673,7 @@ function renderView() {
     projectorDigits?.reset();
     projectorAudio?.reset();
     renderPrizeGroup(null, {});
+    prepareUpcomingPrizePhoto();
     return;
   }
   byId('drawStage').hidden = false;
@@ -671,6 +686,7 @@ function renderView() {
   if (switching) {
     if (['spinning','winner_selected'].includes(displayState.phase)) pendingReelState = displayState;
   } else {
+    prepareUpcomingPrizePhoto();
     const pending = pendingReelState;
     pendingReelState = null;
     if (displayState.phase === 'winner_announced' && displayState.winner) {

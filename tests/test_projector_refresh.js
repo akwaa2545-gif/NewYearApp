@@ -44,7 +44,7 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
   const context = vm.createContext({document:{getElementById:node, createElement:element,
     body:element(), addEventListener() {}}, window:{addEventListener() {}, crypto:webcrypto, TextEncoder, localStorage},
     location:{search:''}, URLSearchParams, matchMedia:() => ({matches:reducedMotion}),
-    localStorage, setInterval() {}, clearInterval() {}, setTimeout() { return 1; },
+    localStorage, setInterval() {}, clearInterval() {}, setTimeout() { return 1; }, clearTimeout() {},
     fetch:async path => { requests.push(path); return {ok:true, status:200, json:async () => ({items:[]})}; },
   });
   const run = code => vm.runInContext(code, context);
@@ -507,6 +507,74 @@ test('versioned reward photos stay stable across unrelated projector updates', (
   assert.equal(oldImage.src, '/api/rewards/image?id=7&v=old');
   f.render(f.state({sequence:3, phase:'ready_for_next', prize:prize.name, prizes:[{...prize, updated_at:'new'}]}));
   assert.equal(f.node('projectorPrizeImage').src, '/api/rewards/image?id=7&v=new');
+});
+
+test('the projector prepares one picture ahead and reuses it when that prize is selected', async () => {
+  const f = fixture();
+  const prizes = [3, 2, 1].map(number => ({id:number, number, name:`Reward ${number}`, quantity:1,
+    has_image:true, updated_at:`file${number}`, winners:[]}));
+  const create = f.context.document.createElement;
+  const decodes = [];
+  f.context.document.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'img') element.decode = () => { decodes.push(element.src); return Promise.resolve(); };
+    return element;
+  };
+
+  f.render(f.state({prizes}));
+  f.render(f.state({sequence:2, prizes}));
+  await f.settle();
+  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3']);
+  assert.equal(f.node('drawStage').hidden, true);
+
+  f.render(f.state({sequence:3, phase:'ready_for_next', prize:prizes[0].name, prizes}));
+  await f.settle();
+  assert.equal(f.node('projectorPrizeImage').src, decodes[0]);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3', '/api/rewards/image?id=2&v=file2']);
+
+  f.render(f.state({sequence:4, phase:'ready_for_next', prize:prizes[1].name, prizes}));
+  await f.settle();
+  assert.equal(f.node('projectorPrizeImage').src, decodes[1]);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3', '/api/rewards/image?id=2&v=file2',
+    '/api/rewards/image?id=1&v=file1']);
+});
+
+test('the projector skips speculative downloads without a stable image version', () => {
+  const f = fixture();
+  const create = f.context.document.createElement;
+  f.context.document.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'img') element.decode = () => assert.fail('Unversioned image downloaded before selection');
+    return element;
+  };
+  f.render(f.state());
+  f.render(f.state({sequence:2}));
+});
+
+test('a projector opened in a hidden tab prepares the first picture when shown', () => {
+  const f = fixture();
+  const prize = {id:7, name:'Reward', quantity:1, has_image:true, updated_at:'file7', winners:[]};
+  const {document, window} = f.context;
+  const create = document.createElement;
+  const decodes = [];
+  let syncVisibility;
+  document.hidden = true;
+  document.addEventListener = (name, callback) => {
+    if (name === 'visibilitychange') syncVisibility = callback;
+  };
+  document.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'img') element.decode = () => { decodes.push(element.src); return Promise.resolve(); };
+    return element;
+  };
+  window.EventDeskActivity = {create:() => ({isActive:() => false})};
+  f.run('projectorActivity = null; startProjectorBackground()');
+  f.render(f.state({prizes:[prize]}));
+  assert.deepEqual(decodes, []);
+
+  document.hidden = false;
+  syncVisibility();
+  assert.deepEqual(decodes, ['/api/rewards/image?id=7&v=file7']);
 });
 
 test('the next confirmed reward decodes during the winner hold and is reused', async () => {
