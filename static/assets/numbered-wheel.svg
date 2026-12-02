@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <defs>
+    <linearGradient id="blue" x2=".7" y2="1"><stop stop-color="#345bba"/><stop offset=".6" stop-color="#0b2866"/><stop offset="1" stop-color="#04112d"/></linearGradient>
+    <linearGradient id="teal" x2=".7" y2="1"><stop stop-color="#4aabae"/><stop offset=".63" stop-color="#135b76"/><stop offset="1" stop-color="#081e42"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ebc97f"/><stop offset=".5" stop-color="#9c6827"/><stop offset="1" stop-color="#51350d"/></linearGradient>
+    <radialGradient id="hub" cx=".33" cy=".22" r=".9"><stop stop-color="#fffddd"/><stop offset=".24" stop-color="#fbd584"/><stop offset=".56" stop-color="#a15c11"/><stop offset=".83" stop-color="#f7c567"/><stop offset="1" stop-color="#643407"/></radialGradient>
+    <path id="wedge" d="M150 150L104.6 10.2A147 147 0 0 1 195.4 10.2Z" stroke="#ffe1a2" stroke-width="1.6"/>
+  </defs>
+  <circle cx="150" cy="150" r="150" fill="#f2c676"/>
+  <g font-family="Georgia,serif" font-weight="bold" font-size="30" text-anchor="middle" fill="#fff5cf" stroke="#112142" stroke-width="2" paint-order="stroke">
+    <g transform="rotate(0 150 150)"><use href="#wedge" fill="url(#blue)"/><text x="150" y="47">0</text></g>
+    <g transform="rotate(36 150 150)"><use href="#wedge" fill="url(#teal)"/><text x="150" y="47">1</text></g>
+    <g transform="rotate(72 150 150)"><use href="#wedge" fill="url(#gold)"/><text x="150" y="47">2</text></g>
+    <g transform="rotate(108 150 150)"><use href="#wedge" fill="url(#blue)"/><text x="150" y="47">3</text></g>
+    <g transform="rotate(144 150 150)"><use href="#wedge" fill="url(#teal)"/><text x="150" y="47">4</text></g>
+    <g transform="rotate(180 150 150)"><use href="#wedge" fill="url(#gold)"/><text x="150" y="47">5</text></g>
+    <g transform="rotate(216 150 150)"><use href="#wedge" fill="url(#blue)"/><text x="150" y="47">6</text></g>
+    <g transform="rotate(252 150 150)"><use href="#wedge" fill="url(#teal)"/><text x="150" y="47">7</text></g>
+    <g transform="rotate(288 150 150)"><use href="#wedge" fill="url(#gold)"/><text x="150" y="47">8</text></g>
+    <g transform="rotate(324 150 150)"><use href="#wedge" fill="url(#blue)"/><text x="150" y="47">9</text></g>
+  </g>
+  <circle cx="150" cy="150" r="25" fill="url(#hub)" stroke="#ffd889" stroke-width="3"/>
+  <circle cx="150" cy="150" r="19" fill="none" stroke="#8d642c"/>
+</svg>

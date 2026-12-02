@@ -3,57 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#abd3f0">
+  <meta name="theme-color" content="#071438">
   <title>Projector | EventDesk</title>
   <link rel="stylesheet" href="/static/projector.css">
   <link rel="stylesheet" href="/static/plinko.css">
   <link rel="stylesheet" href="/static/plinko-stage.css">
+  <link rel="stylesheet" href="/static/ceremony.css">
   <script defer src="/static/activity.js"></script>
   <script defer src="/static/storage-status.js"></script>
   <script defer src="/static/digit-draw.js"></script>
   <script defer src="/static/projector-audio.js"></script>
   <script defer src="/static/projector-energy.js"></script>
+  <script defer src="/static/projector-arcade.js"></script>
   <script defer src="/static/plinko-board.js"></script>
   <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
-    <img class="scene-art" src="/static/assets/tokin-2027-stage.png" width="1672" height="941" alt="TOKIN Electronics — New Year 2027">
-    <div class="floor-plane" aria-hidden="true"><img src="/static/assets/tokin-stage-floor.png" width="1672" height="265" alt=""></div>
+    <img class="scene-art" src="/static/assets/ceremony-hall.webp" width="1672" height="941" fetchpriority="high" alt="">
     <div class="scene-frame">
-    <img class="stage-podium" src="/static/assets/gold-stage-podium.png" width="534" height="85" alt="">
     <svg class="scene-effects" viewBox="0 0 1670 942" aria-hidden="true" focusable="false">
       <defs>
         <symbol id="award-plaque" viewBox="0 0 600 72">
           <defs>
-            <linearGradient id="award-gold" x2="0" y2="1">
-              <stop stop-color="#fed26d"/>
-              <stop offset=".15" stop-color="#fee292"/>
-              <stop offset=".41" stop-color="#fec250"/>
-              <stop offset=".65" stop-color="#fcb33f"/>
-              <stop offset="1" stop-color="#d57810"/>
+            <linearGradient id="award-enamel" x2="0" y2="1">
+              <stop stop-color="#294578"/><stop offset=".19" stop-color="#162d62"/>
+              <stop offset=".54" stop-color="#0b1940"/><stop offset="1" stop-color="#172348"/>
             </linearGradient>
-            <linearGradient id="award-reflection">
-              <stop stop-color="#bb6200" stop-opacity=".33"/>
-              <stop offset=".13" stop-color="#fee847" stop-opacity=".66"/>
-              <stop offset=".29" stop-color="#be6901" stop-opacity=".26"/>
-              <stop offset=".49" stop-color="#fdfbd3" stop-opacity=".72"/>
-              <stop offset=".55" stop-color="#fdf178" stop-opacity=".63"/>
-              <stop offset=".72" stop-color="#bb6200" stop-opacity=".34"/>
-              <stop offset=".87" stop-color="#fef97c" stop-opacity=".58"/>
-              <stop offset="1" stop-color="#b96201" stop-opacity=".34"/>
-            </linearGradient>
-            <linearGradient id="award-bevel" x2="0" y2="1">
-              <stop stop-color="#fffbe7"/>
-              <stop offset=".23" stop-color="#fee847"/>
-              <stop offset=".69" stop-color="#e48201"/>
-              <stop offset="1" stop-color="#ba6601"/>
+            <linearGradient id="award-bevel" x2=".75" y2="1">
+              <stop stop-color="#fff0b0"/><stop offset=".24" stop-color="#ac7328"/>
+              <stop offset=".47" stop-color="#ffe493"/><stop offset=".72" stop-color="#ad752f"/>
+              <stop offset="1" stop-color="#f8d589"/>
             </linearGradient>
             <path id="award-outline" d="M32 4H568Q576 4 582 11L596 30Q601 36 596 42L582 61Q576 68 568 68H32Q24 68 18 61L4 42Q-1 36 4 30L18 11Q24 4 32 4Z"/>
           </defs>
-          <use href="#award-outline" fill="url(#award-gold)"/>
-          <use href="#award-outline" fill="url(#award-reflection)" stroke="url(#award-bevel)" stroke-width="4"/>
+
+          <use href="#award-outline" fill="url(#award-enamel)" stroke="url(#award-bevel)" stroke-width="4"/>
           <path d="M35 10H565M35 62H565" fill="none" stroke="#fdf3c7" stroke-opacity=".68" stroke-width="1"/>
           <path d="M19 36l5-4 5 4-5 4ZM571 36l5-4 5 4-5 4Z" fill="#fee68c" stroke="#d57810" stroke-width="1"/>
         </symbol>
@@ -137,23 +123,32 @@
       </svg>
     </template>
     <template id="posterPrizeBase">
-      <svg class="poster-prize-base" viewBox="0 0 534 85" aria-hidden="true" focusable="false">
-        <image href="/static/assets/gold-stage-podium.png" width="534" height="85"/>
+      <svg class="poster-prize-base" viewBox="0 0 1440 316" aria-hidden="true" focusable="false">
+        <image href="/static/assets/ceremony-podium.webp" width="1440" height="316"/>
       </svg>
     </template>
     <div class="scene-content">
+    <header class="event-header">
+      <h1><span class="event-wordmark" aria-label="TOKIN">TOKIN</span> Electronics <strong>2027</strong></h1>
+      <p>New Year Lucky Draw</p>
+      <h2 class="overview-title">All Prizes Overview</h2>
+      <h2 class="game-title">Game Draw</h2>
+    </header>
     <div class="presentation-tools">
       <span id="connectionBadge" class="connection-badge is-connecting"><i></i><span>Connecting</span></span>
       <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
     </div>
 
     <div class="prize-set">
-      <img class="draw-platform" src="/static/assets/tokin-grand-platform.png" width="1208" height="167" alt="">
+      <img class="draw-platform" src="/static/assets/ceremony-podium.webp" width="1440" height="316" alt="">
       <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
     </div>
-    <div class="arcade-cabinet" aria-hidden="true">
+    <div id="arcadeCabinet" class="arcade-cabinet" aria-hidden="true">
       <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">
       <img class="doors-cabinet" src="/static/assets/lucky-doors-cabinet.png" width="686" height="1008" alt="">
+      <div class="wheel-face"><img class="wheel-dial" src="/static/assets/numbered-wheel.svg" alt=""></div>
+      <div class="door-interior"></div><b class="door-number"></b>
+      <div class="door-wing door-left"></div><div class="door-wing door-right"></div>
     </div>
 
     <section id="plinkoStage" class="plinko-stage" aria-label="Plinko draw" hidden>
@@ -192,7 +187,8 @@
           <use href="#reel-wings" class="circuit-track"/>
           <use href="#reel-wings" class="circuit-current"/>
         </svg>
-        <p class="id-draw-label">EMPLOYEE ID</p>
+        <p class="id-draw-label">Employee ID <span>· 7 digits</span></p>
+        <span id="arcadeProgress" class="arcade-progress"></span>
         <div id="projectorDigits" class="employee-id-draw" aria-label="Seven-digit employee ID"></div>
         <div id="energyParticles" class="energy-particles" aria-hidden="true"></div>
         <div class="winner-info">

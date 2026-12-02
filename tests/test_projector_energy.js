@@ -38,11 +38,27 @@ test('taps and long holds complete the same charge and issue one prize-only draw
     stage.press();
     stage.press();
     advance(held);
+    assert.deepEqual(requests, [], 'holding alone must never submit the draw');
+    stage.release();
     stage.release();
     advance(2000);
     stage.press();
     assert.deepEqual(requests, [11]);
   }
+});
+
+test('a full charge can be cancelled before release without issuing an award', () => {
+  const {stage, advance, requests} = rehearsal();
+  stage.select(4);
+  advance(2000);
+  stage.press();
+  advance(10000);
+  assert.equal(stage.charged, true);
+  stage.cancel();
+  stage.release();
+  advance(2000);
+  assert.equal(stage.phase, 'ready');
+  assert.deepEqual(requests, []);
 });
 
 test('polling keeps a charge intact, leaving or losing eligibility cancels it, and repeat introductions are short', () => {

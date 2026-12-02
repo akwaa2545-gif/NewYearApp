@@ -3,6 +3,7 @@ window.EventDeskEnergy = (() => {
   function create({reducedMotion, onChange, onDraw, audio}) {
     const introduced = new Set();
     let prize = null, phase = 'idle', timer = null, duration = 0, held = false;
+    let charged = false;
 
     function select(id) {
       if (id === prize) return;
@@ -25,25 +26,31 @@ window.EventDeskEnergy = (() => {
     function press() {
       if (phase !== 'ready') return;
       held = true;
+      charged = false;
       phase = 'charging';
       duration = reducedMotion.matches ? 0 : 1530;
       if (duration) audio?.startCharge?.();
       onChange();
       timer = setTimeout(() => {
-        phase = 'pulse';
+        charged = true;
         onChange();
-        timer = setTimeout(() => {
-          held = false;
-          phase = 'submitted';
-          audio?.stopCharge?.();
-          onDraw(prize);
-        }, reducedMotion.matches ? 0 : 170);
+        if (!held) pulse();
       }, duration);
+    }
+    function pulse() {
+      phase = 'pulse';
+      onChange();
+      timer = setTimeout(() => {
+        phase = 'submitted';
+        audio?.stopCharge?.();
+        onDraw(prize);
+      }, reducedMotion.matches ? 0 : 170);
     }
     function release() {
       if (!held) return;
       held = false;
-      onChange();
+      if (charged) pulse();
+      else onChange();
     }
     function cancel() {
       if (!['charging', 'pulse'].includes(phase)) return;
@@ -54,7 +61,7 @@ window.EventDeskEnergy = (() => {
       onChange();
     }
     return {select, press, release, cancel, get phase() { return phase; },
-      get duration() { return duration; }, get held() { return held; }};
+      get duration() { return duration; }, get held() { return held; }, get charged() { return charged; }};
   }
   return {create};
 })();

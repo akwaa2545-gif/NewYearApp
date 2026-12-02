@@ -3362,6 +3362,12 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/childhood-hometown-background.png',
                                     'assets/tokin-logo.png', 'assets/tokin-projector-logo.png', 'assets/tokin-2070-stage-background.png',
                                     'assets/tokin-stage-no-title.png', 'assets/lucky-draw-2027-title.png',
+                                    'assets/ceremony-hall.webp',
+                                    'assets/ceremony-medal.svg',
+                                    'assets/ceremony-podium.webp',
+                                    'assets/numbered-wheel.svg',
+                                    'projector-arcade.js',
+                                    'ceremony.css',
                                     'assets/tokin-2027-stage.png', 'assets/tokin-stage-floor.png', 'assets/gold-stage-podium.png',
                                     'assets/tokin-grand-platform.png', 'assets/lucky-wheel-cabinet.png', 'assets/lucky-doors-cabinet.png',
                                     'assets/prize-rank-ribbon.png', 'assets/md-best-prize-medal.png'):

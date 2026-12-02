@@ -26,6 +26,12 @@ PACKAGES = ('qrcode', 'openpyxl', 'et_xmlfile')
 PROJECTOR_ASSETS = (
     'projector-audio.js',
     'projector-energy.js',
+    'assets/ceremony-hall.webp',
+    'assets/ceremony-medal.svg',
+    'assets/ceremony-podium.webp',
+    'assets/numbered-wheel.svg',
+    'projector-arcade.js',
+    'ceremony.css',
     'assets/tokin-2027-stage.png',
     'assets/tokin-stage-floor.png',
     'assets/tokin-grand-platform.png',

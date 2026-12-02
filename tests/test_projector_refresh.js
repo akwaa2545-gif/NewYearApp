@@ -267,8 +267,7 @@ test('projector shows the published prizes until staff selects one, then returns
   assert.deepEqual(cards.map(prize => prize.title), names);
   assert.ok(cards[0].classList.contains('poster-prize--featured'));
   assert.equal(cards[0].firstElementChild.children[1].id, 'laurel-svg');
-  assert.equal(cards[0].firstElementChild.children.some(child => child.id === 'base-svg'), false);
-  assert.ok(cards.slice(1).every(card => card.firstElementChild.children.filter(child => child.id === 'base-svg').length === 1));
+  assert.ok(cards.every(card => card.firstElementChild.children.filter(child => child.id === 'base-svg').length === 1));
   assert.ok(cards.every(card => card.children.find(child => child.className === 'poster-prize-label')
     ?.firstElementChild?.id === 'svg'));
   assert.ok(cards.every(card => !card.children.find(child => child.className === 'poster-prize-label')
@@ -762,9 +761,9 @@ test('projector loads deferred storage helper before the draw script', () => {
 
 test('projector draws the stage poster once, outside the SVG effects layer', () => {
   const html = fs.readFileSync('static/projector.html', 'utf8');
-  const poster = '/static/assets/tokin-2027-stage.png';
+  const poster = '/static/assets/ceremony-hall.webp';
   const baseTemplate = /<template id="posterPrizeBase">[\s\S]*?<\/template>/;
-  assert.match(html.match(baseTemplate)?.[0] || '', /href="\/static\/assets\/gold-stage-podium.png"/);
+  assert.match(html.match(baseTemplate)?.[0] || '', /href="\/static\/assets\/ceremony-podium.webp"/);
   const stage = html.replace(baseTemplate, '');
   const sources = stage.match(/<(?:img|image)\b[^>]*>/gi) || [];
   const posterElements = sources.filter(tag => tag.includes(`"${poster}"`));

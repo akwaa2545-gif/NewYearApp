@@ -108,6 +108,7 @@ window.EventDeskDigitDraw = (() => {
       reset();
       activeId = id;
       if (options.reducedMotion) {
+        options.onStep?.({index:WIDTH - 1, digit:Number(id[WIDTH - 1]), duration:0});
         show(id);
         onComplete();
         return true;
@@ -118,6 +119,7 @@ window.EventDeskDigitDraw = (() => {
       const wheels = planWheels(id);
       reels.forEach(reel => reel.cell.classList.add('is-active'));
       let locked = 0;
+      let presented = -1;
       function update(now) {
         const elapsed = Math.max(0, now - startedAt);
         const lead = locked;
@@ -142,8 +144,13 @@ window.EventDeskDigitDraw = (() => {
           wheel.lastTick = row;
         }
         if (locked < WIDTH) {
+          if (presented !== locked) {
+            presented = locked;
+            options.onStep?.({index:locked, digit:Number(id[locked]), duration:wheels[locked].duration - elapsed});
+          }
           frame = requestAnimationFrame(update);
         } else {
+          if (presented !== WIDTH - 1) options.onStep?.({index:WIDTH - 1, digit:Number(id[WIDTH - 1]), duration:0});
           frame = null;
           host.classList.remove('is-rolling');
           host.setAttribute('aria-label', 'Employee ID ' + id);

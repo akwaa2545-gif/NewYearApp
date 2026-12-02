@@ -27,8 +27,15 @@ let projectorCsrf = '', projectorDrawing = false, currentPhase = 'waiting', pend
 let currentView = 'overview', latestState = null, selectedPrizeId = null, localPrizePreviewId = null;
 let dismissedPrizeSequence = null;
 let projectorActivity = null, projectorReady = false, statePollTimer = null;
-const projectorDigits = window.EventDeskDigitDraw?.create(byId('projectorDigits'),
-  {reducedMotion:reducedMotion.matches, onTick:projectorAudio?.reelTick});
+const arcadePresentation = window.EventDeskArcade?.create(byId('arcadeCabinet'), reducedMotion);
+const projectorDigits = window.EventDeskDigitDraw?.create(byId('projectorDigits'), {
+  reducedMotion:reducedMotion.matches, onTick:projectorAudio?.reelTick,
+  onStep(step) {
+    if (!byId('presentation').dataset.cabinet) return;
+    arcadePresentation?.step(step);
+    text('arcadeProgress', 'Digit ' + (step.index + 1) + ' of 7');
+  }
+});
 const projectorWinnerDigits = window.EventDeskDigitDraw?.create(byId('projectorWinnerId'), {reducedMotion:true});
 const energy = window.EventDeskEnergy.create({
   audio:projectorAudio, reducedMotion, onChange:() => renderView(),
@@ -486,8 +493,8 @@ function renderPosterPrizes(prizes) {
   const ranks = showcasePrizeRanks(prizes);
   const showcase = prizes.length === 11 && ranks.size === 10;
   host.classList.toggle('poster-prizes--showcase', showcase);
-  // Each side uses three slots on its upper row and two inset slots below.
-  const showcaseColumns = [1, 3, 5, 2, 4, 11, 13, 15, 12, 14];
+  // Sixty tracks accommodate both the featured five and the six lower podiums.
+  const upperColumns = [11, 39, 1, 51];
   host.replaceChildren(...prizes.map(prize => {
     const node = document.createElement('button');
     node.type = 'button';
@@ -506,12 +513,16 @@ function renderPosterPrizes(prizes) {
       node.append(status);
     }
     if (!featured && showcase) {
-      node.style.setProperty('--prize-column', showcaseColumns[rank - 1]);
-      node.style.setProperty('--prize-row', (rank - 1) % 5 < 3 ? 1 : 2);
+      node.style.setProperty('--prize-column', rank <= 4 ? upperColumns[rank - 1] : (rank - 5) * 10 + 1);
+      node.style.setProperty('--prize-span', rank <= 2 ? 12 : 10);
+      node.style.setProperty('--prize-row', rank <= 4 ? 1 : 2);
+      node.classList.toggle('is-major', rank <= 2);
     }
     const visual = document.createElement('div');
     visual.className = 'poster-prize-visual';
     if (prize.has_image) {
+      if (/Grand Filano/i.test(prize.name)) visual.classList.add('poster-photo--motorcycle');
+      if (/Samsung.*Mini LED/i.test(prize.name)) visual.classList.add('poster-photo--tv');
       const offset = posterPhotoOffsets[showPrizeNames.findIndex(pattern => pattern.test(prize.name))];
       if (offset) visual.style.setProperty('--poster-photo-offset', `${offset}cqh`);
       const image = document.createElement('img');
@@ -521,7 +532,7 @@ function renderPosterPrizes(prizes) {
       visual.append(image);
     }
     if (featured) visual.append(byId('posterGiftLaurels').content.cloneNode(true));
-    if (!featured || !showcase) visual.append(byId('posterPrizeBase').content.cloneNode(true));
+    visual.append(byId('posterPrizeBase').content.cloneNode(true));
     const label = document.createElement('span');
     label.className = 'poster-prize-label';
     const name = document.createElement('span');
@@ -736,6 +747,7 @@ function renderView() {
   const cabinet = selected && ['lucky_wheel', 'lucky_doors'].find(game =>
     assignments[game] != null && String(assignments[game]) === String(selected.id));
   byId('presentation').dataset.cabinet = cabinet || '';
+  arcadePresentation?.select(cabinet || '', lastRenderedSequence);
   if (!cabinet) byId('presentation').classList.remove('is-arcade-playing');
   byId('presentation').classList.toggle('is-plinko-view', plinkoView);
   byId('confirmProjectorDraw').hidden = plinkoView;
@@ -820,19 +832,23 @@ function renderView() {
   const revealed = displayState.phase === 'winner_announced' && !!displayState.winner;
   const blocked = !helperReady || switching || entering || reelBusy || projectorDrawing || awaitingStandardResult() || status?.offline === true
     || Boolean(pendingPrize && pendingPrize.id !== selected.id) || (!retry && (!Number(latestState.eligible) || revealed));
-  energy.select(blocked || retry ? null : selected.id);
+  energy.select(blocked || retry || cabinet ? null : selected.id);
   const charging = ['charging', 'pulse', 'submitted'].includes(energy.phase);
   const stage = byId('drawStage'), button = byId('confirmProjectorDraw');
   stage.dataset.energy = energy.phase;
   if (energy.phase === 'gathering') prepareEnergyParticles();
   stage.style.setProperty('--energy-time', energy.duration + 'ms');
-  byId('energyControls').hidden = switching || entering || (revealed && !retry) || reelBusy || projectorDrawing;
+  const winnerVisible = cabinet ? stage.classList.contains('is-revealed') : revealed;
+  byId('energyControls').hidden = switching || entering || (winnerVisible && !retry) || (!cabinet && (reelBusy || projectorDrawing));
   button.disabled = blocked || energy.phase === 'gathering';
   button.textContent = !helperReady ? 'Refresh to draw' : retry ? 'Retry draw'
-    : charging ? 'Charging' : 'Hold to charge';
+    : cabinet === 'lucky_wheel' ? (reelBusy || projectorDrawing ? 'Wheel spinning' : 'Spin wheel')
+    : cabinet === 'lucky_doors' ? (reelBusy || projectorDrawing ? 'Revealing doors' : 'Reveal doors')
+    : energy.held && energy.charged ? 'Release to draw' : charging ? 'Charging' : 'Hold to charge';
   button.classList.toggle('is-held', energy.held);
   text('energyMessage', energy.phase === 'gathering' ? 'Gathering eligible employees'
-    : charging ? 'Charging the reels' : !latestState.eligible ? 'Waiting for check-in' : '');
+    : charging ? (energy.held && energy.charged ? 'Energy ready' : 'Charging the reels') : !latestState.eligible ? 'Waiting for check-in' : '');
+  if (cabinet && !reelBusy) text('arcadeProgress', 'Digit 1 of 7');
   byId('repeatProjectorDraw').hidden = !revealed || retry;
   byId('repeatProjectorDraw').disabled = busy || !Number(latestState.eligible);
   byId('prizeNext').disabled = busy || charging;
@@ -1013,7 +1029,7 @@ function prepareEnergyParticles() {
 }
 function startChargeInput() {
   if (leavingStage || document.hidden || byId('energyControls').hidden || chargeButton.disabled || chargeButton.hidden) return;
-  if (pendingPrize || window.EventDeskStorage?.current().uncertain) {
+  if (pendingPrize || window.EventDeskStorage?.current().uncertain || byId('presentation').dataset.cabinet) {
     void drawProjectorPrize(boardPrizes.find(prize => prize.id === selectedPrizeId));
   } else energy.press();
 }

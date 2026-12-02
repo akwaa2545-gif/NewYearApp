@@ -32,14 +32,11 @@ body {
   text-align: center;
 }
 .scene-frame {
-  /* On ultrawide screens the full-bleed artwork scales with width, including its title. */
-  --title-clearance: clamp(0px, calc((100vw - 100dvh * 16 / 9) * .22), 36dvh);
-  --stage-height: calc(100dvh - var(--title-clearance));
   position: absolute;
   left: 50%;
-  top: calc(50% + var(--title-clearance) / 2);
-  width: min(100%, var(--stage-height) * 2.1);
-  height: min(var(--stage-height), 69vw);
+  top: 50%;
+  width: min(100vw, 189dvh);
+  height: min(100dvh, 62vw);
   transform: translate(-50%, -50%);
 }
 .scene-art {
@@ -52,18 +49,6 @@ body {
   object-fit: cover;
   object-position: center top;
 }
-.stage-podium {
-  position: absolute;
-  left: 33.53%;
-  top: 60.94%;
-  width: 31.97%;
-  height: auto;
-  filter: drop-shadow(0 .54vh .4vh #723c267a) drop-shadow(0 .4vh 1.15vh #ffd17b6b);
-  transition: opacity .35s ease;
-  pointer-events: none;
-}
-.is-draw-view .stage-podium { visibility: hidden; }
-.is-overview:not(:has(.poster-prizes--showcase)) .stage-podium { opacity: 0; }
 .scene-effects, .scene-content {
   position: absolute;
   inset: 0;
@@ -511,27 +496,6 @@ body {
   0%, 42% { transform: translateX(0); }
   78%, 100% { transform: translateX(410px); }
 }
-/* The original sky and branding stay fixed. Only the floor previously occluded
-   by the podium changes when the cut-out platform moves onto the live set. */
-.floor-plane {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  translate: -50% 0;
-  width: max(100%, 100dvh * 1672 / 941);
-  aspect-ratio: 1672 / 941;
-  pointer-events: none;
-  visibility: hidden;
-}
-.floor-plane img {
-  position: absolute;
-  inset: auto 0 0;
-  display: block;
-  width: 100%;
-  height: auto;
-  mask-image: linear-gradient(transparent, black 7%);
-}
-.is-draw-view .floor-plane { visibility: visible; }
 .prize-set {
   position: absolute;
   inset: 0;
