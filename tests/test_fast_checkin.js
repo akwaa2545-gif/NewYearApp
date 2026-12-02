@@ -10,8 +10,9 @@ const employee = (id, checked = false, reason = null) => ({employee_id:id,
 
 function fixture(respond = (path, data) => path === '/api/lookup'
   ? {person:employee(data.code || data.employee_id), lookup:data}
-  : {person:employee(data.code || data.employee_id, true), state:'done'}) {
+  : {person:employee(data.code || data.employee_id, true), state:'done'}, {audio = false, decodeSound = bytes => bytes} = {}) {
   let clock = 10000, onScan;
+  const sounds = {loads:[], resumes:0, plays:0};
   const requests = [], portraits = [], elements = new Map(), fields = new Map(), timers = new Map(), documentListeners = new Map();
   function documentEvent(type, target) {
     const event = {target, defaultPrevented:false, propagationStopped:false,
@@ -81,10 +82,27 @@ function fixture(respond = (path, data) => path === '/api/lookup'
     EventDeskPortrait:{show(_node, person) {portraits.push(person);}, reset() {}},
     clearTimeout:id => timers.delete(id),
     setTimeout(callback, delay) {const id = Symbol('timer'); timers.set(id, {callback, delay}); return id;}};
+  if (audio) window.AudioContext = class {
+    state = 'suspended';
+    destination = {};
+    async resume() {
+      sounds.resumes++;
+      if (audio === 'blocked') throw new Error('Audio blocked');
+      this.state = 'running';
+    }
+    async decodeAudioData(bytes) {return decodeSound(bytes);}
+    createBufferSource() {
+      return {connect() {}, disconnect() {}, start() {sounds.plays++;}};
+    }
+  };
   const context = vm.createContext({window, document, Date:ClockDate, console,
     Html5Qrcode:Scanner, Html5QrcodeSupportedFormats:{QR_CODE:0},
     location:{hostname:'localhost', hash:'#/checkin'}, history:{replaceState() {}},
     matchMedia:() => ({matches:false}), setTimeout:window.setTimeout,
+    fetch:async path => {
+      sounds.loads.push(path);
+      return {ok:true, arrayBuffer:async () => new ArrayBuffer(1)};
+    },
     request:async (path, options) => {requests.push({path, data:options?.data}); return respond(path, options?.data);},
   });
   vm.runInContext(source, context);
@@ -97,7 +115,7 @@ function fixture(respond = (path, data) => path === '/api/lookup'
     context.workspace.modalCancel, context.workspace.popupClose, context.workspace.modalReasonSelect,
     context.workspace.modalDetail].includes(target);
   const flush = async () => {for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();};
-  return {requests, portraits, fields, popup, document, documentEvent, timers, run, flush,
+  return {requests, portraits, fields, popup, document, documentEvent, timers, run, flush, sounds,
     workspace:context.workspace, field,
     lookup:(id, manual = false) => run(`findEmployee(workspace, ${JSON.stringify(manual ? {employee_id:id} : {code:id})})`),
     start:() => run('startCamera(workspace)'), scan:code => onScan(code),
@@ -522,16 +540,21 @@ test('navigation and sign-out close read-only checked employee popups', async ()
 });
 
 
-test('green success feedback appears only after save confirmation and never blocks the next scan', async () => {
+test('green feedback and the chime wait for save confirmation and keep scanning available', async () => {
   let finish;
   const f = fixture((path, data) => path === '/api/lookup'
     ? {person:employee(data.code), lookup:data}
-    : new Promise(resolve => {finish = resolve;}));
+    : new Promise(resolve => {finish = resolve;}), {audio:true});
   await f.start(); await f.scan('first');
   const saving = f.run('confirmAction(workspace)');
   assert.equal(f.field('.checkin-success').hidden, true);
+  assert.equal(f.sounds.resumes, 1, 'unlock audio during the confirmation gesture');
+  assert.equal(f.sounds.plays, 0);
   finish({person:employee('first', true), state:'done'}); await saving;
+  await f.flush();
   assert.equal(f.field('.checkin-success').hidden, false);
+  assert.deepEqual(f.sounds.loads, ['/static/assets/audio/checkin-success.mp3']);
+  assert.equal(f.sounds.plays, 1);
   assert.equal(f.workspace.scanBusy, false);
   assert.equal(f.popup.open, false);
   assert.equal(f.workspace.scanner.isScanning, true);
@@ -543,28 +566,62 @@ test('green success feedback appears only after save confirmation and never bloc
   assert.equal(f.document.activeElement, focus);
 });
 
-test('duplicate and failed saves never show green success feedback', async () => {
-  for (const outcome of ['already_done', 'failure']) {
+test('duplicate, offline and failed saves stay silent and omit green feedback', async () => {
+  for (const outcome of ['already_done', 'offline', 'failure']) {
     const f = fixture((path, data) => {
       if (path === '/api/lookup') return {person:employee(data.code), lookup:data};
       if (outcome === 'failure') throw new Error('Save failed');
-      return {person:employee(data.code, true), state:outcome};
-    });
+      return {person:employee(data.code, true), state:outcome === 'offline' ? 'done' : outcome,
+        pending_sync:outcome === 'offline'};
+    }, {audio:true});
     await f.lookup('first'); await f.run('confirmAction(workspace)');
+    await f.flush();
     assert.equal(f.field('.checkin-success').hidden, true);
+    assert.equal(f.sounds.plays, 0);
     assert.equal([...f.timers.values()].some(value => value.delay === 900), false);
   }
 });
 
-test('new employee clears feedback and stale completion cannot hide a newer success', async () => {
-  const f = fixture();
+test('a blocked chime leaves the check-in receipt and the next scan usable', async () => {
+  const f = fixture(undefined, {audio:'blocked'});
   await f.lookup('first'); await f.run('confirmAction(workspace)');
+  assert.equal(f.sounds.resumes, 1);
+  assert.equal(f.sounds.plays, 0);
+  assert.equal(f.workspace.receipt.hidden, false);
+  await f.lookup('second');
+  assert.equal(f.workspace.person.employee_id, 'second');
+});
+
+test('a delayed chime is discarded once the next employee lookup starts', async () => {
+  let finishLookup, finishDecode;
+  const f = fixture((path, data) => {
+    if (path !== '/api/lookup') return {person:employee(data.code, true), state:'done'};
+    if (data.code === 'second') return new Promise(resolve => {finishLookup = resolve;});
+    return {person:employee(data.code), lookup:data};
+  }, {audio:true, decodeSound:bytes => new Promise(resolve => {finishDecode = () => resolve(bytes);})});
+  await f.lookup('first'); await f.run('confirmAction(workspace)');
+  await f.flush();
+  const next = f.lookup('second');
+  finishDecode();
+  await f.flush();
+  assert.equal(f.sounds.plays, 0);
+  finishLookup({person:employee('second'), lookup:{code:'second'}});
+  await next;
+});
+
+test('new employee clears feedback and stale completion cannot hide a newer success', async () => {
+  const f = fixture(undefined, {audio:true});
+  await f.lookup('first'); await f.run('confirmAction(workspace)');
+  await f.flush();
   const oldTimer = [...f.timers.values()].find(value => value.delay === 900);
   assert.ok(oldTimer);
   await f.lookup('second');
   assert.equal(f.field('.checkin-success').hidden, true);
   await f.run('confirmAction(workspace)');
+  await f.flush();
   assert.equal(f.field('.checkin-success').hidden, false);
+  assert.equal(f.sounds.loads.length, 1, 'reuse the decoded MP3 for later check-ins');
+  assert.equal(f.sounds.plays, 2);
   oldTimer.callback();
   assert.equal(f.field('.checkin-success').hidden, false);
   assert.equal([...f.timers.values()].filter(value => value.delay === 900).length, 1);

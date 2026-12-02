@@ -131,6 +131,18 @@ class BuildBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'static'):
             build_bundle(self.root, self.root / 'static' / 'deployment', self.packages)
 
+    def test_checkin_chime_is_bundled_as_mpeg_audio(self):
+        path = 'assets/audio/checkin-success.mp3'
+        audio = self.root / 'static' / path
+        audio.parent.mkdir()
+        content = b'ID3-test-audio'
+        audio.write_bytes(content)
+        result = self.build()
+        entry = result['static_manifest'][path]
+        self.assertEqual(entry['type'], 'audio/mpeg')
+        chunks = {item['key']: self.output / item['file'] for item in result['asset_chunks']}
+        self.assertEqual(b''.join(chunks[key].read_bytes() for key in entry['keys']), content)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -3039,6 +3039,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/audio/festival-loop.wav', 'assets/audio/drum-roll.wav',
                                     'assets/audio/digit-lock.wav', 'assets/audio/victory.wav',
                                     'assets/audio/slot-machine-random-wheel.wav', 'assets/audio/payout-award-ding.wav',
+                                    'assets/audio/checkin-success.mp3',
                                     'vendor/html5-qrcode.min.js', 'vendor/jsQR.js',
                                     'camera-controls.js', 'qr-detail-scanner.js', 'qr-detail-worker.js',
                                     'wristband-support.js', 'employee-portrait.js', 'storage-status.js', 'activity.js',
@@ -3373,6 +3374,7 @@ class PartyHandler(BaseHTTPRequestHandler):
             '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
             '.png': 'image/png', '.otf': 'font/otf', '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
             '.wav': 'audio/wav',
+            '.mp3': 'audio/mpeg',
         }.get(filename.suffix, 'text/javascript; charset=utf-8')
         return self.send_bytes(raw, content_type)
 

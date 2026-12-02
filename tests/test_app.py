@@ -1131,6 +1131,7 @@ class APITests(unittest.TestCase):
             'assets/audio/slot-machine-random-wheel.wav': 'audio/wav',
             'assets/audio/payout-award-ding.wav': 'audio/wav',
             'assets/audio/victory.wav': 'audio/wav',
+            'assets/audio/checkin-success.mp3': 'audio/mpeg',
         }
         anonymous = self.session()
         for path, content_type in assets.items():

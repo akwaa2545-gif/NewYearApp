@@ -36,6 +36,7 @@ ASSET_MIME_TYPES = {
     '.js': 'text/javascript; charset=utf-8',
     '.ttf': 'font/ttf',
     '.wav': 'audio/wav',
+    '.mp3': 'audio/mpeg',
 }
 
 

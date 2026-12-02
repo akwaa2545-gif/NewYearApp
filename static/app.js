@@ -1090,6 +1090,41 @@ function clearCheckinFeedback(workspace) {
   if (workspace.successFeedback) workspace.successFeedback.hidden = true;
 }
 
+let checkinSoundContext, checkinSoundLoad;
+
+function prepareCheckinSound() {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return null;
+  try {
+    const context = checkinSoundContext ??= new AudioContext();
+    // Resume during the button gesture while the save and the sound load in parallel.
+    const unlocked = context.state === 'running' ? true : context.resume().then(() => true, () => false);
+    checkinSoundLoad ??= fetch('/static/assets/audio/checkin-success.mp3')
+      .then(response => {
+        if (!response.ok) throw new Error('Check-in sound unavailable');
+        return response.arrayBuffer();
+      })
+      .then(bytes => context.decodeAudioData(bytes))
+      .catch(() => { checkinSoundLoad = null; return null; });
+    return Promise.all([unlocked, checkinSoundLoad]).then(([ready, buffer]) => ready ? buffer : null);
+  } catch (_) { return null; }
+}
+
+function playCheckinSound(workspace, ready) {
+  const run = workspace.successFeedbackRun;
+  if (!ready || !run) return;
+  const requestId = workspace.lookupRequestId;
+  void ready.then(buffer => {
+    if (!buffer || workspace.successFeedbackRun !== run || workspace.lookupRequestId !== requestId ||
+        checkinSoundContext.state !== 'running') return;
+    const source = checkinSoundContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(checkinSoundContext.destination);
+    source.onended = () => source.disconnect();
+    source.start();
+  }).catch(() => {}); // A playback error leaves check-in feedback available.
+}
+
 function showCheckinFeedback(workspace) {
   clearCheckinFeedback(workspace);
   const feedback = workspace.successFeedback;
@@ -1407,6 +1442,7 @@ async function confirmAction(workspace) {
   workspace.mobileSubmit.disabled = true;
   workspace.mobileClear.disabled = true;
   setCheckinSaving(workspace, true);
+  const sound = prepareCheckinSound();
   try {
     const payload = await api('/api/scan/checkin', {method:'POST', data:{...lookup,
       ...(reason ? {wristband_reason:reason} : {}), ...(detail ? {wristband_detail:detail} : {})}});
@@ -1415,6 +1451,7 @@ async function confirmAction(workspace) {
     const pending = payload.pending_sync === true;
     finishCheckin(workspace, payload.person, pending ? 'pending' : repeated ? 'checked' : 'success',
       [pending ? 'Will sync when connected.' : '', ['lost','other'].includes(reason) ? 'Not in draw.' : ''].filter(Boolean).join(' '));
+    if (!pending && payload.state === 'done') playCheckinSound(workspace, sound);
     return payload;
   } catch (error) {
     if (!current()) return null;
