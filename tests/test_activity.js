@@ -159,6 +159,30 @@ test('an unattended visible projector picks up staff selections, and catches up 
   assert.equal(f.run('latestState.prize'), 'Watch');
 });
 
+test('a projector popup applies a new selection from its own opener without a state request', async () => {
+  const f = fixture('projector'); await f.settle();
+  f.context.location.origin = 'https://event.example';
+  const opener = f.window.opener = {};
+  f.run('lastRenderedSequence = 2; render = state => { lastRenderedSequence = state.sequence; latestState = state; }');
+  const initialCalls = f.calls.length;
+  const send = (sequence, source = opener, origin = f.context.location.origin) =>
+    f.window.dispatch('message', {source, origin, data:{type:'eventdesk-projector-selection',
+      state:{sequence, phase:'ready_for_next', prize:'Tablet', prizes:[]}}});
+  send(3, {});
+  send(3, opener, 'https://other.example');
+  send(2);
+  assert.equal(f.run('lastRenderedSequence'), 2);
+  send(3);
+  f.window.dispatch('storage', {key:'eventdesk-projector-selection', newValue:'3'});
+  await f.settle();
+  assert.equal(f.run('latestState.prize'), 'Tablet');
+  assert.equal(f.calls.length, initialCalls);
+  await f.tick(2999);
+  assert.equal(f.calls.length, initialCalls);
+  await f.tick(1);
+  assert.equal(f.calls.length, initialCalls + 1, 'promote polling to the active reward cadence');
+});
+
 test('a selection during a poll fetches the latest prize immediately after the old response', async () => {
   const f = fixture('projector'); await f.settle();
   f.run('render = state => { lastRenderedSequence = state.sequence; }');
@@ -288,7 +312,7 @@ test('a projector draw already submitted finishes and retains its result while p
   f.context.window.EventDeskStorage = {prepareOperation:async () => '11111111-1111-4111-8111-111111111111',
     current:() => ({uncertain:false, offline:false}), beginRequest:() => 1, markUncertain() {},
     operationUncertain:() => false, completeOperation:async () => true, update() {}, notifyProjectorDraw() {}};
-  f.run('renderView = () => {};');
+  f.run('projectorCanDraw = true; renderView = () => {};');
   const draw = f.run("drawProjectorPrize({id:'reward'})");
   await f.settle();
   f.document.hidden = true; f.document.dispatch('visibilitychange');

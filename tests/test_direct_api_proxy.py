@@ -276,7 +276,8 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
     async def test_core_sql_flow_with_quota_disabled_coordinator_never_awaits_it(self):
         self.worker.env.EVENT_COORDINATOR_DISABLED = '1'
         for path in ('staff-session', 'login', 'lookup', 'scan/checkin', 'projector/state', 'draw', 'logout'):
-            result = await self.worker.fetch(self.incoming('/api/' + path))
+            role = 'admin' if path in ('projector/state', 'draw') else 'staff'
+            result = await self.worker.fetch(self.incoming('/api/' + path, role=role))
             self.assertEqual(result.status, 200, path)
             self.assertEqual(result.headers.get('X-EventDesk-Sync'), 'online')
         self.backend.fetch.assert_not_awaited()
@@ -293,7 +294,7 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
         self.worker._direct_transport.side_effect = private_api
         for path in PROJECTOR_MANAGEMENT_POSTS:
             with self.subTest(path=path):
-                role = 'admin' if path == BULK_HISTORY_PATH else 'staff'
+                role = 'staff' if path == '/api/scan/checkin' else 'admin'
                 result = await self.worker.fetch(self.incoming(path, data=b'{}', role=role))
                 self.assertEqual(result.status, 200)
                 self.assertEqual(result.headers.get('X-EventDesk-Storage'), 'sql')
@@ -306,7 +307,7 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(path=path):
                 incoming = self.incoming(path, role='checkin_staff')
                 self.assertEqual((await self.worker.fetch(incoming)).status, 403)
-                role = 'admin' if path == BULK_HISTORY_PATH else 'staff'
+                role = 'staff' if path == '/api/scan/checkin' else 'admin'
                 self.assertEqual((await self.worker.fetch(
                     self.incoming(path, role=role, **{'X-CSRF-Token': 'wrong'}))).status, 403)
         self.worker._direct_transport.assert_not_awaited()
@@ -358,7 +359,7 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
     async def test_body_limit_and_uuid_missing_fail_before_sql(self):
         for path in ('/api/scan/checkin', *PROJECTOR_MANAGEMENT_POSTS):
             with self.subTest(path=path):
-                role = 'admin' if path == BULK_HISTORY_PATH else 'staff'
+                role = 'staff' if path == '/api/scan/checkin' else 'admin'
                 incoming = self.incoming(path, data=b'x' * (16384 + 1), role=role)
                 self.assertEqual((await self.worker.fetch(incoming)).status, 413)
                 missing_id = self.incoming(path, role=role, **{'X-EventDesk-Operation-Id': ''})
@@ -381,7 +382,7 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rebuilt.headers.get(FALLBACK_PROOF), sign_fallback_stamp(direct, SECRET))
 
     async def test_success_schedules_only_get_maintenance_never_a_second_post(self):
-        incoming = self.incoming('/api/draw')
+        incoming = self.incoming('/api/draw', role='admin')
         result = await self.worker.fetch(incoming)
         self.assertEqual(result.status, 200)
         self.backend.fetch.assert_not_awaited()
@@ -410,7 +411,7 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
         self.backend.fetch.return_value = SimpleNamespace(status=200, headers=Headers())
         for path in PROJECTOR_MANAGEMENT_POSTS:
             with self.subTest(path=path):
-                role = 'admin' if path == BULK_HISTORY_PATH else 'staff'
+                role = 'staff' if path == '/api/scan/checkin' else 'admin'
                 incoming = self.incoming(path, role=role)
                 self.assertEqual((await self.worker.fetch(incoming)).status, 200)
                 self.backend.fetch.assert_awaited_with(incoming)

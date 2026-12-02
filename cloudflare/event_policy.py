@@ -12,10 +12,9 @@ from urllib.parse import urlsplit
 PUBLIC_POSTS = frozenset(('/api/login', '/api/staff-session'))
 CHECKIN = frozenset(('/api/scan/checkin', '/api/checkin/wristband-lost'))
 VERIFY = frozenset(('/api/scan/verify',))
-DRAW = frozenset('/api/' + path for path in (
-    'draw/participants', 'rewards/draft', 'rewards/draft/delete', 'rewards/publish', 'rewards/reorder',
-    'draw', 'projector/state', 'projector/prize-image', 'winners/reroll', 'winners/remove'))
 ADMIN = frozenset('/api/' + path for path in (
+    'draw/participants', 'rewards/draft', 'rewards/draft/delete', 'rewards/publish', 'rewards/reorder',
+    'draw', 'projector/state', 'projector/prize-image', 'winners/reroll', 'winners/remove',
     'wristbands/generate', 'wristbands/action', 'prizes', 'settings', 'users', 'users/update',
     'admin/employees', 'admin/attendance/remove', 'admin/draw-history/remove', 'winners/history/clear',
     'import/inspect', 'import/preview', 'import/commit', 'import'))
@@ -28,7 +27,7 @@ def preflight_mutation(envelope, config, origin, parse_session):
     path = urlsplit(envelope['path']).path
     if path in PUBLIC_POSTS:
         return None
-    if path not in CHECKIN | VERIFY | DRAW | ADMIN | AUTHENTICATED:
+    if path not in CHECKIN | VERIFY | ADMIN | AUTHENTICATED:
         return 404, 'Not found.'
     if (not isinstance(config, dict) or not isinstance(config.get('secret'), str)
             or not re.fullmatch(r'[0-9a-fA-F]{64}', config['secret'])):
@@ -57,7 +56,6 @@ def preflight_mutation(envelope, config, origin, parse_session):
     if path in ADMIN:
         return 403, 'Admin access required.'
     permitted = ({'checkin_staff'} if path in CHECKIN else {'verification_staff'} if path in VERIFY
-                 else {'lucky_draw_operator'} if path in DRAW
                  else {'checkin_staff', 'verification_staff'} if path == '/api/lookup' else {role})
     if role != 'staff' and role not in permitted:
         return 403, 'Your account does not have permission for this action.'

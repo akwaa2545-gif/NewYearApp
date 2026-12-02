@@ -10,6 +10,7 @@ let pendingRewardOrder = null;
 let rewardData = {drafts:[], prizes:[]};
 let winnerData = [];
 let projectorPopup = null, projectorPopupTimer = null;
+let adminLoginDestination = 'admin';
 
 function appBackgroundAllowed() { return appActivity?.isActive() === true; }
 
@@ -196,7 +197,8 @@ function toast(message, type='', {checkinComplete=false}={}) {
   setTimeout(() => node.remove(), checkinComplete ? 2400 : 4200);
 }
 
-function showLogin(message='', preserveStaff=false) {
+function showLogin(message='', preserveStaff=false, destination=state.view === 'draw' ? 'draw' : 'admin') {
+  adminLoginDestination = destination;
   resetAdminDialogs();
   if (state.view === 'wristband') resetWristbandSupport();
   Object.values(state.workspaces).forEach(workspace => {
@@ -211,7 +213,7 @@ function showLogin(message='', preserveStaff=false) {
   setTimeout(() => $('loginPassword').focus(), 0);
 }
 
-function showApp(profile) {
+function showApp(profile, destination) {
   resetAdminDialogs();
   state.profile = profile; state.csrf = profile.csrf;
   $('loginView').hidden = true; $('appView').hidden = false;
@@ -224,7 +226,7 @@ function showApp(profile) {
   });
   document.title = `${profile.event_name || 'Company Party'} · Staff`;
   const requestedView = location.hash === '#/' ? 'home' : /^#\/(checkin|verify|draw|admin|attendance|wristband)$/.exec(location.hash)?.[1];
-  goView(requestedView || (profile.role === 'admin' ? 'admin' : 'home'));
+  goView(destination || requestedView || (profile.role === 'admin' ? 'admin' : 'home'));
   const projectorSettings = $('projectorSettingsForm');
   projectorSettings.hidden = profile.role !== 'admin';
   if (profile.role === 'admin') loadProjectorSettings().catch(() => {});
@@ -241,8 +243,7 @@ async function login(event) {
     if (!me.authenticated || me.role !== profile.role || me.csrf !== profile.csrf) {
       throw new Error('Your browser did not keep your login. Allow cookies and try again.');
     }
-    showApp({...me, ...profile});
-    goView('admin');
+    showApp({...me, ...profile}, adminLoginDestination);
     $('loginForm').reset();
   } catch (error) {
     $('loginError').textContent = error.message;
@@ -253,8 +254,13 @@ async function login(event) {
 
 function goView(name) {
   if (!['home','checkin','verify','draw','admin','attendance','wristband'].includes(name)) name = 'home';
+  if (name === 'draw' && state.profile?.role !== 'admin') {
+    history.replaceState(null, '', '#/draw');
+    showLogin('', true, 'draw');
+    return;
+  }
   if (name === 'verify' && state.profile?.role !== 'verification_staff') name = 'checkin';
-  const permitted = {checkin:['admin','staff','checkin_staff'], attendance:['admin','staff','checkin_staff'], wristband:['admin','staff','checkin_staff'], verify:['admin','staff','verification_staff'], draw:['admin','staff','lucky_draw_operator'], admin:['admin']};
+  const permitted = {checkin:['admin','staff','checkin_staff'], attendance:['admin','staff','checkin_staff'], wristband:['admin','staff','checkin_staff'], verify:['admin','staff','verification_staff'], admin:['admin']};
   if (permitted[name] && !permitted[name].includes(state.profile?.role)) name = 'home';
   if (name !== 'admin') resetAdminDialogs();
   if (state.view !== name && (state.view === 'wristband' || name === 'wristband')) resetWristbandSupport();
@@ -729,13 +735,14 @@ async function deleteSelectedWinner(winner) {
   }
 }
 
-function renderRewardPicture(frame, url) {
+function renderRewardPicture(frame, url, priority='low') {
   if (frame.dataset.pictureUrl === url) return;
   frame.dataset.pictureUrl = url;
   frame.hidden = !url;
   if (!url) { frame.replaceChildren(); return; }
 
   const image = document.createElement('img');
+  image.fetchPriority = priority;
   image.alt = '';
   image.draggable = false;
   image.hidden = true;
@@ -769,7 +776,7 @@ function renderSelectedPrize() {
   $('prizeSelect').value = prize ? String(prize.id) : '';
   $('selectedPrizeName').textContent = prize?.name || 'Select a prize below';
   $('selectedPrizeProgress').textContent = prize ? `${prize.drawn} winner${prize.drawn === 1 ? '' : 's'}` : '';
-  renderRewardPicture($('selectedPrizePhoto'), prize?.has_image ? rewardPictureUrl(prize) : '');
+  renderRewardPicture($('selectedPrizePhoto'), prize?.has_image ? rewardPictureUrl(prize) : '', 'high');
   document.querySelectorAll('.reward-card-tile').forEach(card => {
     card.classList.toggle('is-selected', card.dataset.prizeId === String(state.selectedPrizeId));
   });
@@ -1682,6 +1689,7 @@ function createWorkspace(hostId, mode) {
 
 async function drawWinner(event) {
   event.preventDefault();
+  if (state.profile?.role !== 'admin') { goView('draw'); return; }
   if (state.drawing) return;
   const storage = window.EventDeskStorage;
   const uncertain = storage?.current().uncertain;
@@ -1874,6 +1882,10 @@ async function refreshDrawProjector() {
 async function setProjectorPhase(phase, details={}, notify=true, retryOnly=false) {
   const payload = await api('/api/projector/state', {method:'POST', data:{phase, ...details}, retryOnly});
   if (['ready_for_next', 'preparing'].includes(phase) && Number.isSafeInteger(payload.sequence)) {
+    if (projectorPopup && !projectorPopup.closed) {
+      try { projectorPopup.postMessage({type:'eventdesk-projector-selection', state:payload}, location.origin); }
+      catch (_) { /* The storage event and polling remain available. */ }
+    }
     try { window.localStorage.setItem('eventdesk-projector-selection', String(payload.sequence)); }
     catch (_) { /* Projectors also poll the server. */ }
   }
@@ -2007,8 +2019,7 @@ async function initialize() {
       const profile = state.profile || await api('/api/staff-session', {method:'POST', data:{}});
       $('loginForm').reset();
       $('loginError').textContent = '';
-      showApp(profile);
-      goView('home');
+      showApp(profile, 'home');
       document.querySelector('.brand-button').focus();
     } catch (error) {
       $('loginError').textContent = error.message;
@@ -2016,7 +2027,7 @@ async function initialize() {
       button.disabled = false;
     }
   });
-  $('logoutButton').addEventListener('click', async () => { try { await api('/api/logout', {method:'POST', data:{}}); const profile = await api('/api/staff-session', {method:'POST', data:{}}); showApp(profile); } catch (error) { showLogin(error.message); } });
+  $('logoutButton').addEventListener('click', async () => { try { await api('/api/logout', {method:'POST', data:{}}); const profile = await api('/api/staff-session', {method:'POST', data:{}}); showApp(profile, 'home'); } catch (error) { showLogin(error.message); } });
   $('attendanceFilters').addEventListener('submit', event => { event.preventDefault(); state.attendancePage = 1; loadAttendance(); });
   $('attendanceStatus').addEventListener('change', () => { state.attendancePage = 1; loadAttendance(); });
   $('attendancePrevious').addEventListener('click', () => { state.attendancePage -= 1; loadAttendance(); });
@@ -2061,7 +2072,7 @@ async function initialize() {
     const profile = await api('/api/me');
     if (profile.authenticated) showApp(profile);
     else showApp(await api('/api/staff-session', {method:'POST', data:{}}));
-  } catch (error) { showLogin(error.message); }
+  } catch (error) { showLogin(error.message, false, location.hash === '#/draw' ? 'draw' : 'admin'); }
   startAppBackground();
 }
 

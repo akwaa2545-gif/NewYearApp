@@ -41,7 +41,7 @@ function fixture(replies, localStorage = memoryStorage()) {
     }});
   vm.runInContext(helperSource(), context);
   vm.runInContext(appSource, context);
-  vm.runInContext("rewardData.prizes = [{id:1,name:'Reward',quantity:1,drawn:0}]; state.selectedPrizeId = 1;", context);
+  vm.runInContext("rewardData.prizes = [{id:1,name:'Reward',quantity:1,drawn:0}]; state.selectedPrizeId = 1; state.profile = {role:'admin'};", context);
   return {calls, node, context, localStorage, run:code => vm.runInContext(code, context)};
 }
 
@@ -723,6 +723,16 @@ test('an awarded prize offers Draw again beyond its quantity', () => {
   assert.equal(f.node('spinButton').textContent, 'Retry same draw');
 });
 
+test('opening Draw as staff prompts for admin login and remembers Draw as the destination', () => {
+  const f = fixture([]);
+  const routes = [];
+  f.context.history = {replaceState:(_state, _title, hash) => routes.push(hash)};
+  f.run("state.profile = {role:'staff'}; var loginPrompt = null; showLogin = (...args) => {loginPrompt = args}; goView('draw');");
+  assert.deepEqual(routes, ['#/draw']);
+  assert.equal(f.run('JSON.stringify(loginPrompt)'), '["",true,"draw"]');
+  assert.equal(f.calls.length, 0);
+});
+
 test('selecting a prize sends it to the projector', async () => {
   const f = fixture([]);
   f.node('selectedPrize').scrollIntoView = () => {};
@@ -735,12 +745,19 @@ test('selecting a prize sends it to the projector', async () => {
 
 test('only a confirmed prize selection signals other windows to refresh', async () => {
   const f = fixture([{status:200, payload:{phase:'ready_for_next', sequence:7}}, {status:409, payload:{error:'Busy'}}]);
+  const messages = [];
+  f.context.location = {origin:'https://event.example'};
+  f.context.window.testProjector = {closed:false, postMessage:(message, origin) => messages.push([message, origin])};
+  f.run('projectorPopup = window.testProjector');
   f.run('renderProjectorState = () => {}');
   await f.run("setProjectorPhase('ready_for_next', {prize:'Tablet'}, false)");
   assert.equal(f.localStorage.getItem('eventdesk-projector-selection'), '7');
+  assert.equal(JSON.stringify(messages), JSON.stringify([[{type:'eventdesk-projector-selection',
+    state:{phase:'ready_for_next',sequence:7}}, 'https://event.example']]));
   f.localStorage.removeItem('eventdesk-projector-selection');
   await assert.rejects(f.run("setProjectorPhase('ready_for_next', {prize:'Watch'}, false)"));
   assert.equal(f.localStorage.getItem('eventdesk-projector-selection'), null);
+  assert.equal(messages.length, 1);
 });
 
 test('staff restores the saved prize on refresh and publishes a cleared selection', async () => {

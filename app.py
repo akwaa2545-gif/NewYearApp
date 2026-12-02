@@ -1215,7 +1215,7 @@ def get_projector_state(db=None):
     prize_image = get_setting('projector_prize_image', None, db)
     prize_image_valid = (isinstance(prize_image, dict) and
                          bool(re.fullmatch(r'[0-9a-f]{64}', str(prize_image.get('id') or ''))))
-    prizes = order_reward_prizes(db, [dict(row) for row in db.execute('''SELECT p.id,p.name,p.quantity,
+    prizes = order_reward_prizes(db, [dict(row) for row in db.execute('''SELECT p.id,p.name,p.quantity,p.updated_at,
         EXISTS(SELECT 1 FROM reward_images i WHERE i.prize_id=p.id) AS has_image
         FROM prizes p WHERE p.active=1 ORDER BY p.id''')])
     custom_order = get_setting('reward_order', [], db)
@@ -2432,7 +2432,7 @@ def publish_reward_drafts(data, actor):
                 raise ValueError('The reward list changed. Refresh and review it before submitting.')
             if get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
                 raise ValueError('Wait for the current draw to finish.')
-            stamp = now()
+            stamp = datetime.now(timezone.utc).isoformat(timespec='microseconds')
             for row in drafts:
                 prize_id = row['source_id']
                 if prize_id:
@@ -3212,7 +3212,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                         items.append(item)
                 return self.respond({'items': items, 'total': len(items)})
             if path == '/api/draw/config':
-                if not self.authorize(roles=('lucky_draw_operator',)): return
+                if not self.authorize(admin=True): return
                 with db_connection() as db:
                     prizes = [dict(row) for row in db.execute('''SELECT p.*,
                         (SELECT COUNT(*) FROM lucky_draw_winners w WHERE w.prize_id=p.id AND w.status='active') AS drawn
@@ -3224,7 +3224,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                     settings = {key: get_setting(key, value, db) for key, value in DEFAULT_SETTINGS.items()}
                 return self.respond({'prizes': prizes, 'rounds': rounds, 'settings': settings})
             if path == '/api/draw/eligible-ids':
-                if not self.authorize(roles=('lucky_draw_operator',)): return
+                if not self.authorize(admin=True): return
                 with db_connection() as db:
                     if not bool(get_setting('projector_show_employee_id', True, db)):
                         return self.respond({'items': []})
@@ -3233,7 +3233,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                         'SELECT e.employee_id FROM employees e WHERE ' + predicate + ' ORDER BY e.employee_id COLLATE NOCASE', params)]
                 return self.respond({'items': ids})
             if path == '/api/rewards':
-                if not self.authorize(roles=('lucky_draw_operator',)): return
+                if not self.authorize(admin=True): return
                 with db_connection() as db:
                     drafts = [dict(row) for row in db.execute('''SELECT d.id,d.source_id,d.name,d.quantity,d.action,
                         d.image_changed, CASE WHEN d.image_changed THEN d.image IS NOT NULL ELSE
@@ -3246,8 +3246,8 @@ class PartyHandler(BaseHTTPRequestHandler):
                     prizes = order_reward_prizes(db, prizes)
                 return self.respond({'drafts': drafts, 'prizes': prizes})
             if path == '/api/rewards/image':
-                if not self.authorize(roles=('lucky_draw_operator',)): return
                 params = parse_qs(urlsplit(self.path).query)
+                if not self.authorize(admin='draft' in params, roles=('lucky_draw_operator',)): return
                 with db_connection() as db:
                     if 'draft' in params:
                         draft = db.execute('SELECT * FROM reward_drafts WHERE id=?', (params['draft'][0],)).fetchone()
@@ -3277,7 +3277,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                 if not self.authorize(roles=('lucky_draw_operator',)): return
                 return self.stream_projector_events()
             if path == '/api/winners':
-                if not self.authorize(roles=('lucky_draw_operator',)): return
+                if not self.authorize(admin=True): return
                 with db_connection() as db:
                     items = [dict(row) for row in db.execute('''SELECT w.id AS winner_id,e.employee_id,e.name,e.department,
                         w.prize_id,w.prize_name AS prize,r.round_number,r.label AS round_name,
@@ -3596,7 +3596,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                 return self.respond({'person': person, 'verification': verification,
                                      'state': 'done' if legacy_request else 'recorded'})
             if path == '/api/draw/participants':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 data = self.read_json()
                 person, state = add_lucky_participant(data.get('employee_id'), user)
@@ -3604,25 +3604,25 @@ class PartyHandler(BaseHTTPRequestHandler):
                     return self.fail_code('Employee ID was not found.', 'employee_not_found', 404)
                 return self.respond({'person': person, 'state': state})
             if path == '/api/rewards/reorder':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 return self.respond(reorder_reward_prizes(self.read_json(), user))
             if path == '/api/rewards/draft':
-                if not self.authorize(modify=True, roles=('lucky_draw_operator',)): return
+                if not self.authorize(admin=True, modify=True): return
                 return self.respond(save_reward_draft(self.read_json()))
             if path == '/api/rewards/draft/delete':
-                if not self.authorize(modify=True, roles=('lucky_draw_operator',)): return
+                if not self.authorize(admin=True, modify=True): return
                 data = self.read_json()
                 with db_connection() as db:
                     db.execute('DELETE FROM reward_drafts WHERE id=?', (data.get('id'),))
                     db.commit()
                 return self.respond({'ok': True})
             if path == '/api/rewards/publish':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 return self.respond(publish_reward_drafts(self.read_json(), user))
             if path == '/api/draw':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 data = self.read_json()
                 prize_id = data.get('prize_id')
@@ -3639,7 +3639,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                     return self.fail_code(message, state, 409)
                 return self.respond({'winner': winner})
             if path == '/api/projector/state':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 data = self.read_json()
                 phase = str(data.get('phase') or '').strip()
@@ -3659,7 +3659,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                     state['event_name'] = self.config.get('event_name', 'Company Party')
                 return self.respond(state)
             if path == '/api/projector/prize-image':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 metadata = update_projector_prize_image(self.read_json(), user)
                 state = get_projector_state()
@@ -3667,12 +3667,12 @@ class PartyHandler(BaseHTTPRequestHandler):
                     state['event_name'] = self.config.get('event_name', 'Company Party')
                 return self.respond({'image': metadata, 'state': state})
             if path == '/api/winners/reroll':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 data = self.read_json()
                 return self.respond(reroll_winner(data.get('winner_id'), data.get('reason'), user))
             if path == '/api/winners/remove':
-                user = self.authorize(modify=True, roles=('lucky_draw_operator',))
+                user = self.authorize(admin=True, modify=True)
                 if not user: return
                 return self.respond(remove_draw_winner(self.read_json(), user))
             if path == '/api/wristbands/generate':

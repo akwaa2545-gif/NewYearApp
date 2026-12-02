@@ -138,8 +138,11 @@ class EventBackendTests(unittest.TestCase):
             tx.db.execute("UPDATE lucky_draw_presentation SET reveal_at='2099-01-01T00:00:00+00:00'")
             tx.finish(None, None, {})
 
+        unauthorised = self.command('/api/winners/remove', data={'winner_id': winner['winner_id']},
+                                    headers=headers, include_replica=False)
+        self.assertEqual(self.engine.handle(unauthorised)['status'], 403)
         remove = self.command('/api/winners/remove', data={'winner_id': winner['winner_id']},
-                              headers=headers, include_replica=False)
+                              headers=admin_headers, include_replica=False)
         history = '/api/winners/history/clear'
         clear_data = {'expected_count': 1, 'reason': 'Rehearsal', 'confirmation': 'RESET DRAW'}
         clear = self.command(history, headers=admin_headers, include_replica=False, data=clear_data)
@@ -158,7 +161,7 @@ class EventBackendTests(unittest.TestCase):
 
         reorder = self.command('/api/rewards/reorder',
             data={'ids': [second, first], 'expected_ids': [first, second]},
-            headers=headers, include_replica=False)
+            headers=admin_headers, include_replica=False)
         self.assertEqual(self.engine.handle(reorder)['status'], 200)
         self.assertTrue(self.engine.handle(reorder)['receipt_found'])
         stale = {**reorder, 'operation_id': str(uuid.uuid4())}

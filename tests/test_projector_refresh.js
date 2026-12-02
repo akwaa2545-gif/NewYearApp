@@ -52,7 +52,7 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
   if (includeStorage) run(fs.readFileSync('static/storage-status.js', 'utf8'));
   run(fs.readFileSync('static/digit-draw.js', 'utf8'));
   run(fs.readFileSync('static/projector.js', 'utf8').replace(/\ninitialize\(\);\s*$/, '\n'));
-  run("projectorReady = true; projectorCsrf = 'fixture-csrf'; projectorActivity = {isActive:() => true, touch() {}};");
+  run("projectorReady = projectorCanDraw = true; projectorCsrf = 'fixture-csrf'; projectorActivity = {isActive:() => true, touch() {}};");
   const state = extra => ({sequence:1, phase:'waiting', eligible:10, event_name:'Test event',
     server_time:'2026-11-18T00:00:00Z', prize:'', winner:null,
     prizes:[{id:1, name:'Prize one', quantity:2, has_image:true,
@@ -85,6 +85,9 @@ test('opening the projector directly gives the staff session request a secure UU
   assert.match(calls[1].options.headers['X-EventDesk-Operation-Id'],
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(calls[2].options.headers, undefined);
+  assert.equal(f.run('projectorCanDraw'), false);
+  await f.run('drawProjectorPrize({id:1})');
+  assert.equal(calls.length, 3, 'staff projector stays read-only');
 });
 
 test('the slot lever pulls once per draw and resets before the next draw', () => {
@@ -354,7 +357,7 @@ test('decoded prize groups share one horizontal animation and coalesce rapid sel
   assert.equal(track.children[1].children[2].textContent, 'Scooter');
   assert.equal(f.run('selectedPrizeId'), 1);
   assert.equal(animations.length, 1);
-  assert.equal(animations[0].timing.duration, 1200);
+  assert.equal(animations[0].timing.duration, 750);
   assert.deepEqual(Array.from(animations[0].frames, frame => frame.transform), ['translateX(0%)','translateX(100%)']);
   select(4,3); loads[3].reject(); await f.settle();
   assert.equal(animations.length, 1);
@@ -492,6 +495,64 @@ test('poster uses published reward photos and refreshes them after a change', ()
   assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=1');
   f.render(f.state({sequence:2, prizes:[prize]}));
   assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=2');
+});
+
+test('versioned reward photos stay stable across unrelated projector updates', () => {
+  const f = fixture();
+  const prize = {id:7, name:'Reward', quantity:1, has_image:true, updated_at:'old', winners:[]};
+  f.render(f.state({sequence:1, phase:'ready_for_next', prize:prize.name, prizes:[prize]}));
+  const oldImage = f.node('projectorPrizeImage');
+  f.render(f.state({sequence:2, phase:'ready_for_next', prize:prize.name, prizes:[prize]}));
+  assert.equal(f.node('projectorPrizeImage'), oldImage);
+  assert.equal(oldImage.src, '/api/rewards/image?id=7&v=old');
+  f.render(f.state({sequence:3, phase:'ready_for_next', prize:prize.name, prizes:[{...prize, updated_at:'new'}]}));
+  assert.equal(f.node('projectorPrizeImage').src, '/api/rewards/image?id=7&v=new');
+});
+
+test('the next confirmed reward decodes during the winner hold and is reused', async () => {
+  const f = fixture();
+  const first = {id:1, name:'Prize one', quantity:1, winners:[]};
+  const next = {id:2, name:'Prize two', quantity:1, has_image:true, updated_at:'file2', winners:[]};
+  f.render(f.state({sequence:1, phase:'ready_for_next', prize:first.name, prizes:[first, next]}));
+  const create = f.context.document.createElement;
+  const decodes = [];
+  f.context.document.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'img') element.decode = () => { decodes.push(element.src); return Promise.resolve(); };
+    return element;
+  };
+  f.run('winnerHoldTimer = 1');
+  f.render(f.state({sequence:2, phase:'ready_for_next', prize:next.name, prizes:[first, next]}));
+  assert.equal(f.node('projectorPrize').textContent, first.name);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=2&v=file2']);
+  await f.settle();
+  f.run('winnerHoldTimer = null; applyDeferredProjectorState()');
+  await f.settle();
+  assert.equal(f.node('projectorPrize').textContent, next.name);
+  assert.equal(decodes.length, 1);
+});
+
+test('a failed background decode gets a visible high-priority retry', async () => {
+  const f = fixture();
+  const next = {id:2, name:'Prize two', quantity:1, has_image:true, updated_at:'file2', winners:[]};
+  const create = f.context.document.createElement;
+  const priorities = [];
+  f.context.document.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'img') element.decode = () => {
+      priorities.push(element.fetchPriority);
+      return element.fetchPriority === 'low' ? Promise.reject(new Error('Temporary failure')) : Promise.resolve();
+    };
+    return element;
+  };
+  f.render(f.state({sequence:1}));
+  f.run('winnerHoldTimer = 1');
+  f.render(f.state({sequence:2, phase:'ready_for_next', prize:next.name, prizes:[next]}));
+  await f.settle();
+  f.run('winnerHoldTimer = null; applyDeferredProjectorState()');
+  await f.settle();
+  assert.deepEqual(priorities, ['low', 'high']);
+  assert.equal(f.node('projectorPrizeVisual').hidden, false);
 });
 
 function drawReplies(f, replies) {

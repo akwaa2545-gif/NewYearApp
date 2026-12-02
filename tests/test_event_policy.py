@@ -28,29 +28,6 @@ class EventPolicyTests(unittest.TestCase):
         value['headers'] = [[name, 'https://untrusted.invalid' if name == 'Origin' else text] for name, text in value['headers']]
         self.assertEqual(preflight_mutation(value, self.config, 'https://eventdesk.example', app.parse_session)[0], 403)
 
-    def test_role_guards_match_the_existing_app_including_legacy_staff(self):
-        for role in ('admin', 'staff', 'lucky_draw_operator'):
-            self.assertIsNone(preflight_mutation(self.envelope(role), self.config, 'https://eventdesk.example', app.parse_session))
-        self.assertEqual(preflight_mutation(self.envelope('checkin_staff'), self.config,
-                                           'https://eventdesk.example', app.parse_session)[0], 403)
-        self.assertEqual(preflight_mutation(self.envelope('staff', '/api/admin/employees'), self.config,
-                                           'https://eventdesk.example', app.parse_session)[0], 403)
-
-    def test_reward_reorder_uses_draw_permissions(self):
-        for role in ('admin', 'staff', 'lucky_draw_operator'):
-            self.assertIsNone(preflight_mutation(self.envelope(role, '/api/rewards/reorder'),
-                                                 self.config, 'https://eventdesk.example', app.parse_session))
-        self.assertEqual(preflight_mutation(self.envelope('checkin_staff', '/api/rewards/reorder'),
-                                           self.config, 'https://eventdesk.example', app.parse_session)[0], 403)
-
-    def test_single_winner_removal_uses_draw_permissions(self):
-        path = '/api/winners/remove'
-        for role in ('admin', 'staff', 'lucky_draw_operator'):
-            self.assertIsNone(preflight_mutation(self.envelope(role, path),
-                                                 self.config, 'https://eventdesk.example', app.parse_session))
-        self.assertEqual(preflight_mutation(self.envelope('checkin_staff', path),
-                                           self.config, 'https://eventdesk.example', app.parse_session)[0], 403)
-
     def test_bulk_winner_history_removal_requires_admin(self):
         for path in ('/api/winners/history/clear', '/api/admin/draw-history/remove'):
             with self.subTest(path=path):
@@ -60,6 +37,18 @@ class EventPolicyTests(unittest.TestCase):
                     result = preflight_mutation(self.envelope(role, path),
                                                 self.config, 'https://eventdesk.example', app.parse_session)
                     self.assertEqual(result, (403, 'Admin access required.'), role)
+
+    def test_draw_mutations_require_admin(self):
+        for path in ('/api/draw', '/api/draw/participants', '/api/projector/state',
+                     '/api/projector/prize-image', '/api/rewards/reorder', '/api/rewards/draft',
+                     '/api/rewards/draft/delete', '/api/rewards/publish',
+                     '/api/winners/reroll', '/api/winners/remove'):
+            self.assertIsNone(preflight_mutation(self.envelope('admin', path),
+                                                 self.config, 'https://eventdesk.example', app.parse_session))
+            for role in ('staff', 'lucky_draw_operator', 'checkin_staff'):
+                self.assertEqual(preflight_mutation(self.envelope(role, path),
+                                                    self.config, 'https://eventdesk.example', app.parse_session),
+                                 (403, 'Admin access required.'), (role, path))
 
     def test_public_session_and_login_keep_the_original_access_policy(self):
         for path in ('/api/staff-session', '/api/login'):

@@ -835,7 +835,7 @@ class APITests(unittest.TestCase):
         status, profile, _ = self.request(self.session(), '/api/login', {'password':'safestaffpass'})
         self.assertEqual((status, profile['role']), (200, 'staff'))
 
-    def test_wheel_preview_only_exposes_eligible_ids_to_draw_staff(self):
+    def test_wheel_preview_only_exposes_eligible_ids_to_admin(self):
         app.import_employees([('PREVIEW001','Preview One','IT'),('PREVIEW002','Preview Two','IT')], 'test')
         with app.db_connection() as db:
             app.set_setting(db, 'projector_show_employee_id', True, 'test')
@@ -846,7 +846,10 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.request(self.session(), '/api/draw/eligible-ids')[0], 401)
         staff = self.session()
         self.request(staff, '/api/login', {'password':'safestaffpass'})
-        status, result, _ = self.request(staff, '/api/draw/eligible-ids')
+        self.assertEqual(self.request(staff, '/api/draw/eligible-ids')[0], 403)
+        admin = self.session()
+        self.request(admin, '/api/login', {'password':'verystrongadminpass'})
+        status, result, _ = self.request(admin, '/api/draw/eligible-ids')
         self.assertEqual(status, 200)
         self.assertIn('PREVIEW001', result['items'])
         self.assertNotIn('PREVIEW002', result['items'])
@@ -861,6 +864,8 @@ class APITests(unittest.TestCase):
         client = self.session()
         status, login, _ = self.request(client, '/api/login', {'password':'safestaffpass'})
         csrf = login['csrf']
+        admin = self.session()
+        self.request(admin, '/api/login', {'password':'verystrongadminpass'})
         status, result, _ = self.request(client, '/api/lookup', {'code':'2612501'}, csrf)
         self.assertEqual(result['lookup'], {'code':'2612501'})
         self.assertEqual(self.request(client, '/api/scan/checkin', result['lookup'], csrf)[0], 200)
@@ -870,7 +875,7 @@ class APITests(unittest.TestCase):
         with app.db_connection() as db:
             row = db.execute("SELECT x.reason FROM checkin_wristband_exceptions x JOIN employees e ON e.id=x.employee_id WHERE e.employee_id='2612502'").fetchone()
             self.assertEqual(row['reason'], 'lost')
-        status, eligible, _ = self.request(client, '/api/draw/eligible-ids')
+        status, eligible, _ = self.request(admin, '/api/draw/eligible-ids')
         self.assertEqual(status, 200)
         self.assertNotIn('2612502', eligible['items'])
         self.assertIn('2612501', eligible['items'])
@@ -886,7 +891,7 @@ class APITests(unittest.TestCase):
             self.assertEqual(db.execute('''SELECT COUNT(*) FROM event_checkins c
                 JOIN employees e ON e.id=c.employee_id
                 WHERE e.employee_id IN ('2612501','2612502')''').fetchone()[0], 2)
-        status, eligible, _ = self.request(client, '/api/draw/eligible-ids')
+        status, eligible, _ = self.request(admin, '/api/draw/eligible-ids')
         self.assertEqual(status, 200)
         self.assertNotIn('2612501', eligible['items'])
 
@@ -951,10 +956,10 @@ class APITests(unittest.TestCase):
         staff_csrf = staff_login['csrf']
 
         prize_png = b'\x89PNG\r\n\x1a\nprize-picture-test'
-        status, image_result, _ = self.request(staff, '/api/projector/prize-image', {
+        status, image_result, _ = self.request(admin, '/api/projector/prize-image', {
             'filename': 'grand-prize.png',
             'data_url': 'data:image/png;base64,' + base64.b64encode(prize_png).decode('ascii'),
-        }, staff_csrf)
+        }, admin_csrf)
         self.assertEqual(status, 200, image_result)
         self.assertTrue(image_result['state']['prize_image_url'].startswith(
             '/api/projector/prize-image?v='))
@@ -994,11 +999,11 @@ class APITests(unittest.TestCase):
         status, result, _ = self.request(staff, '/api/scan/verify', {'code':code,'confirmed_match':True}, staff_csrf)
         self.assertEqual(result['state'], 'done')
         status, result, _ = self.request(
-            staff, '/api/draw/participants', {'employee_id':'E100'}, staff_csrf)
+            admin, '/api/draw/participants', {'employee_id':'E100'}, admin_csrf)
         self.assertEqual(status, 200, result)
         self.assertTrue(result['person']['eligible_now'])
         status, result, _ = self.request(
-            staff, '/api/draw', {'prize':'Bike', 'round_name':'Opening Round'}, staff_csrf)
+            admin, '/api/draw', {'prize':'Bike', 'round_name':'Opening Round'}, admin_csrf)
         self.assertEqual(status, 200, result)
         self.assertEqual(result['winner']['employee_id'], 'E100')
         self.assertEqual(result['winner']['round_name'], 'Opening Round')
@@ -1079,7 +1084,8 @@ class APITests(unittest.TestCase):
 
         operator, operator_csrf = clients['lucky_draw_operator']
         status, _, _ = self.request(operator, '/api/draw/config')
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 403)
+        self.assertEqual(self.request(operator, '/api/projector/state')[0], 200)
         status, _, _ = self.request(operator, '/api/settings', {}, operator_csrf)
         self.assertEqual(status, 403)
         status, _, _ = self.request(operator, '/api/users')
@@ -1179,9 +1185,13 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 200)
         staff_csrf = staff_login['csrf']
 
-        status, prepared, _ = self.request(staff, '/api/projector/state', {
+        for route in ('/api/draw', '/api/projector/state', '/api/projector/prize-image',
+                      '/api/draw/participants', '/api/rewards/draft', '/api/winners/reroll'):
+            status, denied, _ = self.request(staff, route, {}, staff_csrf)
+            self.assertEqual((status, denied['error']), (403, 'Admin access required.'), route)
+        status, prepared, _ = self.request(admin, '/api/projector/state', {
             'phase': 'preparing', 'prize': 'Projector Test Prize',
-            'round_name': 'Projector Test Round'}, staff_csrf)
+            'round_name': 'Projector Test Round'}, admin_csrf)
         self.assertEqual(status, 200, prepared)
         self.assertEqual(prepared['phase'], 'preparing')
 
@@ -1190,10 +1200,10 @@ class APITests(unittest.TestCase):
             staff, '/api/scan/checkin', {'employee_id': 'P100', 'wristband_reason':'unreadable'}, staff_csrf)
         self.assertEqual(status, 200, result)
         status, result, _ = self.request(
-            staff, '/api/draw/participants', {'employee_id': 'P100'}, staff_csrf)
+            admin, '/api/draw/participants', {'employee_id': 'P100'}, admin_csrf)
         self.assertEqual(status, 200, result)
-        status, draw, _ = self.request(staff, '/api/draw', {
-            'prize': 'Projector Test Prize', 'round_name': 'Projector Test Round'}, staff_csrf)
+        status, draw, _ = self.request(admin, '/api/draw', {
+            'prize': 'Projector Test Prize', 'round_name': 'Projector Test Round'}, admin_csrf)
         self.assertEqual(status, 200, draw)
         self.assertEqual(draw['winner']['employee_id'], 'P100')
 
@@ -1202,7 +1212,7 @@ class APITests(unittest.TestCase):
         self.assertIn(spinning['phase'], ('spinning', 'winner_selected'))
         self.assertIsNone(spinning['winner'])
         self.assertEqual(spinning['draw_employee_id'], 'P100')
-        status, busy, _ = self.request(staff, '/api/projector/state', {'phase':'preparing','prize':'Another'}, staff_csrf)
+        status, busy, _ = self.request(admin, '/api/projector/state', {'phase':'preparing','prize':'Another'}, admin_csrf)
         self.assertEqual((status, busy['code']), (409, 'draw_in_progress'))
 
         status, _, _ = self.request(admin, '/api/settings',
@@ -1235,13 +1245,13 @@ class APITests(unittest.TestCase):
         self.assertNotIn('employee_id', private_state['winner'])
 
         status, ready, _ = self.request(
-            staff, '/api/projector/state', {'phase': 'ready_for_next'}, staff_csrf)
+            admin, '/api/projector/state', {'phase': 'ready_for_next'}, admin_csrf)
         self.assertEqual(status, 200, ready)
         self.assertEqual(ready['phase'], 'ready_for_next')
         self.assertIsNone(ready['winner'])
 
         status, cleared, _ = self.request(
-            staff, '/api/projector/prize-image', {'clear': True}, staff_csrf)
+            admin, '/api/projector/prize-image', {'clear': True}, admin_csrf)
         self.assertEqual(status, 200, cleared)
         self.assertIsNone(cleared['state']['prize_image_url'])
 

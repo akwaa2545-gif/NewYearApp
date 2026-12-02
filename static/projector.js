@@ -19,11 +19,13 @@ let posterIntroPlayed = false;
 let refreshInFlight = false, lastRenderedSequence = -1, lastRenderedPhase = -1;
 let queuedSelectionSequence = -1, queuedStateRefresh = false;
 let requestedPrize = null, displayedPrize = null, prizeAnimation = null;
+let preparedPrizePhoto = null;
 let deferredProjectorState = null, pendingReelState = null;
 const WINNER_HOLD_MS = 5000;
 let winnerHoldTimer = null;
 let boardSignature = '', boardCards = [], lastRenderedSignature = '';
 let projectorCsrf = '', projectorDrawing = false, currentPhase = 'waiting', pendingPrize = null;
+let projectorCanDraw = false;
 let currentView = 'overview', latestState = null, selectedPrizeId = null, localPrizePreviewId = null;
 let projectorActivity = null, projectorReady = false, statePollTimer = null;
 let statePollingEnabled = false, statePollFailures = 0, stateRead = null;
@@ -53,6 +55,11 @@ function projectorPollDelay(state) {
   return active ? 3000 : 15000;
 }
 
+function scheduleProjectorPoll(state) {
+  clearTimeout(statePollTimer);
+  statePollTimer = setTimeout(refreshProjectorState, projectorPollDelay(state));
+}
+
 async function refreshProjectorState() {
   if (!projectorStatePollingAllowed() || refreshInFlight) return;
   clearTimeout(statePollTimer); statePollTimer = null;
@@ -71,7 +78,7 @@ async function refreshProjectorState() {
     queuedStateRefresh = false;
     if (projectorStatePollingAllowed()) {
       if (needsRefresh) void refreshProjectorState();
-      else statePollTimer = setTimeout(refreshProjectorState, projectorPollDelay(state));
+      else scheduleProjectorPoll(latestState ?? state);
     }
   }
 }
@@ -79,6 +86,15 @@ async function refreshProjectorState() {
 function startProjectorBackground() {
   if (projectorActivity || !window.EventDeskActivity) return;
   projectorActivity = window.EventDeskActivity.create();
+  window.addEventListener('message', event => {
+    if (!projectorStatePollingAllowed() || !window.opener || event.source !== window.opener ||
+        event.origin !== location.origin || event.data?.type !== 'eventdesk-projector-selection') return;
+    const selection = event.data.state;
+    if (!Number.isSafeInteger(selection?.sequence) || selection.sequence <= lastRenderedSequence ||
+        !['ready_for_next', 'preparing'].includes(selection.phase)) return;
+    render(selection);
+    if (!refreshInFlight) scheduleProjectorPoll(latestState);
+  });
   window.addEventListener('storage', event => {
     if (!event.newValue || !projectorStatePollingAllowed()) return;
     if (event.key === 'eventdesk-projector-draw') {
@@ -395,7 +411,7 @@ function presentPrize(request) {
   // The track fills the viewport. Percentage translations follow its live width,
   // including if the operator enters fullscreen halfway through a slide.
   const animation = track.animate([{transform:'translateX(0%)'}, {transform:'translateX(100%)'}],
-    {duration:1200, easing:'cubic-bezier(0.65, 0, 0.35, 1)', fill:'forwards'});
+    {duration:750, easing:'cubic-bezier(0.65, 0, 0.35, 1)', fill:'forwards'});
   prizeAnimation = animation;
   animation.onfinish = () => {
     if (prizeAnimation !== animation) return;
@@ -405,6 +421,22 @@ function presentPrize(request) {
     track.classList.remove('is-sliding');
     renderView();
   };
+}
+
+function prizePhotoUrl(prize, sequence=lastRenderedSequence) {
+  return `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || sequence)}`;
+}
+
+function prepareDeferredPrizePhoto(state) {
+  if (!['ready_for_next', 'preparing'].includes(state.phase)) return;
+  const prize = Array.isArray(state.prizes) && state.prizes.find(item => item.name === state.prize);
+  const url = prize?.has_image ? prizePhotoUrl(prize, state.sequence) : '';
+  if (!url || url === requestedPrize?.url || url === preparedPrizePhoto?.url) return;
+  const image = document.createElement('img');
+  if (!image.decode) return;
+  image.fetchPriority = 'low';
+  image.src = url;
+  preparedPrizePhoto = {url, decoded:image.decode().then(() => image, () => null)};
 }
 
 function renderPrizeGroup(id, state, number) {
@@ -418,27 +450,41 @@ function renderPrizeGroup(id, state, number) {
   const request = {id, url, label, number, round, ready:false, image:null};
   requestedPrize = request;
   if (url) {
-    const image = document.createElement('img');
-    image.alt = `Prize: ${label}`;
-    image.fetchPriority = 'high';
     const loaded = decoded => {
       if (requestedPrize !== request) return;
+      if (decoded) decoded.alt = `Prize: ${label}`;
       request.image = decoded;
       request.ready = true;
       presentPrize(request);
       renderView();
     };
-    if (image.decode) {
+    const loadVisiblePhoto = () => {
+      if (requestedPrize !== request) return;
+      const image = document.createElement('img');
+      image.alt = `Prize: ${label}`;
+      image.fetchPriority = 'high';
+      if (image.decode) {
+        image.src = url;
+        image.decode().then(() => loaded(image), () => loaded(null));
+        return;
+      }
+      image.onload = () => loaded(image);
+      image.onerror = () => loaded(null);
       image.src = url;
-      image.decode().then(() => loaded(image), () => loaded(null));
-      return;
+      if (!image.complete || !image.naturalWidth) return;
+      image.onload = image.onerror = null;
+      request.image = image;
+      request.ready = true;
+      presentPrize(request);
+    };
+    if (preparedPrizePhoto?.url === url) {
+      const {decoded} = preparedPrizePhoto;
+      preparedPrizePhoto = null;
+      void decoded.then(image => { if (image) loaded(image); else loadVisiblePhoto(); });
+    } else {
+      loadVisiblePhoto();
     }
-    image.onload = () => loaded(image);
-    image.onerror = () => loaded(null);
-    image.src = url;
-    if (!image.complete || !image.naturalWidth) return;
-    image.onload = image.onerror = null;
-    request.image = image;
+    return;
   }
   request.ready = true;
   presentPrize(request);
@@ -457,7 +503,7 @@ function createRewardCard(prize, index) {
     const number = document.createElement('span'); number.className = 'reward-card-number'; number.textContent = `#${String(prizeNumber(prize) || boardPrizes.length - boardPage * boardPageSize - index).padStart(2, '0')}`;
     row.style.setProperty('--card-index', String(index));
     const visual = document.createElement('div'); visual.className = 'reward-card-visual';
-    if (prize.has_image) { const picture = document.createElement('img'); picture.loading = 'lazy'; picture.src = `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${lastRenderedSequence}`; picture.alt = ''; visual.append(picture); row.classList.add('has-image'); }
+    if (prize.has_image) { const picture = document.createElement('img'); picture.loading = 'lazy'; picture.src = prizePhotoUrl(prize); picture.alt = ''; visual.append(picture); row.classList.add('has-image'); }
     else row.classList.add('text-only');
     reward.append(name, progress);
     const winner = document.createElement('div'); winner.className = 'reward-card-winner';
@@ -516,7 +562,7 @@ function renderPosterPrizes(prizes) {
       const image = document.createElement('img');
       image.loading = 'lazy';
       image.alt = prize.name;
-      image.src = `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${lastRenderedSequence}`;
+      image.src = prizePhotoUrl(prize);
       node.append(image);
     } else {
       node.classList.add('text-only');
@@ -619,7 +665,7 @@ function renderView() {
   const active = !preview && selected.name === latestState.prize;
   const displayState = active ? latestState : {...latestState, prize:selected.name, round_name:'', phase:'waiting', winner:null};
   const number = prizeNumber(selected) || boardPrizes.length - boardPrizes.indexOf(selected);
-  displayState.prize_image_url = selected.has_image ? `/api/rewards/image?id=${encodeURIComponent(selected.id)}&v=${lastRenderedSequence}` : null;
+  displayState.prize_image_url = selected.has_image ? prizePhotoUrl(selected) : null;
   renderPrizeGroup(selected.id, displayState, `PRIZE #${number}`);
   const switching = Boolean(prizeAnimation) || displayedPrize?.id !== selected.id;
   if (switching) {
@@ -646,10 +692,11 @@ function renderView() {
   const nextToDraw = nextUnfinishedPrize();
   text('showProgress', nextToDraw ? `Up next: #${prizeNumber(nextToDraw) || boardPrizes.length}` : 'No prizes yet');
   const helperReady = typeof window.EventDeskStorage?.prepareOperation === 'function';
-  byId('confirmProjectorDraw').disabled = !helperReady || switching || projectorDrawing || status?.offline === true
+  byId('confirmProjectorDraw').disabled = !projectorCanDraw || !helperReady || switching || projectorDrawing || status?.offline === true
     || Boolean(pendingPrize && pendingPrize.id !== selected.id)
     || (!retry && (busy || !Number(latestState.eligible)));
-  byId('confirmProjectorDraw').textContent = !helperReady ? 'Refresh to draw' : retry ? 'Retry draw'
+  byId('confirmProjectorDraw').textContent = !projectorCanDraw ? 'Admin sign-in required'
+    : !helperReady ? 'Refresh to draw' : retry ? 'Retry draw'
     : selected.winners.length ? 'Draw again' : 'Draw';
   byId('prizeNext').disabled = busy;
   byId('prizeNext').textContent = boardPrizes.indexOf(selected) < boardPrizes.length - 1 ? 'Next prize' : 'Finish show';
@@ -693,6 +740,7 @@ async function requestProjectorDraw(prize) {
 }
 
 async function drawProjectorPrize(prize) {
+  if (!projectorCanDraw) return;
   projectorActivity?.touch();
   if (projectorDrawing || !prize || prizeAnimation || winnerHoldTimer !== null
       || (requestedPrize && displayedPrize?.id !== requestedPrize.id)) return;
@@ -717,6 +765,7 @@ function render(state) {
     if (!deferredProjectorState || sequence > deferredProjectorState.sequence ||
         (sequence === deferredProjectorState.sequence && phase >= phaseOrder[deferredProjectorState.phase])) {
       deferredProjectorState = state;
+      prepareDeferredPrizePhoto(state);
     }
     return;
   }
@@ -777,6 +826,7 @@ async function initialize() {
       byId('presentation').hidden = true; byId('accessScreen').hidden = false; return;
     }
     projectorCsrf = me.csrf;
+    projectorCanDraw = me.role === 'admin';
     await nameplateReady;
     // Bootstrap the display once even if automatic connections cannot be started.
     projectorReady = true;

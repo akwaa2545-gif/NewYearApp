@@ -42,7 +42,7 @@ To rehearse the seven-digit reels, add a synthetic employee with a numeric ID su
 - Staff can scan a QR code, use a handheld barcode scanner, or enter an employee ID.
 - Administrators manage employees, attendance, wristband status, and prizes.
 - The projector view is available at `/projector`.
-- On the staff **Draw** page, choose **Open projector**. A gold question mark appears on the stage until you select a published prize from **Rewards**. Select a prize and click **Draw** to start the reels. Use **Next prize** to move on or **Clear selection** to restore the question mark.
+- Sign in as an administrator to open **Draw**. Choose **Open projector**, then select a published prize from **Rewards** and click **Draw** to start the reels. Use **Next prize** to move on or **Clear selection** to restore the question mark. The projector can display the show in a staff session.
 - If a reorder response is lost, choose **Retry prize order** under **Rewards** in the same signed-in browser session. The app resends the saved order with its original request ID.
 - During a draw, seven employee ID boxes stop one by one from left to right. The server selects and saves the winner before the visual reveal. Keep **Show employee ID** enabled in screen settings to display the number on the projector.
 - Open **Projector audio** on the staff draw page to adjust music and effects independently for projector windows in the same browser. If playback is blocked, click **Enable sound** on the projector. Press **M** on the projector to mute or unmute. The app preloads its original, royalty-free audio files from the same server as the projector.

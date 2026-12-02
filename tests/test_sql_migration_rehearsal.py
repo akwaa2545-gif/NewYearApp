@@ -192,10 +192,10 @@ class SQLMigrationRehearsalTests(unittest.IsolatedAsyncioTestCase):
         admin_only = ('/api/employees', '/api/wristbands', '/api/import/history', '/api/settings',
                       '/api/users', '/api/admin/draw-history', '/api/admin/activity',
                       '/api/export/attendance', '/api/export/winners', '/api/export/qr',
-                      '/api/export/report?type=all', '/api/wristbands/qr?employee_id=' + self.employee_id)
-        common = ('/api/me', '/api/stats', '/api/attendance', '/api/draw/config',
-                  '/api/draw/eligible-ids', '/api/rewards', '/api/projector/state',
-                  '/api/projector/events', '/api/winners', '/api/verifications')
+                      '/api/export/report?type=all', '/api/wristbands/qr?employee_id=' + self.employee_id,
+                      '/api/draw/config', '/api/draw/eligible-ids', '/api/rewards', '/api/winners')
+        common = ('/api/me', '/api/stats', '/api/attendance', '/api/projector/state',
+                  '/api/projector/events', '/api/verifications')
         employee_filters = tuple('/api/employees?' + query for query in (
             'status=eligible', 'status=checkedin&sort=checkin_desc', 'status=verified',
             'status=pending', 'status=verification_failed', 'status=lucky_participant',
