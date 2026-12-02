@@ -1,3 +1,55 @@
+/* These lights follow the painted ribbons and floor rim in the hall artwork.
+   The SVG uses the same cover crop as .scene-art, independently of the stage. */
+.hall-lights { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .85; }
+.hall-floor-light ellipse, .hall-winner-light ellipse { fill: currentColor; mask: url(#hall-soft-edge); }
+.hall-floor-light { opacity: .34; }
+.hall-streak, .hall-twinkles use, .hall-motes use, #hallIdleGlint, .hall-winner-light { opacity: 0; }
+.presentation:has(#drawStage.is-revealed:not([hidden])) .hall-winner-light { opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  .hall-lights { transition: opacity .8s ease; }
+  .presentation:is(.is-entering-prize,.is-arcade-playing,.is-plinko-playing) .hall-lights,
+  .presentation:has(#drawStage:is([data-energy="charging"],[data-energy="pulse"]),#projectorDigits.is-rolling) .hall-lights { opacity: .36; }
+  .hall-floor-light { animation: hall-reflections 9s ease-in-out infinite alternate; }
+  .hall-streak {
+    stroke-dasharray: 10 110;
+    animation: hall-ribbon-sweep 14s ease-in-out var(--sweep-delay, -1s) infinite;
+  }
+  .hall-rim { animation-duration: 18s; animation-direction: reverse; }
+  .hall-twinkles use { animation: hall-glint 11s ease-in-out var(--glint-delay, 0s) infinite; }
+  .hall-motes use { animation: hall-drift 13s ease-out var(--glint-delay, 0s) infinite; }
+  .presentation:is(.is-overview,.is-welcome):not(.is-entering-prize) #hallIdleGlint,
+  .is-standard-draw:has(#drawStage[data-energy="ready"]:not([hidden],.is-revealed)) #hallIdleGlint {
+    animation: hall-glint 22s ease-in-out -14s infinite;
+  }
+  .presentation:has(#drawStage.is-revealed:not([hidden])) .hall-winner-light {
+    animation: hall-winner-bloom 3.4s ease-out both;
+  }
+}
+@keyframes hall-reflections {
+  from { opacity: .26; transform: translateY(0); }
+  to { opacity: .55; transform: translateY(5px); }
+}
+@keyframes hall-ribbon-sweep {
+  0% { stroke-dashoffset: 11; opacity: 0; }
+  7% { opacity: .67; }
+  37%,100% { stroke-dashoffset: -102; opacity: 0; }
+}
+@keyframes hall-glint {
+  0%,15%,100% { opacity: 0; }
+  4% { opacity: .92; }
+}
+@keyframes hall-drift {
+  0%,42%,100% { opacity: 0; }
+  11% { opacity: .84; }
+  0% { transform: translate(0,6px); }
+  42%,100% { transform: translate(14px,-23px); }
+}
+@keyframes hall-winner-bloom {
+  from { opacity: 0; }
+  27% { opacity: .92; }
+  to { opacity: .5; }
+}
+
 /* Event identity and foreground scenery share the projector's safe area. */
 .event-header {
   position: absolute;

@@ -1012,6 +1012,10 @@ async function initialize() {
     }
   } catch (_) { setConnection('offline', 'Disconnected'); }
 }
+// This floor highlight cycles only on an idle stage. Its light and sound share a clock.
+byId('hallIdleGlint').addEventListener('animationiteration', event => {
+  if (event.animationName === 'hall-glint' && !document.hidden) projectorAudio?.idleShine();
+});
 byId('soundToggle').addEventListener('click', () => {
   if (soundStatus === 'blocked') projectorAudio?.unlock();
   else projectorAudio?.toggle();

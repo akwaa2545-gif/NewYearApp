@@ -22,6 +22,63 @@
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
     <img class="scene-art" src="/static/assets/ceremony-hall.webp" width="1672" height="941" fetchpriority="high" alt="">
+    <svg class="hall-lights" viewBox="0 0 1672 941" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="hall-bloom">
+          <stop stop-color="white" stop-opacity=".82"/><stop offset=".17" stop-color="white" stop-opacity=".66"/>
+          <stop offset=".54" stop-color="white" stop-opacity=".19"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+        </radialGradient>
+        <mask id="hall-soft-edge" maskContentUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5" fill="url(#hall-bloom)"/></mask>
+        <g id="hall-star">
+          <circle r="12" fill="currentColor" mask="url(#hall-soft-edge)"/>
+          <path d="M0-9Q.9-1.2 7 0Q1.1.7 0 9Q-.8 1.1-7 0Q-1.1-.8 0-9Z" fill="#fff6dd"/>
+        </g>
+        <g id="hall-dust" fill="currentColor">
+          <circle r="1.6"/><circle cx="12" cy="-8" r=".9"/><circle cx="-8" cy="9" r="1.1"/>
+        </g>
+        <path id="hall-silk" pathLength="100" d="M-8 142C65 120 110 158 172 205S324 280 410 317Q487 350 538 400"/>
+        <path id="hall-floor-rim" pathLength="100" d="M-12 622Q111 519 566 513"/>
+        <g id="hall-ribbon-shine">
+          <use href="#hall-silk" stroke-width="7" opacity=".16"/><use href="#hall-silk" stroke-width="1.9"/>
+        </g>
+        <g id="hall-rim-shine">
+          <use href="#hall-floor-rim" stroke-width="6" opacity=".18"/><use href="#hall-floor-rim" stroke-width="2"/>
+        </g>
+      </defs>
+      <g class="hall-floor-light">
+        <ellipse cx="147" cy="733" rx="46" ry="180" color="#56cbff"/>
+        <ellipse cx="341" cy="582" rx="33" ry="68" color="#ffbd69"/>
+        <ellipse cx="1302" cy="634" rx="35" ry="91" color="#a798ff"/>
+        <ellipse cx="1536" cy="731" rx="46" ry="170" color="#66d9ff"/>
+      </g>
+      <g fill="none" stroke-linecap="round">
+        <use class="hall-streak" href="#hall-ribbon-shine" stroke="#9cefff"/>
+        <use class="hall-streak hall-rim" href="#hall-rim-shine" stroke="#ffe4a4"/>
+        <g transform="translate(1672) scale(-1 1)" style="--sweep-delay:-6s">
+          <use class="hall-streak" href="#hall-ribbon-shine" stroke="#e2b4ff"/>
+          <use class="hall-streak hall-rim" href="#hall-rim-shine" stroke="#ffe4a4"/>
+        </g>
+      </g>
+      <g class="hall-twinkles">
+        <use href="#hall-star" x="250" y="98" color="#ffc377"/>
+        <use href="#hall-star" x="104" y="158" color="#b9f7ff" style="--glint-delay:-4s"/>
+        <use href="#hall-star" x="296" y="455" color="#6ddfff" style="--glint-delay:-7s"/>
+        <use href="#hall-star" x="1434" y="100" color="#ffbc83" style="--glint-delay:-5.5s"/>
+        <use href="#hall-star" x="1508" y="190" color="#ffa7e8" style="--glint-delay:-2s"/>
+        <use href="#hall-star" x="1371" y="455" color="#7be7ff" style="--glint-delay:-9s"/>
+      </g>
+      <use id="hallIdleGlint" href="#hall-star" x="380" y="520" color="#ffd98b"/>
+      <g class="hall-motes">
+        <use href="#hall-dust" x="190" y="243" color="#ffe1a3"/>
+        <use href="#hall-dust" x="403" y="327" color="#9deaff" style="--glint-delay:-5s"/>
+        <use href="#hall-dust" x="1395" y="271" color="#ffd4ef" style="--glint-delay:-8s"/>
+        <use href="#hall-dust" x="1576" y="363" color="#ffe1a3" style="--glint-delay:-2s"/>
+      </g>
+      <g class="hall-winner-light">
+        <ellipse cx="836" cy="524" rx="415" ry="106" color="#f9bd69"/>
+        <ellipse cx="836" cy="589" rx="487" ry="27" color="#ffe0a4"/>
+      </g>
+    </svg>
     <div class="scene-frame">
     <svg class="scene-effects" viewBox="0 0 1670 942" aria-hidden="true" focusable="false">
       <defs>

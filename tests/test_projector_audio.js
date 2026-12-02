@@ -30,7 +30,7 @@ function fixture() {
       return node;
     }
   }
-  const window = {AudioContext, localStorage:{getItem:key => saved.get(key) ?? null,
+  const window = {AudioContext, document:{hidden:false}, localStorage:{getItem:key => saved.get(key) ?? null,
     setItem:(key, value) => saved.set(key, value)}};
   vm.runInNewContext(fs.readFileSync('static/projector-audio.js', 'utf8'), {
     window, fetch:async url => {
@@ -41,7 +41,7 @@ function fixture() {
   const preferences = window.EventDeskProjectorAudio;
   const audio = preferences.create(status => statuses.push(status));
   const settle = () => new Promise(resolve => setImmediate(resolve));
-  return {audio, preferences, sources, gains, statuses, requests, settle,
+  return {audio, preferences, sources, gains, statuses, requests, settle, document:window.document,
     async unlock() { allowPlayback = true; audio.unlock(); await settle(); }};
 }
 
@@ -136,4 +136,57 @@ test('Plinko peg hits use a short local cue routed through the effects volume', 
   assert.equal(f.requests.length, 4);
   audio.reset();
   assert.equal(second.stopped, true);
+});
+
+test('the ambient shine stays quiet during draws and shares mute, effects volume and cleanup with winner audio', async () => {
+  const f = fixture(), {audio, sources} = f;
+  audio.open();
+  audio.idleShine();
+  assert.equal(sources.length, 0);
+  await f.unlock();
+  const initial = sources.length;
+  f.document.hidden = true;
+  audio.idleShine();
+  f.document.hidden = false;
+  f.preferences.saveVolumes({music:.4, effects:0});
+  audio.reloadVolumes();
+  audio.idleShine();
+  assert.equal(sources.length, initial);
+  f.preferences.saveVolumes({music:.4, effects:.7});
+  audio.reloadVolumes();
+
+  audio.idleShine();
+  audio.idleShine();
+  assert.equal(sources.length, initial + 1);
+  const idle = sources.at(-1);
+  assert.equal(idle.output, f.gains[1]);
+  const peak = idle.buffer.getChannelData(0).reduce((n,x) => Math.max(n,Math.abs(x)),0);
+  assert.ok(peak > .02 && peak < .07);
+  audio.startCharge();
+  assert.equal(idle.stopped, true);
+  audio.idleShine();
+  assert.equal(sources.length, initial + 2);
+  audio.startDraw();
+  audio.idleShine();
+  audio.finishDraw();
+  audio.idleShine();
+  assert.equal(sources.length, initial + 3);
+  audio.celebrate();
+  audio.celebrate();
+  audio.idleShine();
+  const [winner, fanfare] = sources.slice(-2);
+  assert.equal(winner.buffer, idle.buffer);
+  assert.ok(winner.playbackRate.value > idle.playbackRate.value);
+  assert.equal(fanfare.buffer, 'victory');
+  assert.equal(sources.length, initial + 5);
+  audio.toggle();
+  assert.equal(winner.stopped, true);
+  audio.idleShine();
+  assert.equal(sources.length, initial + 5);
+  audio.toggle();
+  audio.idleShine();
+  assert.equal(sources.at(-1).buffer, idle.buffer);
+  audio.close();
+  assert.equal(sources.at(-1).stopped, true);
+  assert.equal(f.requests.length, 4);
 });
