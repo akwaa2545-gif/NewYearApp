@@ -5,6 +5,7 @@ if (new URLSearchParams(location.search).get('visual') === 'childhood') document
 let openingWelcome = new URLSearchParams(location.search).get('intro') === '1';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let digitSequence = -1, localDrawWinner = null, initialSequence = null;
+let slotLeverPull = null, lastSlotDraw = null;
 let lastRevealedDraw = null;
 let soundStatus = 'blocked';
 const projectorAudio = window.EventDeskProjectorAudio?.create(status => {
@@ -197,11 +198,36 @@ function winnerFromNextSnapshot(state, id, next) {
   return latest.length > winnersFor(state).filter(matchId).length ? latest.at(-1) : null;
 }
 
+function resetSlotLever() {
+  slotLeverPull?.cancel();
+  slotLeverPull = null;
+}
+
+function spinIdentity(state) {
+  return state.spin_started_at ? JSON.stringify([state.spin_started_at, state.prize, state.round_name]) : null;
+}
+
+function pullSlotLever(state) {
+  const draw = spinIdentity(state) ?? state.sequence;
+  if (draw === lastSlotDraw) return;
+  lastSlotDraw = draw;
+  resetSlotLever();
+  if (reducedMotion.matches) return;
+  slotLeverPull = byId('slotLeverArm')?.animate?.([
+    {transform:'rotate(18deg)', offset:0},
+    {transform:'rotate(105deg)', offset:.42},
+    {transform:'rotate(105deg)', offset:.52},
+    {transform:'rotate(12deg)', offset:.88},
+    {transform:'rotate(18deg)', offset:1},
+  ], {duration:640, easing:'ease-in-out'});
+}
+
 function startDigitDraw(state) {
   if (digitSequence !== state.sequence) {
     digitSequence = state.sequence;
     projectorDigits?.reset();
     projectorAudio?.startDraw();
+    pullSlotLever(state);
   }
   const id = state.show_employee_id === false ? '' : state.draw_employee_id || state.winner?.employee_id
     || (localDrawWinner?.prizeId === selectedPrizeId && localDrawWinner.sequence === state.sequence
@@ -225,8 +251,7 @@ function startDigitDraw(state) {
   });
 }
 function winnerIdentity(state) {
-  if (state.spin_started_at) return JSON.stringify([state.spin_started_at, state.prize, state.round_name]);
-  return state.winner.winner_id == null ? String(state.sequence) : 'winner:' + state.winner.winner_id;
+  return spinIdentity(state) ?? (state.winner.winner_id == null ? String(state.sequence) : 'winner:' + state.winner.winner_id);
 }
 
 function showWinner(state) {
@@ -270,7 +295,12 @@ function showDraw(state) {
   byId('projectorDrawIdFallback').hidden = true;
   const copy = phaseCopy(state.phase); text('phaseTitle', copy[0]); text('phaseDetail', copy[1]);
   if (state.phase === 'spinning' || state.phase === 'winner_selected') startDigitDraw(state);
-  else { projectorAudio?.reset(); projectorDigits?.reset(); projectorWinnerDigits?.reset(); }
+  else {
+    resetSlotLever();
+    projectorAudio?.reset();
+    projectorDigits?.reset();
+    projectorWinnerDigits?.reset();
+  }
 }
 function fitPrizeNameplate(label) {
   if (!label.clientWidth || !label.firstChild) return;
@@ -387,12 +417,15 @@ function renderPrizeGroup(id, state, number) {
   }
   const request = {id, url, label, number, round, ready:false, image:null};
   requestedPrize = request;
+  const status = byId('prizeImageLoading');
+  status.hidden = !url || (displayedPrize?.id === id && Boolean(displayedPrize.image));
   if (url) {
     const image = document.createElement('img');
     image.alt = `Prize: ${label}`;
     image.fetchPriority = 'high';
     const loaded = decoded => {
       if (requestedPrize !== request) return;
+      status.hidden = true;
       request.image = decoded;
       request.ready = true;
       presentPrize(request);
@@ -408,6 +441,7 @@ function renderPrizeGroup(id, state, number) {
     image.src = url;
     if (!image.complete || !image.naturalWidth) return;
     image.onload = image.onerror = null;
+    status.hidden = true;
     request.image = image;
   }
   request.ready = true;
@@ -579,6 +613,7 @@ function renderView() {
     byId('drawStage').hidden = true;
     byId('drawStage').classList.remove('is-revealed');
     byId('winnerStage').hidden = true;
+    resetSlotLever();
     projectorDigits?.reset();
     projectorAudio?.reset();
     renderPrizeGroup(null, {});
@@ -735,8 +770,11 @@ async function initialize() {
   try {
     let me = await fetch('/api/me', {credentials: 'same-origin'}).then(response => response.json());
     if (!me.authenticated) {
+      const headers = {'Content-Type':'application/json'};
+      const operationId = window.EventDeskStorage?.operationId();
+      if (operationId) headers['X-EventDesk-Operation-Id'] = operationId;
       const session = await fetch('/api/staff-session', {method:'POST', credentials:'same-origin',
-        headers:{'Content-Type':'application/json'}, body:'{}'});
+        headers, body:'{}'});
       if (session.ok) me = await session.json();
     }
     if (!me.authenticated || !['admin', 'staff', 'lucky_draw_operator'].includes(me.role)) {

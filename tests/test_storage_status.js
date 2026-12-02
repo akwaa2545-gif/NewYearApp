@@ -45,6 +45,36 @@ function fixture(replies, localStorage = memoryStorage()) {
   return {calls, node, context, localStorage, run:code => vm.runInContext(code, context)};
 }
 
+test('reward pictures load in place and ignore a replaced picture finishing late', () => {
+  const f = fixture([]);
+  f.context.document.createElement = () => ({});
+  const frame = f.node('selectedPrizePhoto');
+  frame.replaceChildren = (...children) => { frame.children = children; frame.firstElementChild = children[0]; };
+  f.run("renderRewardPicture($('selectedPrizePhoto'), '/first.png')");
+  const [first, firstStatus] = frame.children;
+  assert.equal(frame.hidden, false);
+  assert.equal(first.hidden, true);
+  assert.equal(firstStatus.textContent, 'Loading picture…');
+  f.run("renderRewardPicture($('selectedPrizePhoto'), '/second.png')");
+  const [second, secondStatus] = frame.children;
+  first.onload();
+  assert.equal(second.hidden, true);
+  assert.equal(secondStatus.textContent, 'Loading picture…');
+  second.onerror();
+  assert.equal(second.hidden, true);
+  assert.equal(secondStatus.textContent, 'Picture unavailable');
+  f.run("renderRewardPicture($('selectedPrizePhoto'), '/third.png')");
+  const [third, thirdStatus] = frame.children;
+  third.onload();
+  assert.equal(third.hidden, false);
+  assert.equal(thirdStatus.hidden, true);
+  f.run("renderRewardPicture($('selectedPrizePhoto'), '/third.png')");
+  assert.equal(frame.firstElementChild, third);
+  f.run("renderRewardPicture($('selectedPrizePhoto'), '')");
+  assert.equal(frame.hidden, true);
+  assert.equal(frame.children.length, 0);
+});
+
 test('request IDs use crypto randomUUID or secure random bytes and never Math.random', () => {
   const modern = helper();
   const first = modern.operationId(), second = modern.operationId();
@@ -452,7 +482,6 @@ test('draw form retry restores the original prize and round before sending the s
   f.node('prizeSelect').value = '2';
   f.run("rewardData.prizes.push({id:'2',name:'Reward',quantity:1,drawn:0}); state.selectedPrizeId = '2'");
   f.node('roundInput').value = 'Changed';
-  f.node('selectedPrizeImage').removeAttribute = () => {};
   f.node('selectedPrizeWinners').replaceChildren = () => {};
   f.context.document.querySelectorAll = () => [];
   f.run('refreshStats = async () => {}; loadPrizeList = async () => {}; loadProjectorState = async () => {}; loadWinnerHistory = async () => {}');
@@ -476,7 +505,6 @@ test('an older saved draw without retry details still matches its original prize
   const f = fixture([{status:200,payload:{winner:{winner_id:1,employee_id:'123',name:'Winner'}}}], saved);
   f.run("rewardData.prizes.push({id:2,name:'Second',quantity:1,drawn:1}); state.selectedPrizeId = 2");
   f.node('roundInput').value = '';
-  f.node('selectedPrizeImage').removeAttribute = () => {};
   f.node('selectedPrizeWinners').replaceChildren = () => {};
   f.run('refreshStats = async () => {}; loadPrizeList = async () => {}; loadProjectorState = async () => {}; loadWinnerHistory = async () => {}');
   await f.run('drawWinner({preventDefault(){}})');
@@ -739,20 +767,19 @@ test('projector button reports opening and open states', () => {
   assert.equal(f.node('openProjector').textContent, 'Projector open');
 });
 
-test('staff audio sliders save independent volumes without starting an audio context', () => {
+test('staff audio keeps the saved effects volume without starting an audio context', () => {
   const f = fixture([]);
   let created = 0;
   f.context.window.AudioContext = class { constructor() { created++; } };
   f.context.window.addEventListener = () => {};
-  const music = f.node('projectorMusicVolume'), effects = f.node('projectorEffectsVolume');
-  for (const slider of [music, effects]) slider.addEventListener = (_event, callback) => { slider.input = callback; };
+  const effects = f.node('projectorEffectsVolume');
+  effects.addEventListener = (_event, callback) => { effects.input = callback; };
+  f.localStorage.setItem('eventdesk-projector-volumes', JSON.stringify({music:.45, effects:.61}));
   f.run(fs.readFileSync('static/projector-audio.js', 'utf8'));
   f.run('bindProjectorVolumes()');
-  assert.equal(music.value, 38);
-  assert.equal(effects.value, 72);
-  music.value = 24; music.input();
+  assert.equal(effects.value, 61);
   effects.value = 83; effects.input();
-  assert.deepEqual(JSON.parse(f.localStorage.getItem('eventdesk-projector-volumes')), {music:.24, effects:.83});
+  assert.deepEqual(JSON.parse(f.localStorage.getItem('eventdesk-projector-volumes')), {effects:.83});
   assert.equal(created, 0);
 });
 

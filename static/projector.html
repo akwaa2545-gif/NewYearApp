@@ -152,12 +152,20 @@
       </div>
     </header>
 
-    <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
+    <div class="prize-viewport">
+      <div id="prizeTrack" class="prize-track"></div>
+      <div id="prizeImageLoading" class="prize-image-loading" role="status" hidden>Loading picture…</div>
+    </div>
 
     <section id="drawStage" class="projector-stage" hidden>
       <div class="id-draw-wrap">
         <p class="id-draw-label">EMPLOYEE ID</p>
-        <div id="projectorDigits" class="employee-id-draw" aria-label="Seven-digit employee ID"></div>
+        <div class="slot-cabinet">
+          <div class="slot-reel-bed">
+            <div id="projectorDigits" class="employee-id-draw" role="img" aria-label="Seven-digit employee ID"></div>
+          </div>
+          <span class="slot-lever" aria-hidden="true"><span id="slotLeverArm" class="slot-lever-arm"></span></span>
+        </div>
         <div class="winner-info">
           <div class="winner-details">
             <p id="projectorDrawIdFallback" class="draw-id-fallback" hidden></p>

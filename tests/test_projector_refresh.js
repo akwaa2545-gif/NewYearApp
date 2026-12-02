@@ -69,6 +69,71 @@ function visibleDigit(cell) {
   return strip.children[row].textContent;
 }
 
+test('opening the projector directly gives the staff session request a secure UUID', async () => {
+  const f = fixture();
+  const calls = [];
+  f.context.fetch = async (path, options) => {
+    calls.push({path, options});
+    if (path === '/api/me') return {json:async () => ({authenticated:false})};
+    if (path === '/api/staff-session') {
+      return {ok:true, json:async () => ({authenticated:true, role:'staff', csrf:'fixture-csrf'})};
+    }
+    return {ok:true, headers:{get:() => null}, json:async () => f.state()};
+  };
+  await f.run('initialize()');
+  assert.deepEqual(calls.map(call => call.path), ['/api/me','/api/staff-session','/api/projector/state']);
+  assert.match(calls[1].options.headers['X-EventDesk-Operation-Id'],
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(calls[2].options.headers, undefined);
+});
+
+test('the slot lever pulls once per draw and resets before the next draw', () => {
+  const f = fixture({reducedMotion:false});
+  const pulls = [];
+  f.node('slotLeverArm').animate = (keyframes, options) => {
+    const pull = {keyframes, options, cancelled:false, cancel() { this.cancelled = true; }};
+    pulls.push(pull);
+    return pull;
+  };
+  f.render(f.state({sequence:2, phase:'ready_for_next', prize:'Prize one'}));
+  assert.equal(pulls.length, 0);
+  f.render(f.state({sequence:3, phase:'spinning', prize:'Prize one'}));
+  assert.equal(pulls.length, 1);
+  assert.ok(pulls[0].options.duration > 0);
+  f.render(f.state({sequence:3, phase:'winner_selected', prize:'Prize one'}));
+  assert.equal(pulls.length, 1);
+  f.render(f.state({sequence:4, phase:'waiting'}));
+  assert.equal(pulls[0].cancelled, true);
+  f.render(f.state({sequence:5, phase:'spinning', prize:'Prize one'}));
+  assert.equal(pulls.length, 2);
+});
+
+test('the slot lever stays still for reduced motion and a saved result opened after the draw', () => {
+  for (const reducedMotion of [true, false]) {
+    const f = fixture({reducedMotion});
+    f.node('slotLeverArm').animate = () => assert.fail('Unexpected lever animation');
+    f.render(f.state({sequence:2, prize:'Prize one',
+      phase:reducedMotion ? 'spinning' : 'winner_announced',
+      winner:reducedMotion ? null : {employee_id:'2606801', name:'Test guest'}}));
+  }
+});
+
+test('a prize update during the same draw does not pull the slot lever again', () => {
+  const f = fixture({reducedMotion:false});
+  const pulls = [];
+  f.node('slotLeverArm').animate = () => {
+    pulls.push(true);
+    return {cancel() {}};
+  };
+  const spin = {phase:'spinning', prize:'Prize one', show_employee_id:false,
+    spin_started_at:'2026-11-26T00:00:00Z'};
+  f.render(f.state({...spin, sequence:2}));
+  f.render(f.state({...spin, sequence:3}));
+  assert.equal(pulls.length, 1);
+  f.render(f.state({...spin, sequence:4, spin_started_at:'2026-11-26T00:01:00Z'}));
+  assert.equal(pulls.length, 2);
+});
+
 test('the projector finishes seven mechanical reels before showing an announced winner', () => {
   const f = fixture({reducedMotion:false});
   let clock = 0, tick;
@@ -251,9 +316,12 @@ test('a prize image decoded after clearing the selection never reaches the stage
   };
   f.render(f.state());
   f.render(f.state({sequence:2, phase:'ready_for_next', prize:'Prize one'}));
+  assert.equal(f.node('prizeImageLoading').hidden, false);
   f.render(f.state({sequence:3, phase:'ready_for_next', prize:null}));
+  assert.equal(f.node('prizeImageLoading').hidden, true);
   finishDecode();
   await f.settle();
+  assert.equal(f.node('prizeImageLoading').hidden, true);
   assert.equal(track.children.length, 1);
   assert.equal(track.firstElementChild.children[0].id, 'mystery-svg');
   assert.equal(f.node('drawStage').hidden, true);
@@ -278,10 +346,13 @@ test('decoded prize groups share one horizontal animation and coalesce rapid sel
   const select = (sequence, i) => f.render(f.state({sequence,phase:'ready_for_next',prize:prizes[i].name,prizes}));
   select(1,0); loads[0].resolve(); await f.settle();
   select(2,1); select(3,2);
+  assert.equal(f.node('prizeImageLoading').hidden, false);
   loads[1].resolve(); await f.settle();
+  assert.equal(f.node('prizeImageLoading').hidden, false);
   assert.equal(track.children.length, 1);
   assert.equal(f.node('projectorPrize').textContent, 'Tablet');
   loads[2].resolve(); await f.settle();
+  assert.equal(f.node('prizeImageLoading').hidden, true);
   assert.equal(track.children.length, 2);
   assert.equal(track.children[1].children[2].textContent, 'Scooter');
   assert.equal(f.run('selectedPrizeId'), 1);
@@ -289,6 +360,7 @@ test('decoded prize groups share one horizontal animation and coalesce rapid sel
   assert.equal(animations[0].timing.duration, 1200);
   assert.deepEqual(Array.from(animations[0].frames, frame => frame.transform), ['translateX(0%)','translateX(100%)']);
   select(4,3); loads[3].reject(); await f.settle();
+  assert.equal(f.node('prizeImageLoading').hidden, true);
   assert.equal(animations.length, 1);
   animations[0].onfinish();
   assert.equal(f.node('projectorPrize').textContent, 'Scooter');

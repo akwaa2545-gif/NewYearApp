@@ -729,18 +729,44 @@ async function deleteSelectedWinner(winner) {
   }
 }
 
+function renderRewardPicture(frame, url) {
+  if (frame.dataset.pictureUrl === url) return;
+  frame.dataset.pictureUrl = url;
+  frame.hidden = !url;
+  if (!url) { frame.replaceChildren(); return; }
+
+  const image = document.createElement('img');
+  image.alt = '';
+  image.draggable = false;
+  image.hidden = true;
+  const status = document.createElement('span');
+  status.className = 'reward-photo-status is-loading';
+  status.textContent = 'Loading picture…';
+  image.onload = () => {
+    if (frame.firstElementChild !== image) return;
+    image.hidden = false;
+    status.hidden = true;
+  };
+  image.onerror = () => {
+    if (frame.firstElementChild !== image) return;
+    status.className = 'reward-photo-status';
+    status.textContent = 'Picture unavailable';
+  };
+  frame.replaceChildren(image, status);
+  image.src = url;
+}
+
+function rewardPictureUrl(prize) {
+  return `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || '')}`;
+}
+
 function renderSelectedPrize() {
   const prize = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   if (!prize) state.selectedPrizeId = null;
   $('prizeSelect').value = prize ? String(prize.id) : '';
   $('selectedPrizeName').textContent = prize?.name || 'Select a prize below';
   $('selectedPrizeProgress').textContent = prize ? `${prize.drawn} winner${prize.drawn === 1 ? '' : 's'}` : '';
-  const image = $('selectedPrizeImage');
-  image.hidden = !prize?.has_image;
-  if (prize?.has_image) {
-    const url = `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || '')}`;
-    if (image.getAttribute('src') !== url) image.src = url;
-  } else image.removeAttribute('src');
+  renderRewardPicture($('selectedPrizePhoto'), prize?.has_image ? rewardPictureUrl(prize) : '');
   document.querySelectorAll('.reward-card-tile').forEach(card => {
     card.classList.toggle('is-selected', card.dataset.prizeId === String(state.selectedPrizeId));
   });
@@ -849,7 +875,19 @@ function rewardRow(item, isDraft, number) {
   }
   const detail = document.createElement('span');
   detail.textContent = `${item.name} · ${item.quantity}${item.action === 'remove' ? ' · To delete' : ''}${item.drawn ? ` · ${item.drawn} awarded` : ''}`;
-  if (item.has_image) { const img = document.createElement('img'); img.className = 'reward-thumbnail'; img.alt = ''; img.draggable = false; img.src = `/api/rewards/image?${isDraft ? 'draft' : 'id'}=${encodeURIComponent(item.id)}&v=${isDraft ? Date.now() : encodeURIComponent(item.updated_at || '')}`; detail.prepend(img); }
+  if (item.has_image && !isDraft) {
+    const frame = document.createElement('span');
+    frame.className = 'reward-photo';
+    renderRewardPicture(frame, rewardPictureUrl(item));
+    detail.prepend(frame);
+  } else if (item.has_image) {
+    const image = document.createElement('img');
+    image.className = 'reward-thumbnail';
+    image.alt = '';
+    image.draggable = false;
+    image.src = `/api/rewards/image?draft=${encodeURIComponent(item.id)}&v=${Date.now()}`;
+    detail.prepend(image);
+  }
   const actions = document.createElement('div');
   if (!isDraft) {
     const select = document.createElement('button');
@@ -1814,18 +1852,11 @@ function setProjectorButtonState(mode) {
 
 function bindProjectorVolumes() {
   const audio = window.EventDeskProjectorAudio;
-  if (!audio) return;
-  const sliders = {music:$('projectorMusicVolume'), effects:$('projectorEffectsVolume')};
-  const update = () => {
-    const volumes = audio.readVolumes();
-    for (const [key, slider] of Object.entries(sliders)) slider.value = Math.round(volumes[key] * 100);
-  };
+  const slider = $('projectorEffectsVolume');
+  if (!audio || !slider) return;
+  const update = () => { slider.value = Math.round(audio.readVolumes().effects * 100); };
   update();
-  for (const slider of Object.values(sliders)) {
-    slider.addEventListener('input', () => {
-      audio.saveVolumes({music:Number(sliders.music.value) / 100, effects:Number(sliders.effects.value) / 100});
-    });
-  }
+  slider.addEventListener('input', () => audio.saveVolumes({effects:Number(slider.value) / 100}));
   window.addEventListener('storage', event => { if (event.key === audio.volumeKey) update(); });
 }
 

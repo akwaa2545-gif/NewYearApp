@@ -112,8 +112,8 @@ class BuildBundleTests(unittest.TestCase):
             'assets/nameplate/cinzel-variable.ttf': 'font/ttf',
             'assets/nameplate/pridi-semibold.ttf': 'font/ttf',
             'assets/audio/festival-loop.wav': 'audio/wav',
-            'assets/audio/drum-roll.wav': 'audio/wav',
-            'assets/audio/digit-lock.wav': 'audio/wav',
+            'assets/audio/slot-machine-random-wheel.wav': 'audio/wav',
+            'assets/audio/payout-award-ding.wav': 'audio/wav',
             'assets/audio/victory.wav': 'audio/wav',
         }
         for key in expected:
@@ -122,6 +122,10 @@ class BuildBundleTests(unittest.TestCase):
             path.write_bytes(key.encode())
         manifest = self.build()['static_manifest']
         self.assertEqual({key: manifest[key]['type'] for key in expected}, expected)
+        font = static / 'fonts/chuck-noon.ttf'
+        font.parent.mkdir()
+        font.write_bytes(b'test font')
+        self.assertEqual(self.build()['static_manifest']['fonts/chuck-noon.ttf']['type'], 'font/ttf')
 
     def test_output_cannot_be_written_into_public_static_files(self):
         with self.assertRaisesRegex(ValueError, 'static'):

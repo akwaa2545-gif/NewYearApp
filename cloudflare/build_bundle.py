@@ -28,8 +28,8 @@ PROJECTOR_ASSETS = (
     'assets/nameplate/cinzel-variable.ttf',
     'assets/nameplate/pridi-semibold.ttf',
     'assets/audio/festival-loop.wav',
-    'assets/audio/drum-roll.wav',
-    'assets/audio/digit-lock.wav',
+    'assets/audio/slot-machine-random-wheel.wav',
+    'assets/audio/payout-award-ding.wav',
     'assets/audio/victory.wav',
 )
 ASSET_MIME_TYPES = {

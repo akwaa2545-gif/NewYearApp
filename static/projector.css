@@ -10,6 +10,11 @@
   font-weight: 600;
   font-display: swap;
 }
+@font-face {
+  font-family: "Chuck Noon";
+  src: url("/static/fonts/chuck-noon.ttf") format("truetype");
+  font-display: swap;
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -216,6 +221,37 @@ body {
   overflow: hidden;
 }
 .prize-track { position: absolute; inset: 0; }
+.prize-image-loading {
+  position: absolute;
+  z-index: 1;
+  top: 37%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding: .65em .9em;
+  border: 1px solid #f4c45c;
+  border-radius: .5em;
+  background: #062859;
+  color: #fff1bd;
+  font-size: clamp(16px, 2.5cqh, 28px);
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: prize-loader-in .16s .18s both;
+}
+.prize-image-loading::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: prize-loader-spin .85s linear infinite;
+}
+@keyframes prize-loader-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes prize-loader-spin { to { transform: rotate(1turn); } }
 .prize-block {
   position: absolute;
   --plate-width: 22.5cqw;
@@ -280,17 +316,75 @@ body {
   --reel-shadow: inset 0 0 .5cqw #041d48, 0 .16cqh .3cqh #8e581f70;
   --reel-highlight: rgb(255 228 164 / .28);
   position: absolute;
-  top: 71.3%;
+  top: 70.65%;
   left: 0;
   width: 100%;
   margin: 0;
 }
-#projectorDigits, .winner-info {
-  width: var(--reel-width);
+.slot-cabinet, .winner-info {
   transform: translateX(-.4cqw);
 }
+.slot-cabinet {
+  position: relative;
+  width: min(50.6%, calc(100vw - 6.5rem));
+  margin-inline: auto;
+  padding: .95cqh .85cqw;
+  border: max(1px, .12cqw) solid #966224;
+  border-radius: 1.65cqw;
+  background: linear-gradient(180deg, #fff0b8, #e6ad4b 16%, #b77625 46%, #f5d88d 76%, #b87527);
+  box-shadow: inset 0 .35cqh .5cqh #fff6c9b0, inset 0 -.3cqh .5cqh #81400a70,
+    0 .45cqh .8cqh #64360f7a;
+}
+.slot-reel-bed {
+  padding: .35cqh .32cqw;
+  border: max(1px, .1cqw) solid #9a611e;
+  border-radius: 1.05cqw;
+  background: #041d48;
+  box-shadow: inset 0 .4cqh .7cqh #021230, 0 .1cqh #ffedb9;
+}
+.slot-lever {
+  position: absolute;
+  left: calc(100% - .45cqw);
+  top: 68%;
+  width: min(2.1cqw, 24px);
+  height: min(3.7cqh, 31px);
+  border: 1px solid #915c23;
+  border-radius: 35% 55% 55% 35%;
+  background: linear-gradient(#ffebad, #c18736 55%, #784719);
+  box-shadow: .16cqw .2cqh .3cqh #54301f88, inset 0 .18cqh #fff4cf;
+  pointer-events: none;
+}
+.slot-lever-arm {
+  position: absolute;
+  left: 60%;
+  bottom: 49%;
+  width: max(3px, min(.52cqw, 10px));
+  height: min(9.2cqh, 10vw);
+  border-radius: 999px;
+  transform: rotate(18deg);
+  transform-origin: 50% 100%;
+  background: linear-gradient(90deg, #9d5c1e, #fff1ba 33%, #e4b559 65%, #9e5b21);
+  box-shadow: .13cqw 0 .24cqw #592c1f75;
+}
+.slot-lever-arm::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - max(4px, .6cqw));
+  left: 50%;
+  width: clamp(12px, 2cqw, 33px);
+  aspect-ratio: 1;
+  translate: -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #c5e4ff, #176abc 28%, #083972 62%, #041d48);
+  box-shadow: 0 .22cqh .42cqh #041d4888;
+}
+@media (max-aspect-ratio: 4/3) {
+  .slot-lever { width: 13px; height: 20px; }
+  .slot-lever-arm { height: min(7cqh, 9vw, 2rem); }
+  .slot-lever-arm::before { width: clamp(12px, 4vw, 20px); }
+}
 #projectorDigits {
-  gap: .16cqw;
+  gap: max(2px, .24cqw);
   margin: 0 auto;
 }
 #projectorDigits .id-digit, .winner-details {
@@ -304,10 +398,17 @@ body {
   flex: 1;
   width: 0;
   height: 12.1cqh;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: "Chuck Noon", Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
-  font-style: italic;
-  font-weight: 700;
+  font-style: normal;
+  font-weight: 400;
+}
+#projectorDigits .id-digit.is-locked { border-color: #ffd675; }
+#projectorDigits .digit-strip > span { font-size: min(82cqh, 86cqw); }
+#projectorDigits .digit-strip > span, .draw-winner-name {
+  -webkit-text-stroke: .05em #041d48;
+  paint-order: stroke fill;
+  text-shadow: 0 -.02em #fff4ce, 0 .03em .04em #041d48, 0 0 .15em rgb(255 214 117 / .58);
 }
 .digit-window {
   position: absolute;
@@ -344,6 +445,7 @@ body {
   pointer-events: none;
 }
 .winner-info {
+  width: min(var(--reel-width), calc(100vw - 2rem));
   display: grid;
   align-items: start;
   height: 14cqh;
@@ -377,7 +479,6 @@ body {
 .draw-winner-name {
   font: 700 3.7cqh/1.15 Cinzel, Pridi, Georgia, serif;
   font-synthesis: none;
-  text-shadow: 0 .08cqh .18cqh #041d48;
 }
 .winner-department { color: white; font-size: 2.25cqh; line-height: 1.2; }
 .winner-details .winner-department { margin-top: .4cqh; }

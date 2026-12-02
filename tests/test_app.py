@@ -1120,7 +1120,7 @@ class APITests(unittest.TestCase):
                 ('1234567',)).fetchone()
         self.assertIsNone(employee['checked_in_at'])
 
-    def test_projector_audio_and_typefaces_are_public_static_assets(self):
+    def test_audio_and_projector_typefaces_are_public_static_assets(self):
         assets = {
             'projector-audio.js': 'text/javascript',
             'assets/nameplate/cinzel-variable.ttf': 'font/ttf',
@@ -1128,6 +1128,8 @@ class APITests(unittest.TestCase):
             'assets/audio/festival-loop.wav': 'audio/wav',
             'assets/audio/drum-roll.wav': 'audio/wav',
             'assets/audio/digit-lock.wav': 'audio/wav',
+            'assets/audio/slot-machine-random-wheel.wav': 'audio/wav',
+            'assets/audio/payout-award-ding.wav': 'audio/wav',
             'assets/audio/victory.wav': 'audio/wav',
         }
         anonymous = self.session()
@@ -1136,6 +1138,18 @@ class APITests(unittest.TestCase):
                 self.assertEqual(asset.status, 200)
                 self.assertEqual(asset.headers.get_content_type(), content_type)
                 self.assertEqual(asset.read(), (app.FRONTEND / path).read_bytes())
+
+    def test_optional_projector_spinner_font_is_served_when_installed(self):
+        with TemporaryDirectory() as directory:
+            frontend = Path(directory)
+            font = frontend / 'fonts/chuck-noon.ttf'
+            font.parent.mkdir()
+            font.write_bytes(b'test font')
+            with patch.object(app, 'FRONTEND', frontend):
+                with self.session().open(self.base + '/static/fonts/chuck-noon.ttf') as asset:
+                    self.assertEqual(asset.status, 200)
+                    self.assertEqual(asset.headers.get_content_type(), 'font/ttf')
+                    self.assertEqual(asset.read(), font.read_bytes())
 
     def test_projector_state_is_authorized_recoverable_and_privacy_aware(self):
         with app.db_connection() as db:

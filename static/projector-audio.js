@@ -3,15 +3,15 @@
 window.EventDeskProjectorAudio = (() => {
   const volumeKey = 'eventdesk-projector-volumes';
   const muteKey = 'eventdesk-projector-sound';
-  const defaults = {music: .38, effects: .72};
-  const assets = {music:'festival-loop', roll:'drum-roll', lock:'digit-lock', victory:'victory'};
+  const defaultEffects = .72;
+  const assets = {roll:'slot-machine-random-wheel.wav',
+    lock:'payout-award-ding.wav', victory:'victory.wav'};
 
   function readVolumes() {
     try {
-      const saved = JSON.parse(window.localStorage.getItem(volumeKey)) || {};
-      return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) =>
-        [key, Number.isFinite(saved[key]) ? Math.max(0, Math.min(1, saved[key])) : fallback]));
-    } catch (_) { return {...defaults}; }
+      const value = JSON.parse(window.localStorage.getItem(volumeKey))?.effects;
+      return {effects:Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : defaultEffects};
+    } catch (_) { return {effects:defaultEffects}; }
   }
 
   function saveVolumes(volumes) {
@@ -22,10 +22,9 @@ window.EventDeskProjectorAudio = (() => {
   function create(onStatus) {
     const Audio = window.AudioContext || window.webkitAudioContext;
     const buffers = new Map(), cues = new Set();
-    let context, musicGain, effectsGain, duckGain;
-    let music, roll, victory;
+    let context, effectsGain, rollGain, lockGain;
+    let roll, victory;
     let active = false, mode = 'idle', enabled = true;
-    let volumes = readVolumes();
     try { enabled = window.localStorage.getItem(muteKey) !== 'off'; } catch (_) {}
 
     function ramp(parameter, value, seconds) {
@@ -55,9 +54,8 @@ window.EventDeskProjectorAudio = (() => {
       const running = context?.state === 'running';
       onStatus(enabled ? (running ? 'enabled' : 'blocked') : 'muted');
       if (!running || !enabled) return;
-      if (!music) music = play('music', duckGain, {loop:true});
       if (!roll && (mode === 'drawing' || mode === 'final')) {
-        roll = play('roll', effectsGain, {loop:true, rate:mode === 'final' ? 1.29 : 1});
+        roll = play('roll', rollGain, {loop:true, rate:mode === 'final' ? 1.29 : 1});
       }
     }
 
@@ -67,18 +65,19 @@ window.EventDeskProjectorAudio = (() => {
       if (!context) {
         try { context = new Audio(); }
         catch (_) { return; }
-        musicGain = context.createGain();
         effectsGain = context.createGain();
-        duckGain = context.createGain();
-        duckGain.connect(musicGain).connect(context.destination);
+        effectsGain.gain.value = readVolumes().effects;
+        rollGain = context.createGain();
+        lockGain = context.createGain();
         effectsGain.connect(context.destination);
-        musicGain.gain.value = volumes.music;
-        effectsGain.gain.value = volumes.effects;
-        duckGain.gain.value = mode === 'idle' ? 1 : .18;
+        rollGain.connect(effectsGain);
+        lockGain.connect(effectsGain);
+        rollGain.gain.value = 1;
+        lockGain.gain.value = 1.5;
         context.addEventListener('statechange', sync);
         const loadingContext = context;
         for (const [key, file] of Object.entries(assets)) {
-          fetch('/static/assets/audio/' + file + '.wav')
+          fetch('/static/assets/audio/' + file)
             .then(response => {
               if (!response.ok) throw new Error('Audio unavailable');
               return response.arrayBuffer();
@@ -104,19 +103,21 @@ window.EventDeskProjectorAudio = (() => {
       cues.forEach(stop);
       cues.clear();
       roll = victory = null;
+      if (rollGain) {
+        rollGain.gain.cancelScheduledValues(context.currentTime);
+        rollGain.gain.setValueAtTime(1, context.currentTime);
+      }
     }
 
     function reset() {
       if (mode === 'idle' && !cues.size) return;
       mode = 'idle';
       clearCues();
-      if (context) ramp(duckGain.gain, 1, .25);
     }
 
     function startDraw() {
       clearCues();
       mode = 'drawing';
-      if (context) ramp(duckGain.gain, .18, .11);
       sync();
     }
 
@@ -125,10 +126,13 @@ window.EventDeskProjectorAudio = (() => {
       if (index === 5) {
         mode = 'final';
         if (roll) ramp(roll.playbackRate, 1.29, .42);
-        if (context) ramp(duckGain.gain, .08, .15);
       }
-      const chime = play('lock', effectsGain, {rate:2 ** ((index + (index === 6 ? 3 : 0)) / 12)});
+      const chime = play('lock', lockGain, {rate:2 ** ((index + (index === 6 ? 3 : 0)) / 12)});
       if (chime) {
+        const now = context.currentTime;
+        rollGain.gain.cancelScheduledValues(now);
+        rollGain.gain.setTargetAtTime(.16, now, .006);
+        rollGain.gain.setTargetAtTime(1, now + .12, .035);
         cues.add(chime);
         chime.onended = () => { cues.delete(chime); chime.disconnect(); };
       }
@@ -146,14 +150,12 @@ window.EventDeskProjectorAudio = (() => {
       if (mode === 'celebrating') return;
       victory = play('victory', effectsGain);
       mode = victory ? 'celebrating' : 'idle';
-      if (context) ramp(duckGain.gain, victory ? .1 : 1, .19);
       if (victory) {
         const source = victory;
         source.onended = () => {
           source.disconnect();
           victory = null;
           mode = 'idle';
-          ramp(duckGain.gain, 1, .36);
         };
       }
     }
@@ -161,8 +163,6 @@ window.EventDeskProjectorAudio = (() => {
     function stopPlayback() {
       if (mode === 'celebrating') reset();
       clearCues();
-      stop(music);
-      music = null;
     }
 
     function close() {
@@ -179,10 +179,7 @@ window.EventDeskProjectorAudio = (() => {
     }
 
     function reloadVolumes() {
-      volumes = readVolumes();
-      if (!context) return;
-      ramp(musicGain.gain, volumes.music, .045);
-      ramp(effectsGain.gain, volumes.effects, .045);
+      if (context) ramp(effectsGain.gain, readVolumes().effects, .045);
     }
 
     return {open, close, unlock, toggle, reloadVolumes, startDraw, reelTick, finishDraw, celebrate, reset};
