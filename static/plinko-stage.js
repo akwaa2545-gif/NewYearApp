@@ -9,6 +9,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
   const stage = element('plinkoStage'), machine = element('plinkoMachine');
   const drop = element('plinkoDrop'), start = element('plinkoStart');
   const progress = element('plinkoId'), message = element('plinkoMessage');
+  const stats = element('plinkoStats'), remaining = element('plinkoRemaining'), drawProgress = element('plinkoDrawProgress');
   const board = window.EventDeskPlinkoBoard.create(element('plinkoBoard'));
   const storage = window.EventDeskStorage;
   const commandKey = 'eventdesk-plinko-pending-command';
@@ -36,7 +37,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     return reducedMotion.matches ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  function renderDigits(prefix, length) {
+  function renderDigits(prefix, length, active = false) {
     if (progress.children.length !== length) {
       progress.replaceChildren(...Array.from({length}, () => {
         const digit = document.createElement('span');
@@ -48,6 +49,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       const value = prefix[index] ?? '–';
       if (digit.textContent !== value) digit.textContent = value;
       digit.classList.toggle('is-filled', index < prefix.length);
+      digit.classList.toggle('is-current', active && index === prefix.length);
     });
     if (progress.hidden) progress.removeAttribute('aria-label');
     else progress.setAttribute('aria-label', prefix ? `Employee ID ${prefix}` : 'Employee ID');
@@ -64,16 +66,19 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     stage.classList.toggle('is-plinko-playing', playing);
     stage.classList.toggle('is-plinko-winner', completed);
     machine.hidden = !visible || (!active && !hasPlayed);
+    drop.hidden = !visible || !active;
     start.hidden = active || completed || pending?.action === 'drop';
     start.disabled = working || !storage || prizeId == null || (!canStart && !pending);
     drop.disabled = !active || working || !storage;
     const forced = draw?.slots?.length === 1;
     drop.textContent = forced ? `CONFIRM ${draw.slots[0].digit}` : 'DROP BALL';
     drop.title = forced ? 'Only one digit is possible in this round' : 'Drop ball (Spacebar)';
-    const remaining = element('plinkoRemaining');
-    remaining.hidden = !active;
+    stats.hidden = !active;
     if (active) {
-      remaining.textContent = `${draw.remaining_count.toLocaleString()} remaining · Digit ${draw.prefix.length + 1} of ${draw.id_length}`;
+      const round = draw.prefix.length + 1;
+      drawProgress.textContent = `${round} / ${draw.id_length}`;
+      drawProgress.setAttribute('aria-label', `Digit ${round} of ${draw.id_length}`);
+      remaining.textContent = draw.remaining_count.toLocaleString();
     }
     if (!working && !active && !completed && !pending) {
       if (!message.textContent || message.dataset.availability === 'true') {
@@ -93,7 +98,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       department.hidden = !department.textContent;
     }
     progress.hidden = !(active || (completed && showId));
-    renderDigits(draw?.prefix || '', draw?.id_length || 0);
+    element('plinkoIdLabel').hidden = !active;
+    renderDigits(draw?.prefix || '', draw?.id_length || 0, active);
     if (active) {
       const key = JSON.stringify([draw.id, draw.round, draw.slots]);
       if (slotKey !== key) {
@@ -160,18 +166,26 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
   function transfer(slot, index) {
     const target = progress.children[index];
     if (reducedMotion.matches || !slot?.animate || !target) return Promise.resolve();
-    const source = slot.getBoundingClientRect(), destination = target.getBoundingClientRect();
+    const source = (slot.querySelector('.plinko-slot-digit') || slot).getBoundingClientRect();
+    const destination = target.getBoundingClientRect();
+    const x = destination.left + destination.width / 2 - source.left - source.width / 2;
+    const y = destination.top + destination.height / 2 - source.top - source.height / 2;
     const digit = document.createElement('span');
     digit.className = 'plinko-flying-digit';
-    digit.textContent = slot.textContent;
+    digit.textContent = slot.dataset.plinkoDigit ?? slot.textContent;
     digit.style.setProperty('--digit-left', `${source.left + source.width / 2}px`);
     digit.style.setProperty('--digit-top', `${source.top + source.height / 2}px`);
     document.body.append(digit);
+    target.classList.add('is-receiving');
     const movement = digit.animate([
       {transform:'translate(-50%, -50%) scale(1)'},
-      {transform:`translate(calc(-50% + ${destination.left + destination.width / 2 - source.left - source.width / 2}px), calc(-50% + ${destination.top + destination.height / 2 - source.top - source.height / 2}px)) scale(.82)`}
-    ], {duration:360, easing:'cubic-bezier(.45,0,.2,1)'});
-    return movement.finished.catch(() => {}).finally(() => digit.remove());
+      {transform:`translate(calc(-50% + ${x * .52}px), calc(-50% + ${y * .62 - 22}px)) scale(1.1)`, offset:.56},
+      {transform:`translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(.83)`}
+    ], {duration:460, easing:'cubic-bezier(.38,.06,.21,1)'});
+    return movement.finished.catch(() => {}).finally(() => {
+      digit.remove();
+      target.classList.remove('is-receiving');
+    });
   }
 
   async function act(action, body, replay = false) {
@@ -192,9 +206,10 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
         const forced = before.slots.length === 1;
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
         if (!forced) audio?.startDraw();
-        const slot = await board.play(round.selected_digit, {forced});
+        const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
+        await pause(forced ? 420 : 680);
         await transfer(slot, before.prefix.length);
         if (next.remaining_count === 1 && next.prefix.length > before.prefix.length + 1) {
           message.textContent = 'One employee remains. Confirming the remaining fixed digits.';

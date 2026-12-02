@@ -138,6 +138,26 @@ window.EventDeskProjectorAudio = (() => {
       }
     }
 
+    function pegHit(index) {
+      if (!active || !enabled || context?.state !== 'running' || typeof context.createBuffer !== 'function') return;
+      if (!buffers.has('peg')) {
+        const clip = context.createBuffer(1, Math.ceil(context.sampleRate * .085), context.sampleRate);
+        const samples = clip.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) {
+          const t = i / context.sampleRate;
+          const attack = Math.min(1, t * 2200);
+          samples[i] = attack * Math.exp(-t * 67) * (.13 * Math.sin(2 * Math.PI * 940 * t)
+            + .075 * Math.sin(2 * Math.PI * 2330 * t));
+        }
+        buffers.set('peg', clip);
+      }
+      const cue = play('peg', effectsGain, {rate: [.94, 1.07, 1, 1.13][index % 4]});
+      if (cue) {
+        cues.add(cue);
+        cue.onended = () => { cues.delete(cue); cue.disconnect(); };
+      }
+    }
+
     function finishDraw() {
       if (mode !== 'drawing' && mode !== 'final') return;
       stop(roll);
@@ -189,7 +209,7 @@ window.EventDeskProjectorAudio = (() => {
       ramp(effectsGain.gain, volumes.effects, .045);
     }
 
-    return {open, close, unlock, toggle, reloadVolumes, startDraw, reelTick, lockDigit, finishDraw, celebrate, reset};
+    return {open, close, unlock, toggle, reloadVolumes, startDraw, reelTick, lockDigit, pegHit, finishDraw, celebrate, reset};
   }
 
   return {create, readVolumes, saveVolumes, volumeKey};

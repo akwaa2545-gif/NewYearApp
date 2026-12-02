@@ -116,7 +116,32 @@
         <clipPath id="poster-base-outline">
           <path d="M882 787C882 770 1001 756 1146 756C1291 756 1411 770 1411 787V809C1411 826 1291 837 1146 837C1001 837 882 826 882 809Z"/>
         </clipPath>
+        <!-- Reconstruct only the flattened central podium area during Plinko. -->
+        <linearGradient id="plinko-sunset-continuation" gradientUnits="userSpaceOnUse" x1="0" y1="738" x2="0" y2="875">
+          <stop stop-color="#f7d7dc"/>
+          <stop offset=".22" stop-color="#fbd9d0"/>
+          <stop offset=".49" stop-color="#ffe7ce"/>
+          <stop offset=".73" stop-color="#ffe2cb"/>
+          <stop offset=".84" stop-color="#fed4cd"/>
+          <stop offset="1" stop-color="#fbd9d4"/>
+        </linearGradient>
+        <radialGradient id="plinko-sunset-light" gradientUnits="userSpaceOnUse" cx="1148" cy="756" r="335" gradientTransform="matrix(1 0 0 .32 0 514.08)">
+          <stop stop-color="#fff8e2" stop-opacity=".94"/>
+          <stop offset=".58" stop-color="#ffecca" stop-opacity=".48"/>
+          <stop offset="1" stop-color="#fff4e0" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="plinko-sunset-feather" x="-12%" y="-35%" width="124%" height="170%">
+          <feGaussianBlur stdDeviation="11 6"/>
+        </filter>
+        <mask id="plinko-sunset-mask" maskUnits="userSpaceOnUse" x="765" y="722" width="760" height="159">
+          <path d="M806 808C806 782 851 763 919 752C1047 744 1248 744 1362 753C1430 761 1492 779 1492 809C1492 831 1455 848 1381 852C1264 864 1033 864 914 850C846 846 806 831 806 808Z"
+                fill="#fff" filter="url(#plinko-sunset-feather)"/>
+        </mask>
       </defs>
+      <g class="plinko-clear-podium" transform="translate(-320 -180)" mask="url(#plinko-sunset-mask)">
+        <rect x="765" y="722" width="760" height="159" fill="url(#plinko-sunset-continuation)"/>
+        <rect x="765" y="722" width="760" height="159" fill="url(#plinko-sunset-light)"/>
+      </g>
       <g class="journey-glints" fill="none" stroke-linecap="round">
         <path class="road-glint" pathLength="100" d="M883 731 C1020 750 966 760 906 776 S706 840 1004 940"/>
         <path class="ribbon-glint" pathLength="100" d="M30 940 C175 917 350 838 535 808"/>
@@ -188,14 +213,59 @@
     <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
 
     <section id="plinkoStage" class="plinko-stage" aria-label="Plinko draw" hidden>
-      <div id="plinkoPrizeBase" class="plinko-prize-base" aria-hidden="true"></div>
+      <div class="plinko-prize-base" aria-hidden="true">
+        <svg viewBox="0 0 420 103" focusable="false">
+          <defs>
+            <linearGradient id="plinko-prize-gold">
+              <stop stop-color="#522208"/><stop offset=".05" stop-color="#ad560b"/>
+              <stop offset=".13" stop-color="#ffe193"/><stop offset=".19" stop-color="#d07810"/>
+              <stop offset=".34" stop-color="#a95108"/><stop offset=".46" stop-color="#edaf37"/>
+              <stop offset=".55" stop-color="#fff0a4"/><stop offset=".63" stop-color="#dda032"/>
+              <stop offset=".8" stop-color="#a7530b"/><stop offset=".92" stop-color="#ffd86d"/>
+              <stop offset="1" stop-color="#693105"/>
+            </linearGradient>
+            <linearGradient id="plinko-prize-rim" x2="0" y2="1">
+              <stop stop-color="#fff6b6"/><stop offset=".28" stop-color="#f5b532"/>
+              <stop offset=".56" stop-color="#723106"/><stop offset=".8" stop-color="#d88f1b"/>
+              <stop offset="1" stop-color="#783505"/>
+            </linearGradient>
+            <radialGradient id="plinko-prize-top" cx=".42" cy=".18" r=".85">
+              <stop stop-color="#fff4bf"/><stop offset=".46" stop-color="#ebba54"/>
+              <stop offset=".78" stop-color="#b9721c"/><stop offset="1" stop-color="#f4b946"/>
+            </radialGradient>
+            <radialGradient id="plinko-prize-contact">
+              <stop stop-color="#502414" stop-opacity=".65"/><stop offset="1" stop-color="#7e4010" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="210" cy="82" rx="207" ry="19" fill="url(#plinko-prize-contact)"/>
+          <path d="M10 52V70C10 89 99 99 210 99S410 89 410 70V52Z" fill="url(#plinko-prize-rim)" stroke="#965415"/>
+          <path d="M5 31V64C5 84 97 94 210 94S415 84 415 64V31Z" fill="url(#plinko-prize-gold)" stroke="#ce8d27"/>
+          <path d="M5 52C5 72 97 81 210 81S415 72 415 52" fill="none" stroke="#a3560a" stroke-opacity=".64" stroke-width="1.4"/>
+          <path d="M7 64C7 83 98 92 210 92S413 83 413 64" fill="none" stroke="#ffe397" stroke-opacity=".85" stroke-width="2"/>
+          <ellipse cx="210" cy="32" rx="205" ry="29" fill="url(#plinko-prize-top)" stroke="#fff1ad" stroke-width="2"/>
+          <ellipse cx="210" cy="31" rx="190" ry="23" fill="none" stroke="#bb721b" stroke-width="3"/>
+          <ellipse cx="210" cy="30" rx="186" ry="21.5" fill="none" stroke="#ffe795" stroke-width="1.3"/>
+          <ellipse cx="210" cy="24" rx="109" ry="12" fill="url(#plinko-prize-contact)" opacity=".55"/>
+          <path d="M24 41C66 61 333 68 399 41" fill="none" stroke="#fffad2" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
       <div id="plinkoMachine" class="plinko-machine" hidden>
         <div id="plinkoBoard"></div>
-        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space">DROP BALL</button>
       </div>
       <div class="plinko-progress">
+        <dl id="plinkoStats" class="plinko-stats" hidden>
+          <div>
+            <dt>Draw progress</dt>
+            <dd id="plinkoDrawProgress"></dd>
+          </div>
+          <div>
+            <dt>Employees remaining</dt>
+            <dd id="plinkoRemaining"></dd>
+          </div>
+        </dl>
+        <p id="plinkoIdLabel" class="plinko-id-label" hidden>Lucky employee ID</p>
         <div id="plinkoId" class="plinko-id" aria-label="Employee ID"></div>
-        <p id="plinkoRemaining" class="plinko-remaining"></p>
+        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>DROP BALL</button>
         <div id="plinkoWinner" class="plinko-winner" aria-live="polite" hidden>
           <strong id="plinkoWinnerName"></strong>
           <span id="plinkoWinnerDepartment"></span>

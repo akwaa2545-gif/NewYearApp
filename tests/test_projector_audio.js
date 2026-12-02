@@ -11,9 +11,14 @@ function fixture() {
   }});
   class AudioContext {
     state = 'suspended';
+    sampleRate = 48000;
     addEventListener() {}
     async resume() { if (allowPlayback) this.state = 'running'; }
     decodeAudioData(bytes) { return bytes; }
+    createBuffer(_channels, length) {
+      const samples = new Float32Array(length);
+      return {getChannelData:() => samples};
+    }
     createGain() {
       const node = {gain:parameter(), connect(destination) { this.output = destination; return destination; }};
       gains.push(node);
@@ -96,4 +101,24 @@ test('reset and page close stop their active sounds and reopening uses the decod
   audio.open();
   assert.equal(f.requests.length, 4);
   assert.equal(sources.at(-1).buffer, 'festival-loop');
+});
+
+test('Plinko peg hits use a short local cue routed through the effects volume', async () => {
+  const f = fixture(), {audio, gains, sources} = f;
+  audio.open();
+  await f.settle();
+  audio.pegHit(0);
+  assert.equal(sources.length, 0);
+  await f.unlock();
+  audio.startDraw();
+  audio.pegHit(0);
+  audio.pegHit(1);
+  const [first, second] = sources.slice(-2);
+  assert.equal(first.output, gains[1]);
+  assert.equal(first.buffer, second.buffer);
+  assert.ok(first.buffer.getChannelData(0).some(sample => sample > 0));
+  assert.notEqual(first.playbackRate.value, second.playbackRate.value);
+  assert.equal(f.requests.length, 4);
+  audio.reset();
+  assert.equal(second.stopped, true);
 });

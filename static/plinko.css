@@ -1,135 +1,114 @@
 .plinko-cabinet {
-  position: relative;
-  display: grid;
   width: 100%;
-  box-sizing: border-box;
-  padding: .55em .85em .8em;
-  border: 1px solid #ffe695;
-  border-radius: 1.15em;
-  background: linear-gradient(125deg, #ffdd76, #8d4405 10%, #e0a230 18%, #fff4b0 33%,
-      #c07912 42%, #7a3502 56%, #f9c651 76%, #ffe895 86%, #a55809 98%);
-  box-shadow: inset 0 0 0 .16em #863e0a, inset 0 0 0 .27em #ffe99a80,
-      0 .55em 1.2em #061a46ba, 0 0 .85em #ffd16968;
-  color: #fff1b0;
-  font: 700 clamp(10px, 1.75cqh, 20px)/1.15 Cinzel, Georgia, serif;
-}
-
-.plinko-cabinet::before,
-.plinko-cabinet::after {
-  content: '';
-  position: absolute;
-  inset-block: 20% 15%;
-  width: .25em;
-  border-radius: 99px;
-  background: repeating-linear-gradient(180deg, #caefff 0 10%, #fce18e 10% 20%, #ee96fc 20% 30%);
-  box-shadow: 0 0 .5em #69c5ff;
+  aspect-ratio: 700 / 730;
   pointer-events: none;
 }
 
-.plinko-cabinet::before { left: .31em; }
-.plinko-cabinet::after { right: .31em; }
-
-.plinko-marquee {
-  display: grid;
-  place-items: center;
-  padding: .18em 1.45em .25em;
-  margin-block-end: .3em;
-  border: 1px solid #ffe597;
-  border-radius: .75em .75em .3em .3em;
-  background: radial-gradient(ellipse at 50% 15%, #336ab5, #102e64 58%, #061841 95%);
-  box-shadow: inset 0 0 .45em #031026, inset 0 0 1em #68bbff4f, 0 .14em .32em #492000;
-}
-
-.plinko-marquee span {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: .52em;
-  color: #ffdc76;
-  font-size: 1.58em;
-  font-weight: 900;
-  letter-spacing: .13em;
-  text-align: center;
-  text-shadow: 0 1px #673400, 0 2px #421b03, 0 0 .48em #ffbe57ab;
-}
-
-.plinko-marquee span::before,
-.plinko-marquee span::after {
-  content: '';
-  height: .15em;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent, #fff2b1 38%, #f6a61b 54%, transparent);
-  filter: drop-shadow(0 0 .14em #ffee73);
-}
-
-.plinko-cabinet-inset {
-  border: 1px solid #ffc858;
-  border-radius: .45em;
-  overflow: hidden;
-  background: #04163b;
-  box-shadow: 0 .14em .6em #2b1a12, inset 0 .12em .52em #eeae30;
-}
-
 .plinko-playfield {
-  position: relative;
-  z-index: 2;
   display: block;
   width: 100%;
+  height: auto;
   overflow: visible;
-  background: radial-gradient(ellipse at 50% 22%, #2f76cf, #104498 51%, #062456 82%, #061738);
-  box-shadow: inset 0 0 1.5em #071c5b;
 }
 
-.plinko-pegs circle {
-  stroke: #092a58;
-  stroke-width: .65;
-  filter: drop-shadow(0 2px 1.5px #06122cbf);
+.plinko-marquee-title {
+  font: 900 61px/1 Cinzel, Georgia, serif;
+  font-variant-numeric: lining-nums;
+  letter-spacing: .075em;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
 }
 
-.plinko-pegs .is-hit {
-  fill: #fff9ae;
-  stroke: #ffc62e;
-  filter: drop-shadow(0 0 4px #ffe683) drop-shadow(0 0 6px #ffbd43);
+.plinko-marquee-light,
+.plinko-frame-light,
+.plinko-neon-core {
+  animation: plinko-bulb-glint var(--bulb-period, 3.9s) ease-in-out infinite;
+  animation-delay: var(--bulb-delay, 0s);
 }
 
-.plinko-ball {
-  stroke: #ffe480;
-  stroke-width: .8;
-  filter: drop-shadow(0 3px 2.5px #06132c) drop-shadow(0 0 3px #ffd377aa);
+.plinko-frame-light { --bulb-period: 3.2s; }
+.plinko-neon-core { --bulb-period: 5s; }
+
+@keyframes plinko-bulb-glint {
+  0%, 100% { opacity: .84; }
+  41%, 65% { opacity: 1; }
 }
 
-.plinko-slots {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  min-height: 1.8em;
-  border-top: 1px solid #f6ca65;
-  background: linear-gradient(#243e6e, #071739);
+.plinko-ball-trail {
+  opacity: 0;
+  transition: opacity .13s ease-out;
+}
+
+.plinko-ball-trail.is-moving {
+  opacity: .53;
+}
+
+.plinko-peg.is-hit {
+  animation: plinko-peg-spark .15s ease-out;
+}
+
+@keyframes plinko-peg-spark {
+  0% { filter: brightness(2.15) drop-shadow(0 0 6px #fffcec) drop-shadow(0 0 10px #ffb522); }
+  42% { filter: brightness(1.8) drop-shadow(0 0 5px #fff399); }
+  100% { filter: none; }
 }
 
 .plinko-result-slot {
-  display: grid;
-  width: min(calc(100% - .16em), 6em);
-  box-sizing: border-box;
-  place-items: center;
-  justify-self: center;
-  margin-block: .14em;
-  border: 1px solid #ffe8a0;
-  border-radius: .22em;
-  background: linear-gradient(#fff0ae, #f7cc67 39%, #a55e08 43%, #e7a734 82%, #fbda83);
-  box-shadow: inset 0 0 0 1px #c8811b80, inset 0 0 .2em #feeb9b;
-  color: #091e44;
-  font-size: 1.4em;
-  font-variant-numeric: lining-nums tabular-nums;
-  font-weight: 900;
-  text-shadow: 0 1px #ffecae;
+  color: var(--compartment-color);
+  transform-box: fill-box;
+  transform-origin: left bottom;
 }
 
-.plinko-result-slot.is-landed {
-  position: relative;
-  z-index: 1;
-  border-color: #fffcde;
-  background: linear-gradient(#fff9c6, #ffdf7d 45%, #f5a724 66%, #fff294);
-  box-shadow: inset 0 0 .35em #fffbda, 0 0 .55em #fff5ac, 0 0 .85em #ffc442b0;
+.plinko-slot-flash {
+  opacity: .14;
+  transition: opacity .24s ease-out;
+}
+
+.plinko-slot-edge {
+  transition: stroke .24s ease-out;
+}
+
+.plinko-slot-floor {
+  transition: filter .24s ease-out;
+}
+
+.plinko-slot-digit {
+  fill: #fff5c4;
+  font: italic 900 41px/1 Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  paint-order: stroke fill;
+  stroke: #140c38;
+  stroke-width: 2.5;
+}
+
+.plinko-result-slot.is-landed .plinko-slot-flash {
+  opacity: .98;
+  animation: plinko-result-shine .82s ease-out;
+}
+
+.plinko-result-slot.is-landed .plinko-slot-edge {
+  stroke: #fffde7;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+.plinko-result-slot.is-landed .plinko-slot-floor {
+  filter: brightness(1.8) drop-shadow(0 0 8px currentColor);
+}
+
+@keyframes plinko-result-shine {
+  0% { opacity: .25; }
+  34% { opacity: 1; }
+  58% { opacity: .62; }
+  100% { opacity: .98; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plinko-marquee-light,
+  .plinko-frame-light,
+  .plinko-neon-core,
+  .plinko-peg.is-hit,
+  .plinko-result-slot.is-landed .plinko-slot-flash { animation: none; }
+
+  .plinko-slot-flash, .plinko-slot-edge, .plinko-slot-floor { transition: none; }
+  .plinko-ball-trail { display: none; }
 }

@@ -1,48 +1,374 @@
 'use strict';
 
-// The draw service supplies the selected digit. The cabinet only presents it.
+// Geometry uses the SVG's coordinate system for the visible hardware, contacts and landing.
 window.EventDeskPlinkoBoard = (() => {
-  const WIDTH = 480;
-  const HEIGHT = 216;
-  const PEG_ROWS = [38, 62, 86, 110, 134, 158, 182];
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const WIDTH = 700;
+  const HEIGHT = 730;
+  const CENTER = WIDTH / 2;
+  const START_Y = 160;
+  const PEG_RADIUS = 7.05;
+  const BALL_RADIUS = 12.9;
+  const PEG_Y = [205, 251, 297, 343, 389, 435, 481, 523, 565];
+  const BIN_TOP = 591;
+  const BIN_BOTTOM = 669;
+  const BIN_LANDING = 620;
+  const COLORS = ['#366eff', '#05c9ff', '#1bea8d', '#9dde16', '#ffd538',
+    '#ff7427', '#ff3c61', '#ff49cf', '#ce52ff', '#8669ff'];
+  const NEON_RAIL = 'M156 138 L143 204 L151 234 L128 288 L139 319 L118 366 L127 407 L104 448 L116 487 L91 531 L99 562 L84 591 M544 138 L557 204 L549 234 L572 288 L561 319 L582 366 L573 407 L596 448 L584 487 L609 531 L601 562 L616 591';
+  let cabinetCount = 0;
+
+  const artwork = `
+    <svg class="plinko-playfield" viewBox="0 0 ${WIDTH} ${HEIGHT}">
+      <defs>
+        <linearGradient id="plinko-art-gold-edge" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#fff8cf"/><stop offset=".12" stop-color="#ffc75a"/>
+          <stop offset=".26" stop-color="#93440b"/><stop offset=".37" stop-color="#fff1b3"/>
+          <stop offset=".41" stop-color="#fffce6"/><stop offset=".45" stop-color="#ffce56"/>
+          <stop offset=".52" stop-color="#8a3906"/><stop offset=".7" stop-color="#ffbe4b"/>
+          <stop offset=".76" stop-color="#ffe597"/><stop offset=".86" stop-color="#632903"/>
+          <stop offset=".94" stop-color="#d8862d"/><stop offset="1" stop-color="#fff2a4"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-gold-face" x1="0" x2="1" y1="0" y2=".38" gradientUnits="objectBoundingBox">
+          <stop stop-color="#a84d0a"/><stop offset=".08" stop-color="#ffda72"/>
+          <stop offset=".14" stop-color="#fff6c6"/><stop offset=".18" stop-color="#fffbea"/>
+          <stop offset=".24" stop-color="#d58921"/><stop offset=".36" stop-color="#642605"/>
+          <stop offset=".48" stop-color="#ffeaa0"/><stop offset=".52" stop-color="#fff7c7"/>
+          <stop offset=".58" stop-color="#ffc833"/><stop offset=".69" stop-color="#a54c04"/>
+          <stop offset=".8" stop-color="#fff6b3"/><stop offset=".89" stop-color="#be640c"/>
+          <stop offset="1" stop-color="#602805"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-depth" x1="0" x2="1" y1="1" y2="0" gradientUnits="objectBoundingBox">
+          <stop stop-color="#0c1028"/><stop offset=".37" stop-color="#311b2c"/>
+          <stop offset=".62" stop-color="#722b10"/><stop offset=".79" stop-color="#ca7629"/>
+          <stop offset="1" stop-color="#2c1430"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-rail" x1="0" x2="1" y1="0" y2=".17" gradientUnits="objectBoundingBox">
+          <stop stop-color="#582102"/><stop offset=".17" stop-color="#fff0a5"/>
+          <stop offset=".32" stop-color="#e88925"/><stop offset=".53" stop-color="#6d2a04"/>
+          <stop offset=".73" stop-color="#e3a239"/><stop offset=".9" stop-color="#ffeaa2"/>
+          <stop offset="1" stop-color="#8c3c05"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-bumper" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#fff4a0"/><stop offset=".19" stop-color="#c07818"/>
+          <stop offset=".39" stop-color="#673005"/><stop offset=".54" stop-color="#f7b62c"/>
+          <stop offset=".73" stop-color="#a45106"/><stop offset=".85" stop-color="#261429"/>
+          <stop offset="1" stop-color="#0b0d24"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-letters" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#fffef1"/><stop offset=".29" stop-color="#fff199"/>
+          <stop offset=".48" stop-color="#ffcf52"/><stop offset=".51" stop-color="#ed9b19"/>
+          <stop offset=".78" stop-color="#ef8b0b"/><stop offset="1" stop-color="#fff2a2"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-marquee-face" x1="0" y1="0" x2=".2" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#5f46bb"/><stop offset=".15" stop-color="#263e8f"/>
+          <stop offset=".49" stop-color="#0b1452"/><stop offset=".8" stop-color="#210e49"/>
+          <stop offset="1" stop-color="#07112b"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-metal-reflection" x1="0" x2="1" y1="0" y2=".23" gradientUnits="objectBoundingBox">
+          <stop stop-color="#fff1a1" stop-opacity="0"/><stop offset=".15" stop-color="#fff3b0" stop-opacity=".78"/>
+          <stop offset=".25" stop-color="#fffdf3"/><stop offset=".46" stop-color="#ffd157" stop-opacity=".05"/>
+          <stop offset=".67" stop-color="#fff6be" stop-opacity="0"/><stop offset=".84" stop-color="#fffdf2" stop-opacity=".87"/>
+          <stop offset="1" stop-color="#ffe093" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-heading-rim" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#ff8aa4"/><stop offset=".16" stop-color="#fbd660"/>
+          <stop offset=".38" stop-color="#fff4a5"/><stop offset=".53" stop-color="#a45806"/>
+          <stop offset=".70" stop-color="#fff2a5"/><stop offset=".85" stop-color="#e38635"/>
+          <stop offset="1" stop-color="#ecd276"/>
+        </linearGradient>
+        <radialGradient id="plinko-art-field" cx=".51" cy=".86" r=".83">
+          <stop stop-color="#2986fb"/><stop offset=".34" stop-color="#133fae"/>
+          <stop offset=".63" stop-color="#111f77"/><stop offset=".86" stop-color="#1a144a"/>
+          <stop offset="1" stop-color="#060a29"/>
+        </radialGradient>
+        <radialGradient id="plinko-art-field-vignette" cx=".5" cy=".54" r=".63">
+          <stop offset=".35" stop-color="#040521" stop-opacity="0"/>
+          <stop offset=".73" stop-color="#050827" stop-opacity=".23"/>
+          <stop offset="1" stop-color="#03041a" stop-opacity=".92"/>
+        </radialGradient>
+        <linearGradient id="plinko-art-glass-top" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#b4baff" stop-opacity=".64"/><stop offset=".16" stop-color="#4d69f7" stop-opacity=".14"/>
+          <stop offset=".64" stop-color="#3f4ef0" stop-opacity="0"/><stop offset="1" stop-color="#243eff" stop-opacity=".03"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-beam" x1="0" y1="1" x2=".15" y2="0" gradientUnits="objectBoundingBox">
+          <stop stop-color="#b3edff" stop-opacity=".5"/><stop offset=".68" stop-color="#536fff" stop-opacity=".18"/>
+          <stop offset="1" stop-color="#374aff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-neon" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#ff74f8"/><stop offset=".28" stop-color="#ff3fbe"/>
+          <stop offset=".47" stop-color="#d953ff"/><stop offset=".62" stop-color="#9560ff"/>
+          <stop offset=".81" stop-color="#59e9ff"/><stop offset="1" stop-color="#25a6ff"/>
+        </linearGradient>
+        <radialGradient id="plinko-art-bulb">
+          <stop stop-color="#fff"/><stop offset=".54" stop-color="#ffffef"/>
+          <stop offset=".78" stop-color="#ffe791"/><stop offset="1" stop-color="#ff9d26"/>
+        </radialGradient>
+        <radialGradient id="plinko-art-lamp-halo">
+          <stop stop-color="#fffce3" stop-opacity=".9"/><stop offset=".39" stop-color="#ffcf6b" stop-opacity=".43"/>
+          <stop offset="1" stop-color="#fe7333" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="plinko-art-marquee-halo">
+          <stop stop-color="#fff7c8" stop-opacity=".9"/><stop offset=".34" stop-color="#ffb577" stop-opacity=".51"/>
+          <stop offset=".66" stop-color="#ff78a7" stop-opacity=".19"/><stop offset="1" stop-color="#ff4fb0" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="plinko-art-peg" cx=".32" cy=".23" r=".91">
+          <stop stop-color="#fffefa"/><stop offset=".19" stop-color="#fff0ad"/>
+          <stop offset=".42" stop-color="#f6bc61"/><stop offset=".54" stop-color="#b86d21"/>
+          <stop offset=".7" stop-color="#632903"/><stop offset=".9" stop-color="#e3a64e"/>
+          <stop offset="1" stop-color="#eec86f"/>
+        </radialGradient>
+        <radialGradient id="plinko-art-ball" cx=".34" cy=".25" r=".79">
+          <stop stop-color="#fff"/><stop offset=".12" stop-color="#fffbd9"/>
+          <stop offset=".28" stop-color="#ffed8a"/><stop offset=".49" stop-color="#ffc52a"/>
+          <stop offset=".69" stop-color="#d27c09"/><stop offset=".81" stop-color="#a74b08"/>
+          <stop offset=".92" stop-color="#ffb62a"/><stop offset="1" stop-color="#fff1a9"/>
+        </radialGradient>
+        <radialGradient id="plinko-art-floor-shadow">
+          <stop stop-color="#100a22" stop-opacity=".91"/><stop offset=".64" stop-color="#110c2b" stop-opacity=".67"/>
+          <stop offset="1" stop-color="#151136" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="plinko-art-bin-halo">
+          <stop stop-color="#fff4c9" stop-opacity=".93"/><stop offset=".62" stop-color="#ffdf8d" stop-opacity=".45"/>
+          <stop offset="1" stop-color="#fff0b7" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="plinko-art-slot-shade" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#060b3a" stop-opacity=".72"/><stop offset=".37" stop-color="#0d1c54" stop-opacity=".55"/>
+          <stop offset=".76" stop-color="#152c64" stop-opacity=".07"/><stop offset=".93" stop-color="#091239" stop-opacity=".44"/>
+          <stop offset="1" stop-color="#06122c" stop-opacity=".83"/>
+        </linearGradient>
+        <linearGradient id="plinko-art-slot-sheen" x1="0" y1="0" x2=".9" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#e8fbff" stop-opacity=".01"/><stop offset=".2" stop-color="#ebfcff" stop-opacity=".58"/>
+          <stop offset=".4" stop-color="#8ae9ff" stop-opacity=".14"/><stop offset=".53" stop-color="#e3faff" stop-opacity=".03"/>
+          <stop offset="1" stop-color="#b8f4ff" stop-opacity=".62"/>
+        </linearGradient>
+        <filter id="plinko-art-glow" color-interpolation-filters="sRGB" x="-55%" width="210%" y="-55%" height="210%">
+          <feGaussianBlur stdDeviation="5" result="soft"/>
+          <feMerge><feMergeNode in="soft"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="plinko-art-ball-shine" color-interpolation-filters="sRGB" x="-55%" width="210%" y="-55%" height="225%">
+          <feDropShadow dx="1.8" dy="3.3" stdDeviation="1.6" flood-color="#180b30" flood-opacity=".86"/>
+          <feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="#ffdd53" flood-opacity=".55"/>
+        </filter>
+        <filter id="plinko-art-neon-bloom" color-interpolation-filters="sRGB" x="-30%" width="160%" y="-12%" height="124%">
+          <feGaussianBlur stdDeviation="5.3"/>
+        </filter>
+        <filter id="plinko-art-letter-bloom" color-interpolation-filters="sRGB" x="-15%" width="130%" y="-55%" height="210%">
+          <feDropShadow dx="0" dy="0" stdDeviation="4.4" flood-color="#ffad30" flood-opacity=".93"/>
+          <feDropShadow dx="0" dy="2.5" stdDeviation="1.3" flood-color="#772805" flood-opacity=".78"/>
+        </filter>
+        <clipPath id="plinko-art-field-clip"><path d="M154 117 Q350 92 546 117 L620 675 H80 Z"/></clipPath>
+        <path id="plinko-art-arc" d="M87 103 Q350 69 613 103"/>
+      </defs>
+
+      <g aria-hidden="true">
+        <ellipse cx="354" cy="698" rx="347" ry="30" fill="url(#plinko-art-floor-shadow)"/>
+        <path d="M125 115 Q343 80 563 111 L589 131 L686 656 Q691 672 666 691 L58 691 Q41 688 48 664Z"
+          fill="url(#plinko-art-depth)" stroke="#51230e" stroke-width="3"/>
+        <path d="M548 112 L587 131 L683 655 L653 674 Z" fill="url(#plinko-art-depth)" stroke="#e28a36" stroke-width="2"/>
+        <path d="M570 123 L665 655" fill="none" stroke="#f2a954" stroke-width="1.7" opacity=".8"/>
+        <path d="M576 137 L670 653 L661 658 L566 137Z" fill="url(#plinko-art-metal-reflection)" opacity=".5"/>
+        <path d="M130 114 Q350 85 570 114 L659 653 Q667 674 640 685 L60 685 Q33 677 41 652Z"
+          fill="url(#plinko-art-gold-edge)" stroke="#fff3af" stroke-width="2"/>
+        <path d="M143 117 Q350 94 557 117 L634 670 H66Z"
+          fill="#1b163d" stroke="#783905" stroke-width="3"/>
+        <path d="M154 117 Q350 92 546 117 L620 675 H80 Z" fill="url(#plinko-art-field)"/>
+        <g clip-path="url(#plinko-art-field-clip)">
+          <path d="M143 120 H557 V674 H143Z" fill="url(#plinko-art-glass-top)"/>
+          <path d="M84 630 L263 182 L122 665ZM184 671 L329 383 L235 669ZM305 680 L265 362 L344 668ZM380 683 L490 278 L413 669ZM532 673 L449 281 L577 681ZM607 656 L531 229 L635 665Z"
+            fill="url(#plinko-art-beam)"/>
+          <path d="M112 645 L289 215M199 643 L350 450M391 642 L571 225M567 649 L502 333" fill="none" stroke="#5f92ff" stroke-opacity=".23" stroke-width="3"/>
+          <path d="M168 119 L533 119 L578 369 L169 188Z" fill="#dce3ff" opacity=".055"/>
+          <path d="M152 128 Q350 105 548 128 L555 145 Q350 123 145 145 Z" fill="#040a2d" opacity=".65"/>
+          <circle cx="207" cy="151" r="5" fill="#c8efff" filter="url(#plinko-art-glow)"/>
+          <circle cx="494" cy="151" r="5" fill="#ffb4fa" filter="url(#plinko-art-glow)"/>
+          <path d="M194 153 L167 330 L240 160Z" fill="url(#plinko-art-beam)" opacity=".38"/>
+          <path d="M484 153 L541 353 L507 157Z" fill="url(#plinko-art-beam)" opacity=".34"/>
+          <path d="M155 130 Q350 107 545 130 L620 675 H80Z" fill="url(#plinko-art-field-vignette)"/>
+          <path d="M166 145 L92 618 M534 145 L610 618" fill="none" stroke="#050721" stroke-width="11" opacity=".57"/>
+          <path d="M173 169 L102 592 M526 169 L598 592" fill="none" stroke="url(#plinko-art-neon)" stroke-width="2" opacity=".54"/>
+        </g>
+        <path d="M132 122 L149 129 L76 660 L49 660 ZM568 122 L551 129 L624 660 L651 660 Z"
+          fill="url(#plinko-art-rail)" stroke="#ffe5a1" stroke-width="1.65"/>
+        <path d="M140 124 L62 653 M560 124 L638 653" fill="none" stroke="#552804" stroke-width="17"/>
+        <path d="M140 124 L62 653 M560 124 L638 653" fill="none" stroke="#d78d28" stroke-width="12"/>
+        <path d="M132 127 L53 648 M566 128 L647 648" fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="3.2"/>
+        <path d="${NEON_RAIL}"
+          fill="none" stroke="#2d103e" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+        <path class="plinko-neon-core" d="${NEON_RAIL}"
+          fill="none" stroke="url(#plinko-art-neon)" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" filter="url(#plinko-art-neon-bloom)"/>
+        <path d="${NEON_RAIL}"
+          fill="none" stroke="url(#plinko-art-neon)" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="${NEON_RAIL}"
+          fill="none" stroke="#fff5ff" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" opacity=".91"/>
+        <g class="plinko-frame-lights"></g>
+        <path d="M292 114 L306 166 Q309 188 329 188 H371 Q392 188 394 166 L408 114Z"
+          fill="url(#plinko-art-gold-face)" stroke="#ffe391" stroke-width="2"/>
+        <path d="M306 121 L319 168 Q322 177 332 177 H368 Q379 177 382 168 L394 121Z"
+          fill="#56264d" stroke="#ffb84a" stroke-width="2"/>
+        <path d="M316 129 L326 163 Q330 171 338 171 H362 Q370 171 374 163 L384 129Z"
+          fill="#1c204f"/>
+        <path d="M326 164 Q331 172 339 172 H361 Q369 172 374 164" fill="none" stroke="#fff399" stroke-width="3" filter="url(#plinko-art-glow)"/>
+      </g>
+
+      <g class="plinko-pegs" aria-hidden="true"></g>
+      <g class="plinko-slots" role="list" aria-label="Available digits"></g>
+
+      <g aria-hidden="true">
+        <path d="M37 651 Q39 672 350 672 Q658 672 663 651 L685 665 L684 687 Q681 708 350 711 Q21 707 17 687 L17 665Z"
+          fill="url(#plinko-art-bumper)" stroke="#8a4208" stroke-width="2"/>
+        <path d="M17 665 Q29 688 350 689 Q677 688 685 665 Q674 654 656 650 Q647 674 350 675 Q46 673 43 650 Q25 654 17 665Z"
+          fill="url(#plinko-art-gold-face)" stroke="#fff1a5" stroke-width="2"/>
+        <path d="M18 671 Q43 693 350 694 Q662 693 684 671" fill="none" stroke="#ffcd4d" stroke-width="2"/>
+        <path d="M27 672 Q77 693 350 692 Q613 691 675 674" fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="4"/>
+        <g class="plinko-base-lights"></g>
+        <path d="M49 43 Q71 17 350 14 Q625 17 653 44 Q678 59 667 94 L651 137 Q640 154 612 147 Q349 116 91 148 Q65 152 54 135 L38 94 Q26 61 49 43Z"
+          transform="translate(4 9)" fill="url(#plinko-art-depth)" stroke="#481f09" stroke-width="2"/>
+        <path d="M56 31 Q85 12 350 10 Q615 12 645 31 Q671 43 673 73 L658 113 Q652 141 622 137 Q350 106 78 137 Q49 141 42 113 L27 73 Q30 43 56 31Z"
+          fill="url(#plinko-art-heading-rim)" stroke="#ffeab2" stroke-width="2"/>
+        <path d="M64 41 Q94 23 350 21 Q607 23 636 41 Q655 52 658 71 L645 108 Q640 129 617 125 Q350 95 83 125 Q59 129 55 108 L42 71 Q46 52 64 41Z"
+          fill="url(#plinko-art-marquee-face)" stroke="#ffda6d" stroke-width="2.5"/>
+        <path d="M40 63 Q43 45 69 36 Q121 16 350 16 Q561 16 626 33" fill="none"
+          stroke="url(#plinko-art-metal-reflection)" stroke-width="4" stroke-linecap="round"/>
+        <path d="M90 124 Q350 94 610 124" fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="3.2"/>
+        <path d="M51 72 Q67 40 350 36 Q635 40 649 72M61 107 Q350 72 639 107" fill="none" stroke="#f75b98" stroke-opacity=".76" stroke-width="3" filter="url(#plinko-art-glow)"/>
+        <path d="M51 72 Q67 40 350 36 Q635 40 649 72M61 107 Q350 72 639 107" fill="none" stroke="#ffbcaf" stroke-opacity=".73" stroke-width="1"/>
+        <g class="plinko-marquee-lights"></g>
+        <text class="plinko-marquee-title" fill="url(#plinko-art-letters)" stroke="#743105" stroke-width="4" transform="translate(0 4)"><textPath href="#plinko-art-arc" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
+        <text class="plinko-marquee-title" fill="url(#plinko-art-letters)" stroke="#fff5ae" stroke-width="1.65" filter="url(#plinko-art-letter-bloom)"><textPath href="#plinko-art-arc" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
+      </g>
+      <polyline class="plinko-ball-trail" fill="none" stroke="#ffc647" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"
+        filter="url(#plinko-art-glow)" aria-hidden="true"/>
+      <circle class="plinko-ball" r="${BALL_RADIUS}" visibility="hidden" fill="url(#plinko-art-ball)"
+        stroke="#fff3a2" stroke-width="1" filter="url(#plinko-art-ball-shine)" aria-hidden="true"/>
+    </svg>`;
+
+  function node(tag, attributes = {}) {
+    const element = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    return element;
+  }
+
+  function drawLamps(svg, ref) {
+    for (const side of [1, -1]) {
+      for (let index = 0; index < 12; index++) {
+        const fraction = index / 11;
+        const x = CENTER + side * (218 + 67 * fraction);
+        addLamp('.plinko-frame-lights', x, 144 + 508 * fraction, 6.4 + fraction * 1.65, index);
+      }
+    }
+    for (let index = 0; index < 25; index++) {
+      const fraction = index / 24;
+      const curve = (fraction * 2 - 1) ** 2;
+      addLamp('.plinko-marquee-lights', 52 + fraction * 596, 27 + curve * 34, 5.8, index);
+      addLamp('.plinko-marquee-lights', 60 + fraction * 580, 104 + curve * 14, 5.3, 24 - index);
+    }
+    for (let index = 0; index < 9; index++) {
+      addLamp('.plinko-base-lights', 43 + index * 77, 687 + 11 * Math.sin(index * Math.PI / 8), 5.3, index);
+    }
+
+    function addLamp(layer, x, y, radius, index) {
+      const marquee = layer === '.plinko-marquee-lights';
+      const ring = node('circle', {cx:x, cy:y, r:radius + 1.75, fill:'#743300', stroke:'#ffd980', 'stroke-width':'.65'});
+      const halo = node('circle', {cx:x, cy:y, r:radius * (marquee ? 3.0 : 2.45), fill:ref(marquee ? 'marquee-halo' : 'lamp-halo')});
+      const lamp = node('circle', {cx:x, cy:y, r:radius, fill:ref('bulb')});
+      const lights = node('g', {
+        class:marquee ? 'plinko-marquee-light' : 'plinko-frame-light',
+        style:`--bulb-delay: ${index * -.16}s`});
+      lights.append(halo, lamp);
+      svg.querySelector(layer).append(ring, lights);
+    }
+  }
+
+  // Compartments fan outward at the bottom to continue the cabinet's perspective.
+  function binEdge(fraction, y) {
+    const halfWidth = 263 + (y - BIN_TOP) * .19;
+    return CENTER + halfWidth * (fraction * 2 - 1);
+  }
+
+  function makeCompartment(digit, index, quantity, ref) {
+    const left = index / quantity;
+    const right = (index + 1) / quantity;
+    const center = (left + right) / 2;
+    const leftTop = binEdge(left, BIN_TOP);
+    const rightTop = binEdge(right, BIN_TOP);
+    const leftBottom = binEdge(left, BIN_BOTTOM);
+    const rightBottom = binEdge(right, BIN_BOTTOM);
+    const mouthCenter = binEdge(center, BIN_TOP);
+    const mouthRadius = (rightTop - leftTop) / 2;
+    const face = `M ${leftTop} ${BIN_TOP} H ${rightTop} L ${rightBottom} ${BIN_BOTTOM - 5} Q ${(leftBottom + rightBottom) / 2} ${BIN_BOTTOM + 8} ${leftBottom} ${BIN_BOTTOM - 5}Z`;
+    const color = COLORS[Number(digit)];
+    const group = node('g', {class:'plinko-result-slot', 'data-plinko-digit':digit, role:'listitem',
+      style:`--compartment-color: ${color}`});
+    const numeral = node('text', {class:'plinko-slot-digit', x:binEdge(center, 652), y:652, 'text-anchor':'middle'});
+    numeral.textContent = digit;
+    group.append(
+      node('path', {d:face, fill:'currentColor', opacity:'.86'}),
+      node('path', {d:face, fill:ref('slot-shade')}),
+      node('path', {d:`M ${leftTop + 3} ${BIN_TOP + 6} L ${rightTop - 3} ${BIN_TOP + 6} L ${leftBottom + 9} ${BIN_BOTTOM - 12}Z`,
+        fill:ref('slot-sheen'), opacity:'.48'}),
+      node('path', {d:face, fill:ref('bin-halo'), class:'plinko-slot-flash'}),
+      node('ellipse', {cx:mouthCenter, cy:BIN_TOP + 1, rx:mouthRadius - 1.4, ry:7,
+        fill:'#060d28', 'fill-opacity':'.77', stroke:'currentColor', 'stroke-width':'2.25'}),
+      node('path', {d:`M ${leftTop + 4} ${BIN_TOP + 3} Q ${mouthCenter} ${BIN_TOP + 11} ${rightTop - 4} ${BIN_TOP + 3}`,
+        fill:'none', stroke:'#fff', 'stroke-opacity':'.54', 'stroke-width':'1.2'}),
+      node('path', {d:`M ${leftTop + 2} ${BIN_TOP + 5} L ${leftBottom + 2} ${BIN_BOTTOM - 9}M ${rightTop - 2} ${BIN_TOP + 5} L ${rightBottom - 2} ${BIN_BOTTOM - 9}`,
+        fill:'none', stroke:'currentColor', 'stroke-width':'4.4', opacity:'.91'}),
+      node('path', {d:face, fill:'none', stroke:'#e5f5ff', 'stroke-width':'1.45', opacity:'.85', class:'plinko-slot-edge'}),
+      node('ellipse', {cx:binEdge(center, BIN_BOTTOM - 7), cy:BIN_BOTTOM - 7, rx:mouthRadius * .7, ry:5,
+        fill:'currentColor', filter:ref('glow'), class:'plinko-slot-floor'}),
+      numeral
+    );
+    return {element:group, x:binEdge(center, BIN_LANDING), entryX:mouthCenter};
+  }
+
+  function ballPosition(from, to, t) {
+    if (!from.peg) {
+      const rebound = to.settling ? 23 * t * (1 - t) : 0;
+      return {x:from.x + (to.x - from.x) * t, y:from.y + (to.y - from.y) * t * t - rebound};
+    }
+
+    // Rebound toward the peg's outside edge before falling past it. Only
+    // cross toward the next target once the whole ball clears this peg.
+    if (t < .24) {
+      const p = t / .24;
+      const slide = p * p * (3 - 2 * p);
+      return {x:from.x + (from.escapeX - from.x) * slide, y:from.y - 22 * p * (1 - p)};
+    }
+    const clearY = from.pegY + BALL_RADIUS + PEG_RADIUS + 1;
+    if (t < .63) {
+      const p = (t - .24) / .39;
+      return {x:from.escapeX, y:from.y + (clearY - from.y) * p};
+    }
+    const p = (t - .63) / .37;
+    const slide = p * p * (3 - 2 * p);
+    const fall = to.peg ? p ** 2.2 : p;
+    return {x:from.escapeX + (to.x - from.escapeX) * slide, y:clearY + (to.y - clearY) * fall};
+  }
 
   function create(root) {
+    const prefix = `plinko-art-${++cabinetCount}-`;
+    const ref = name => `url(#${prefix}${name})`;
     root.classList.add('plinko-cabinet');
-    root.innerHTML = `
-      <div class="plinko-marquee" aria-hidden="true"><span>PLINKO</span></div>
-      <div class="plinko-cabinet-inset">
-        <svg class="plinko-playfield" viewBox="0 0 ${WIDTH} ${HEIGHT}" aria-hidden="true">
-          <defs>
-            <radialGradient id="plinko-peg-metal" cx="30%" cy="22%" r="86%">
-              <stop stop-color="#fffada"/><stop offset=".36" stop-color="#e2f5ff"/>
-              <stop offset=".72" stop-color="#6c99ba"/><stop offset="1" stop-color="#123658"/>
-            </radialGradient>
-            <radialGradient id="plinko-ball-metal" cx="32%" cy="22%" r="82%">
-              <stop stop-color="#fff9d2"/><stop offset=".26" stop-color="#ffe16d"/>
-              <stop offset=".66" stop-color="#e89b09"/><stop offset="1" stop-color="#914605"/>
-            </radialGradient>
-          </defs>
-          <g class="plinko-pegs"></g>
-          <circle class="plinko-ball" r="7.5" visibility="hidden" fill="url(#plinko-ball-metal)"/>
-        </svg>
-        <div class="plinko-slots" role="list" aria-label="Available digits"></div>
-      </div>`;
+    root.innerHTML = artwork.replaceAll('plinko-art-', prefix);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const pegLayer = root.querySelector('.plinko-pegs');
-    const slotLayer = root.querySelector('.plinko-slots');
-    const ball = root.querySelector('.plinko-ball');
-    const pegRows = PEG_ROWS.map((y, rowIndex) => {
-      const count = rowIndex % 2 === 0 ? 11 : 10;
+    const svg = root.querySelector('svg');
+    const pegs = svg.querySelector('.plinko-pegs');
+    const slots = svg.querySelector('.plinko-slots');
+    const ball = svg.querySelector('.plinko-ball');
+    const trail = svg.querySelector('.plinko-ball-trail');
+    drawLamps(svg, ref);
+
+    const pegRows = PEG_Y.map((y, rowIndex) => {
+      const count = rowIndex % 2 === 0 ? 9 : 10;
+      const spread = 189 + (y - PEG_Y[0]) * .155;
       return Array.from({length: count}, (_, index) => {
-        const x = WIDTH / 2 + (index - (count - 1) / 2) * 41;
-        const element = document.createElementNS(SVG_NS, 'circle');
-        element.setAttribute('cx', x);
-        element.setAttribute('cy', y);
-        element.setAttribute('r', 3.3);
-        element.setAttribute('fill', 'url(#plinko-peg-metal)');
-        pegLayer.append(element);
+        const x = CENTER + spread * ((index + (rowIndex % 2 ? 0 : .5)) / 4.5 - 1);
+        const shadow = node('circle', {cx:x + 1.9, cy:y + 3.7, r:PEG_RADIUS + 1.3, fill:'#0a092a', opacity:'.74'});
+        const element = node('circle', {cx:x, cy:y, r:PEG_RADIUS, fill:ref('peg'), stroke:'#ffc461',
+          'stroke-width':'.7', class:'plinko-peg'});
+        pegs.append(shadow, element);
         return {x, y, element};
       });
     });
@@ -52,6 +378,16 @@ window.EventDeskPlinkoBoard = (() => {
     let settle = null;
     let highlightedPeg = null;
 
+    function moveBall(x, y) {
+      ball.setAttribute('cx', x);
+      ball.setAttribute('cy', y);
+    }
+
+    function parkBall() {
+      moveBall(CENTER, START_Y);
+      ball.setAttribute('visibility', 'visible');
+    }
+
     function reset() {
       cancelAnimationFrame(frame);
       if (settle) settle(null);
@@ -59,101 +395,102 @@ window.EventDeskPlinkoBoard = (() => {
       settle = null;
       highlightedPeg?.classList.remove('is-hit');
       highlightedPeg = null;
-      slotElements.forEach(slot => slot.classList.remove('is-landed'));
+      slotElements.forEach(({element}) => element.classList.remove('is-landed'));
       ball.setAttribute('visibility', 'hidden');
+      trail.classList.remove('is-moving');
+      trail.removeAttribute('points');
     }
 
-    function render(slots) {
+    function render(options) {
       reset();
-      const prior = slotElements;
-      const digitOrder = slots.map(slot => String(slot.digit));
-      if (digitOrder.join('') === [...prior.keys()].join('')) return;
+      const digitOrder = options.map(({digit}) => String(digit));
+      if (digitOrder.length) parkBall();
+      if (digitOrder.join('') === [...slotElements.keys()].join('')) return;
 
-      const before = new Map([...prior].map(([digit, element]) => [digit, element.getBoundingClientRect()]));
-      slotElements = new Map(digitOrder.map(digit => {
-        const element = prior.get(digit) || document.createElement('span');
-        element.className = 'plinko-result-slot';
-        element.dataset.plinkoDigit = digit;
-        element.setAttribute('role', 'listitem');
-        element.textContent = digit;
-        return [digit, element];
-      }));
-      slotLayer.replaceChildren(...slotElements.values());
+      const before = new Map([...slotElements].map(([digit, {element}]) => [digit, element.getBBox()]));
+      slotElements = new Map(digitOrder.map((digit, index) =>
+        [digit, makeCompartment(digit, index, digitOrder.length, ref)]));
+      slots.replaceChildren(...[...slotElements.values()].map(({element}) => element));
       if (reducedMotion.matches) return;
 
-      slotElements.forEach((element, digit) => {
-        element.getAnimations().forEach(animation => animation.cancel());
+      slotElements.forEach(({element}, digit) => {
         const old = before.get(digit);
-        const next = element.getBoundingClientRect();
-        if (!next.width) return;
+        const next = element.getBBox();
+        if (!next.width || typeof element.animate !== 'function') return;
         const first = old?.width
-          ? {transform: `translateX(${old.left - next.left}px) scaleX(${old.width / next.width})`, transformOrigin: 'left center'}
-          : {opacity: 0, transform: 'translateY(5px)'};
-        element.animate([first, {opacity: 1, transform: 'none'}], {duration: 260, easing: 'ease-out'});
+          ? {transform:`translateX(${old.x - next.x}px) scaleX(${old.width / next.width})`}
+          : {opacity: 0, transform:'translateY(6px)'};
+        element.animate([first, {opacity:1, transform:'none'}], {duration:280, easing:'ease-out'});
       });
     }
 
-    function play(digit, {forced = false} = {}) {
+    function play(digit, {forced = false, onPegHit} = {}) {
       reset();
       const selected = slotElements.get(String(digit));
       if (!selected) return Promise.resolve(null);
+      const {element, x, entryX} = selected;
+      parkBall();
       if (forced || reducedMotion.matches) {
-        selected.classList.add('is-landed');
-        return Promise.resolve(selected);
+        if (!forced) moveBall(x, BIN_LANDING);
+        element.classList.add('is-landed');
+        return Promise.resolve(element);
       }
 
-      const slotIndex = [...slotElements.keys()].indexOf(String(digit));
-      const destination = (slotIndex + 0.5) * WIDTH / slotElements.size;
-      const path = [{x: WIDTH / 2, y: 8, duration: 0}];
-      const maxTravel = 60;
+      const path = [{x:CENTER, y:START_Y, duration:0}];
       for (const [index, row] of pegRows.entries()) {
-        const previous = path.at(-1);
-        const progress = (index + 1) / (pegRows.length + 1);
-        const drift = index % 2 ? 25 : -25;
-        const target = WIDTH / 2 + (destination - WIDTH / 2) * progress + drift;
-        const reachable = row.filter(peg => Math.abs(peg.x - previous.x) <= maxTravel);
-        const peg = reachable.reduce((nearest, candidate) =>
-          Math.abs(candidate.x - target) < Math.abs(nearest.x - target) ? candidate : nearest);
-        path.push({x: peg.x, y: peg.y - 10.8, duration: index === 0 ? 248 : 165, peg: peg.element});
+        const from = path.at(-1);
+        const progress = (index + 1) / pegRows.length;
+        const drift = (index % 2 ? 25 : -25) * (1 - progress);
+        const target = CENTER + (entryX - CENTER) * progress + drift;
+        const peg = row.reduce((best, candidate) =>
+          Math.abs(candidate.x - target) < Math.abs(best.x - target) ? candidate : best);
+        const direction = peg.x >= (from.escapeX ?? from.x) ? -1 : 1;
+        const contact = BALL_RADIUS + PEG_RADIUS;
+        const touchX = contact * direction * .51;
+        const touchY = Math.sqrt(contact ** 2 - touchX ** 2);
+        path.push({x:peg.x + touchX, y:peg.y - touchY, duration:index === 0 ? 268 : 193 - 3 * index,
+          peg:peg.element, pegY:peg.y, escapeX:peg.x + direction * (contact + .9)});
       }
-      const landingHeight = HEIGHT - 1;
-      path.push({x: destination, y: landingHeight, duration: 290});
+      path.push({x:entryX, y:BIN_TOP + 1, duration:178});
+      path.push({x, y:BIN_LANDING, duration:160});
+      path.push({x, y:BIN_LANDING, duration:200, settling:true});
 
-      const moveBall = (x, y) => {
-        ball.setAttribute('cx', x);
-        ball.setAttribute('cy', y);
-      };
-      moveBall(path[0].x, path[0].y);
-      ball.setAttribute('visibility', 'visible');
       const started = performance.now();
+      const trailPoints = [];
       let segment = 1;
       let elapsed = 0;
+      trail.classList.add('is-moving');
       return new Promise(resolve => {
         settle = resolve;
         function step(stamp) {
           const position = stamp - started;
+          let contactIndex = null;
           while (segment < path.length && position >= elapsed + path[segment].duration) {
             elapsed += path[segment].duration;
             highlightedPeg?.classList.remove('is-hit');
             highlightedPeg = path[segment].peg;
             highlightedPeg?.classList.add('is-hit');
+            if (highlightedPeg) contactIndex = segment - 1;
             segment++;
           }
+          if (contactIndex !== null && !document.hidden) onPegHit?.(contactIndex);
           if (segment === path.length) {
-            moveBall(destination, landingHeight);
-            selected.classList.add('is-landed');
+            moveBall(x, BIN_LANDING);
+            trail.classList.remove('is-moving');
+            element.classList.add('is-landed');
             settle = null;
             frame = 0;
-            resolve(selected);
+            resolve(element);
             return;
           }
           const from = path[segment - 1];
           const to = path[segment];
           const t = Math.max(0, (position - elapsed) / to.duration);
-          // Keep positions continuous at each peg, with a small upward rebound
-          // before gravity pulls the ball toward the following contact point.
-          const rebound = from.peg ? 35 * t * (1 - t) : 0;
-          moveBall(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t * t - rebound);
+          const point = ballPosition(from, to, t);
+          moveBall(point.x, point.y);
+          trailPoints.push({position, x:point.x.toFixed(1), y:point.y.toFixed(1)});
+          while (trailPoints[0].position < position - 76) trailPoints.shift();
+          trail.setAttribute('points', trailPoints.map(sample => `${sample.x},${sample.y}`).join(' '));
           frame = requestAnimationFrame(step);
         }
         frame = requestAnimationFrame(step);

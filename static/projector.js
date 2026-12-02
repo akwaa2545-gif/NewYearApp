@@ -35,7 +35,6 @@ const plinkoStage = window.EventDeskPlinkoStage?.create({
   onChange:() => renderView(),
   onWinner:() => { createConfetti(); projectorAudio?.celebrate(); }
 });
-if (plinkoStage) byId('plinkoPrizeBase').append(byId('posterPrizeBase').content.cloneNode(true));
 
 const plinkoDismissalKey = 'eventdesk-dismissed-plinko';
 const initialPrizeRequest = new URLSearchParams(location.search).get('plinko');
