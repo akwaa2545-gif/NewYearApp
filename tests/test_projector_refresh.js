@@ -268,7 +268,8 @@ test('projector shows the published prizes until staff selects one, then returns
   assert.ok(cards[0].classList.contains('poster-prize--featured'));
   const featuredLabel = cards[0].children.find(child => child.className === 'poster-prize-label');
   assert.ok(featuredLabel.children.some(child => child.id === 'laurel-svg'));
-  assert.ok(cards.every(card => card.firstElementChild.children.filter(child => child.id === 'base-svg').length === 1));
+  assert.ok(cards[0].firstElementChild.children.every(child => child.id !== 'base-svg'));
+  assert.ok(cards.slice(1).every(card => card.firstElementChild.children.filter(child => child.id === 'base-svg').length === 1));
   assert.ok(cards.every(card => card.children.find(child => child.className === 'poster-prize-label')
     ?.firstElementChild?.id === 'svg'));
   assert.ok(cards.every(card => !card.children.find(child => child.className === 'poster-prize-label')
@@ -285,6 +286,7 @@ test('projector shows the published prizes until staff selects one, then returns
   assert.equal(f.node('prizeBoardRows').children[10].title, names[0]);
   f.render(f.state({sequence:3, phase:'spinning', prize:names[10], prizes}));
   assert.equal(f.run('selectedPrizeId'), 11);
+  assert.ok(f.node('presentation').classList.contains('is-standard-draw'));
   assert.equal(f.node('projectorPrizeNumber').textContent, 'PRIZE #11');
   assert.equal(f.node('prizeBoard').hidden, true);
   assert.equal(f.node('drawNavigation').hidden, false);
@@ -764,7 +766,9 @@ test('projector draws the stage poster once, outside the SVG effects layer', () 
   const html = fs.readFileSync('static/projector.html', 'utf8');
   const poster = '/static/assets/ceremony-hall.webp';
   const baseTemplate = /<template id="posterPrizeBase">[\s\S]*?<\/template>/;
-  assert.match(html.match(baseTemplate)?.[0] || '', /href="\/static\/assets\/overview-podium.webp"/);
+  assert.match(html.match(baseTemplate)?.[0] || '', /href="#podium-enamel"/);
+  assert.match(html, /<image id="podium-enamel" href="\/static\/assets\/overview-podium.webp"/);
+  assert.match(html, /<div id="centralPodium"[^>]*>\s*<svg[^>]*>\s*<use href="#podium-enamel"\/>\s*<use href="#podium-gold-tier"\/>/);
   const stage = html.replace(baseTemplate, '');
   const sources = stage.match(/<(?:img|image)\b[^>]*>/gi) || [];
   const posterElements = sources.filter(tag => tag.includes(`"${poster}"`));
@@ -787,6 +791,21 @@ test('each prize includes the gold plaque without a second image request', () =>
   const f = fixture();
   const block = f.run("makePrizeGroup({label:'Grand Prize'}).group");
   assert.ok(block.children.some(child => child.id === 'svg'));
+});
+
+test('standard prizes rest on their visible bottom edge while preserving the full image', () => {
+  const f = fixture();
+  const pixels = new Uint8ClampedArray(64 * 64 * 4);
+  pixels[(48 * 64 - 1) * 4 + 3] = 255;
+  pixels[pixels.length - 1] = 8; // Ignore a faint shadow below the product.
+  const visual = f.node('samplePhoto');
+  const properties = new Map();
+  visual.style.setProperty = (name, value) => properties.set(name, value);
+  const canvas = {getContext: () => ({drawImage() {}, getImageData: () => ({data:pixels})})};
+  f.context.document.createElement = () => canvas;
+  f.run("alignStandardPhoto(byId('samplePhoto'), {naturalWidth:900, naturalHeight:600})");
+  assert.equal(properties.get('--photo-ratio'), '1.5');
+  assert.equal(properties.get('--photo-bottom-gap'), '25%');
 });
 
 test('winner label rotation preserves the reward card and image elements', () => {

@@ -936,7 +936,7 @@ body {
 .prize-visual img { transition: scale .55s ease-out; }
 .is-draw-view:is(.is-arcade-playing,.is-plinko-playing) .prize-visual img { scale: 1.18; }
 .is-draw-view .prize-visual img { scale: 1.46; }
-.is-draw-view:has(.is-revealed:not([hidden])) .prize-visual img { scale: 1.5; }
+.is-draw-view:not(.is-standard-draw):has(.is-revealed:not([hidden])) .prize-visual img { scale: 1.5; }
 .is-revealed .energy-controls { inset: auto 2% 2% auto; }
 .is-revealed .energy-readout { display: none; }
 @keyframes winner-seat { from { translate: 0 .65cqh; } }

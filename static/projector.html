@@ -116,6 +116,13 @@
           <stop stop-color="#fff5db"/><stop offset=".38" stop-color="#f2d7ad"/><stop offset=".80" stop-color="#edcf9d"/>
           <stop offset=".93" stop-color="#fff2ca"/><stop offset="1" stop-color="#c38e4c"/>
         </radialGradient>
+        <image id="podium-enamel" href="/static/assets/overview-podium.webp" width="400" height="100" preserveAspectRatio="none"/>
+        <g id="podium-gold-tier">
+          <path d="M20 5A180 22 0 0 1 380 5V25A180 22 0 0 1 20 25Z" fill="url(#dais-wall)" stroke="#ddb473" stroke-width=".7"/>
+          <ellipse cx="200" cy="5" rx="180" ry="22" fill="url(#dais-deck)" stroke="#fff1c0" stroke-width="1.1"/>
+          <ellipse cx="200" cy="5" rx="168" ry="18.2" fill="none" stroke="#fff9de" stroke-width="1.2"/>
+          <path d="M20 24A180 22 0 0 0 380 24" fill="none" stroke="#fff2c0" stroke-width="1"/>
+        </g>
       </defs>
     </svg>
     <template id="posterPrizePlaque">
@@ -151,24 +158,14 @@
     </template>
     <template id="posterPrizeBase">
       <svg class="poster-prize-base" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <image href="/static/assets/overview-podium.webp" width="400" height="100" preserveAspectRatio="none"/>
-        <g class="featured-deck">
-          <path d="M20 5A180 22 0 0 1 380 5V25A180 22 0 0 1 20 25Z" fill="url(#dais-wall)" stroke="#ddb473" stroke-width=".7"/>
-          <ellipse cx="200" cy="5" rx="180" ry="22" fill="url(#dais-deck)" stroke="#fff1c0" stroke-width="1.1"/>
-          <ellipse cx="200" cy="5" rx="168" ry="18.2" fill="none" stroke="#fff9de" stroke-width="1.2"/>
-          <path d="M20 24A180 22 0 0 0 380 24" fill="none" stroke="#fff2c0" stroke-width="1"/>
-        </g>
+        <use href="#podium-enamel"/>
+        <use class="featured-deck" href="#podium-gold-tier"/>
       </svg>
     </template>
     <div class="scene-content">
     <header class="event-header">
       <h1><span class="event-wordmark" aria-label="TOKIN">TOKIN</span> Electronics <strong>2027</strong></h1>
       <p>New Year Lucky Draw</p>
-      <h2 class="overview-title">
-        <svg viewBox="0 5 48 96" aria-hidden="true"><use href="#poster-laurel"/></svg>
-        <span>All Prizes Overview</span>
-        <svg viewBox="0 5 48 96" aria-hidden="true"><use href="#poster-laurel" transform="translate(48 0) scale(-1 1)"/></svg>
-      </h2>
       <h2 class="game-title">Game Draw</h2>
     </header>
     <div class="presentation-tools">
@@ -176,6 +173,14 @@
       <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
     </div>
 
+    <div class="overview-floor" aria-hidden="true"></div>
+    <div id="centralPodium" class="central-podium" aria-hidden="true">
+      <svg class="poster-prize-base" viewBox="0 0 400 100" preserveAspectRatio="none" focusable="false">
+        <use href="#podium-enamel"/>
+        <use href="#podium-gold-tier"/>
+      </svg>
+      <span class="central-spotlight"></span>
+    </div>
     <div class="prize-set">
       <img class="draw-platform" src="/static/assets/ceremony-podium.webp" width="1440" height="316" alt="">
       <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>

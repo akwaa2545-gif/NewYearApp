@@ -356,6 +356,24 @@ function fitPrizeNameplate(label) {
   label.style.setProperty('--letter-scale', small);
 }
 
+// Seat the visible product on the deck even when an uploaded PNG has clear space below it.
+function alignStandardPhoto(visual, image) {
+  if (!image.naturalHeight) return;
+  visual.style.setProperty('--photo-ratio', String(image.naturalWidth / image.naturalHeight));
+  const sample = document.createElement('canvas');
+  sample.width = sample.height = 64;
+  const context = sample.getContext('2d');
+  if (!context) return;
+  context.drawImage(image, 0, 0, sample.width, sample.height);
+  const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
+  for (let i = pixels.length - 1; i >= 0; i -= 4) {
+    if (pixels[i] < 48) continue;
+    const bottom = Math.floor(i / (4 * sample.width)) + 1;
+    visual.style.setProperty('--photo-bottom-gap', (100 * (1 - bottom / sample.height)) + '%');
+    return;
+  }
+}
+
 function makePrizeGroup(request) {
   const group = document.createElement('div');
   group.className = 'prize-block';
@@ -370,6 +388,7 @@ function makePrizeGroup(request) {
   const round = document.createElement('small');
   const image = request.image || document.createElement('img');
   visual.className = 'prize-visual';
+  if (request.image && byId('presentation').classList.contains('is-standard-draw')) alignStandardPhoto(visual, image);
   if (/^(?:Grand Filano 2026|Motorcycle)$/i.test(request.label)) visual.classList.add('prize-visual--motorcycle');
   if (/^(?:Samsung (?:Mini LED )?55-inch TV|TV)$/i.test(request.label)) visual.classList.add('prize-visual--tv');
   visual.hidden = !request.image;
@@ -541,7 +560,7 @@ function renderPosterPrizes(prizes) {
       image.src = `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${lastRenderedSequence}`;
       visual.append(image);
     }
-    visual.append(byId('posterPrizeBase').content.cloneNode(true));
+    if (!featured || !showcase) visual.append(byId('posterPrizeBase').content.cloneNode(true));
     const label = document.createElement('span');
     label.className = 'poster-prize-label';
     const name = document.createElement('span');
@@ -622,8 +641,9 @@ function posterPhotoRect(image) {
 function animatePosterEntry(button) {
   const track = byId('prizeTrack'), group = track.firstElementChild;
   const presentation = byId('presentation');
+  const standard = presentation.classList.contains('is-standard-draw');
   presentation.classList.add('is-entering-prize');
-  const timing = {duration:POSTER_ENTRY_MS, easing:'cubic-bezier(.45, 0, .25, 1)', fill:'both'};
+  const timing = {duration:standard ? 650 : POSTER_ENTRY_MS, easing:'cubic-bezier(.45, 0, .25, 1)', fill:'both'};
   const animations = [];
   const move = (source, target, photo = false) => {
     if (!target || (photo && !target.naturalWidth)) return;
@@ -650,8 +670,10 @@ function animatePosterEntry(button) {
   move(button.querySelector('.poster-prize-label'), byId('projectorPrize'));
   move(button.querySelector('.poster-prize-label .prize-plaque'), group.querySelector('.prize-plaque'));
   move(button.querySelector('.poster-prize-rank'), group.querySelector('.poster-prize-rank'));
-  const base = button.querySelector('.poster-prize-base');
-  if (base) move(base, presentation.querySelector('.draw-platform'));
+  if (!standard) {
+    const base = button.querySelector('.poster-prize-base') || byId('centralPodium').firstElementChild;
+    move(base, presentation.querySelector('.draw-platform'));
+  }
   button.classList.add('is-selected');
   byId('posterPrizes').classList.add('is-selecting');
   const motion = {animations};
@@ -754,6 +776,7 @@ function renderView() {
   const assignments = latestState.arcade_game_assignments || {};
   const cabinet = selected && ['lucky_wheel', 'lucky_doors'].find(game =>
     assignments[game] != null && String(assignments[game]) === String(selected.id));
+  byId('presentation').classList.toggle('is-standard-draw', Boolean(selected && !isPlinko(selected.id) && !cabinet));
   byId('presentation').dataset.cabinet = cabinet || '';
   arcadePresentation?.select(cabinet || '', lastRenderedSequence);
   if (!cabinet) byId('presentation').classList.remove('is-arcade-playing');
