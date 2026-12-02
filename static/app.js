@@ -767,7 +767,7 @@ function renderRewardPicture(frame, url, priority='low') {
 }
 
 function rewardPictureUrl(prize) {
-  return `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || '')}`;
+  return `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || '')}&variant=display`;
 }
 
 function renderSelectedPrize() {

@@ -34,7 +34,7 @@ POST_PATHS = frozenset('/api/' + name for name in (
     'admin/attendance/remove', 'admin/draw-history/remove', 'import/inspect',
     'import/preview', 'import/commit', 'import',
 ))
-REQUEST_HEADERS = frozenset(('cookie', 'origin', 'x-csrf-token', 'content-type',
+REQUEST_HEADERS = frozenset(('accept', 'cookie', 'origin', 'x-csrf-token', 'content-type',
                              'sec-fetch-site', 'last-event-id'))
 RESPONSE_HEADERS = frozenset((
     'content-type', 'content-length', 'content-disposition', 'set-cookie',

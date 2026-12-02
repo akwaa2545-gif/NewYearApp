@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock
 
+from cloudflare.event_runtime import request_envelope
 from test_cloudflare_worker import Headers, Reader, import_worker, request
 
 
@@ -67,6 +68,13 @@ class SQLWorkerTests(unittest.IsolatedAsyncioTestCase):
         response = await worker.fetch(request('/api/draw', method='POST'))
         self.assertEqual(response.status, 400)
         worker._get_sql_primary.assert_not_called()
+
+    def test_reward_display_forwards_browser_image_formats_only_for_the_opt_in_variant(self):
+        headers = {'Accept': 'image/webp,image/png'}
+        original = request('/api/rewards/image?id=1', headers=headers)
+        display = request('/api/rewards/image?id=1&variant=display', headers=headers)
+        self.assertNotIn(['Accept', headers['Accept']], request_envelope(original, b'')['headers'])
+        self.assertIn(['Accept', headers['Accept']], request_envelope(display, b'')['headers'])
 
     async def test_sql_transport_preserves_config_rejection_as_protocol_failure(self):
         worker = self.worker(PHOTO_PILOT_ACCESS_TOKEN='Synthetic-event-gateway-token-0123456789',

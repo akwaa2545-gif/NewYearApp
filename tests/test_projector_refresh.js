@@ -492,9 +492,9 @@ test('poster uses published reward photos and refreshes them after a change', ()
   const prize = {id:7, name:'Bosch 10 kg Front-Loading Washing Machine', quantity:1, has_image:true, winners:[]};
   f.render(f.state({sequence:1, prizes:[prize]}));
   assert.equal(f.node('posterPrizes').children.length, 1);
-  assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=1');
+  assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=1&variant=display');
   f.render(f.state({sequence:2, prizes:[prize]}));
-  assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=2');
+  assert.equal(f.node('posterPrizes').children[0].children[0].src, '/api/rewards/image?id=7&v=2&variant=display');
 });
 
 test('versioned reward photos stay stable across unrelated projector updates', () => {
@@ -504,9 +504,9 @@ test('versioned reward photos stay stable across unrelated projector updates', (
   const oldImage = f.node('projectorPrizeImage');
   f.render(f.state({sequence:2, phase:'ready_for_next', prize:prize.name, prizes:[prize]}));
   assert.equal(f.node('projectorPrizeImage'), oldImage);
-  assert.equal(oldImage.src, '/api/rewards/image?id=7&v=old');
+  assert.equal(oldImage.src, '/api/rewards/image?id=7&v=old&variant=display');
   f.render(f.state({sequence:3, phase:'ready_for_next', prize:prize.name, prizes:[{...prize, updated_at:'new'}]}));
-  assert.equal(f.node('projectorPrizeImage').src, '/api/rewards/image?id=7&v=new');
+  assert.equal(f.node('projectorPrizeImage').src, '/api/rewards/image?id=7&v=new&variant=display');
 });
 
 test('the projector prepares one picture ahead and reuses it when that prize is selected', async () => {
@@ -524,19 +524,19 @@ test('the projector prepares one picture ahead and reuses it when that prize is 
   f.render(f.state({prizes}));
   f.render(f.state({sequence:2, prizes}));
   await f.settle();
-  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3']);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3&variant=display']);
   assert.equal(f.node('drawStage').hidden, true);
 
   f.render(f.state({sequence:3, phase:'ready_for_next', prize:prizes[0].name, prizes}));
   await f.settle();
   assert.equal(f.node('projectorPrizeImage').src, decodes[0]);
-  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3', '/api/rewards/image?id=2&v=file2']);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3&variant=display', '/api/rewards/image?id=2&v=file2&variant=display']);
 
   f.render(f.state({sequence:4, phase:'ready_for_next', prize:prizes[1].name, prizes}));
   await f.settle();
   assert.equal(f.node('projectorPrizeImage').src, decodes[1]);
-  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3', '/api/rewards/image?id=2&v=file2',
-    '/api/rewards/image?id=1&v=file1']);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=3&v=file3&variant=display', '/api/rewards/image?id=2&v=file2&variant=display',
+    '/api/rewards/image?id=1&v=file1&variant=display']);
 });
 
 test('the projector skips speculative downloads without a stable image version', () => {
@@ -574,7 +574,7 @@ test('a projector opened in a hidden tab prepares the first picture when shown',
 
   document.hidden = false;
   syncVisibility();
-  assert.deepEqual(decodes, ['/api/rewards/image?id=7&v=file7']);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=7&v=file7&variant=display']);
 });
 
 test('the next confirmed reward decodes during the winner hold and is reused', async () => {
@@ -592,7 +592,7 @@ test('the next confirmed reward decodes during the winner hold and is reused', a
   f.run('winnerHoldTimer = 1');
   f.render(f.state({sequence:2, phase:'ready_for_next', prize:next.name, prizes:[first, next]}));
   assert.equal(f.node('projectorPrize').textContent, first.name);
-  assert.deepEqual(decodes, ['/api/rewards/image?id=2&v=file2']);
+  assert.deepEqual(decodes, ['/api/rewards/image?id=2&v=file2&variant=display']);
   await f.settle();
   f.run('winnerHoldTimer = null; applyDeferredProjectorState()');
   await f.settle();

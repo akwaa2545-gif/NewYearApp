@@ -28,7 +28,7 @@ def storage_mode(env):
 
 
 def request_envelope(request, body):
-    from urllib.parse import urlsplit
+    from urllib.parse import parse_qs, urlsplit
     method = request.method
     if method not in ('GET', 'POST'):
         raise ValueError('Method not allowed.')
@@ -56,6 +56,11 @@ def request_envelope(request, body):
                 'after_revision': 0}
     if method == 'POST' and path.path == '/api/scan/checkin':
         envelope['recorded_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    if (method == 'GET' and path.path == '/api/rewards/image'
+            and parse_qs(path.query).get('variant') == ['display']):
+        accept = request.headers.get('Accept')
+        if isinstance(accept, str):
+            envelope['headers'].append(['Accept', accept])
     return envelope
 
 

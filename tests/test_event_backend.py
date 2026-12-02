@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+from random import Random
 import re
 import secrets
 import sys
@@ -73,6 +74,30 @@ class EventBackendTests(unittest.TestCase):
         self.assertEqual(second['changes'], [])
         with self.store.transaction() as tx:
             self.assertEqual(tx.db.execute('SELECT COUNT(*) FROM staff_sessions').fetchone()[0], 1)
+
+    def test_reward_display_image_survives_the_event_envelope(self):
+        if not app.REWARD_DISPLAY_WEBP:
+            self.skipTest('WebP encoding is unavailable')
+        from PIL import Image
+
+        size = (400, 320)
+        original = io.BytesIO()
+        Image.frombytes('RGB', size, Random(76).randbytes(size[0] * size[1] * 3)).save(original, 'PNG')
+        with self.store.transaction() as tx, self.engine._bind(tx):
+            prize = app.save_prize({'name': 'Existing prize picture'}, 'test')
+            tx.db.execute('INSERT INTO reward_images(prize_id,content_type,data) VALUES(?,?,?)',
+                          (prize['id'], 'image/png', original.getvalue()))
+            tx.finish(None, None, {})
+        cookie, _ = self.staff()
+        result = self.engine.handle(self.command(f"/api/rewards/image?id={prize['id']}&variant=display",
+            method='GET', headers=[('Cookie', cookie), ('Accept', 'image/webp')], include_replica=False))
+        data = base64.b64decode(result['body_base64'], validate=True)
+        headers = {name.lower(): value for name, value in result['headers']}
+        self.assertEqual(result['status'], 200)
+        self.assertEqual(headers['content-type'], 'image/webp')
+        self.assertEqual(int(headers['content-length']), len(data))
+        self.assertLess(len(data), original.tell() // 2)
+        self.assertEqual(result['changes'], [])
 
     def test_operation_id_reuse_with_different_body_is_conflict(self):
         value = self.command()

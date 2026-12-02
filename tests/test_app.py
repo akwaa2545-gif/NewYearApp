@@ -835,6 +835,68 @@ class APITests(unittest.TestCase):
         status, profile, _ = self.request(self.session(), '/api/login', {'password':'safestaffpass'})
         self.assertEqual((status, profile['role']), (200, 'staff'))
 
+    def test_reward_display_image_shrinks_existing_uploads_and_preserves_originals(self):
+        try:
+            from PIL import Image, features
+        except ImportError:
+            self.skipTest('Pillow is optional')
+        if not features.check('webp'):
+            self.skipTest('WebP encoding is unavailable')
+        from random import Random
+
+        size = (1400, 660)
+        picture = Image.frombytes('RGB', size, Random(42).randbytes(size[0] * size[1] * 3))
+        picture.putalpha(192)
+        output = io.BytesIO()
+        picture.save(output, 'PNG')
+        original = output.getvalue()
+        prize_id = app.save_prize({'name':'Display image test fixture'}, 'test')['id']
+        with app.db_connection() as db:
+            db.execute('INSERT INTO reward_images(prize_id,content_type,data) VALUES(?,?,?)',
+                       (prize_id, 'image/png', original))
+        path = f'/api/rewards/image?id={prize_id}'
+        display = path + '&variant=display&v=1'
+        media = {'Accept':'image/webp,image/*;q=0.8'}
+
+        try:
+            with self.assertRaises(HTTPError) as denied:
+                self.session().open(Request(self.base + display, headers=media))
+            self.assertEqual(denied.exception.code, 401)
+            denied.exception.close()
+            staff = self.session()
+            self.assertEqual(self.request(staff, '/api/login', {'password':'safestaffpass'})[0], 200)
+            with staff.open(Request(self.base + display, headers=media)) as response:
+                payload = response.read()
+                self.assertEqual(response.headers['Content-Type'], 'image/webp')
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                self.assertEqual(response.headers['Vary'], 'Accept')
+                self.assertEqual(int(response.headers['Content-Length']), len(payload))
+            self.assertLess(len(payload), len(original) // 3)
+            with Image.open(io.BytesIO(payload)) as rendered:
+                self.assertEqual(rendered.size, (1280, 603))
+                self.assertEqual(rendered.getpixel((0, 0))[3], 192)
+            for requested_path, accept in [(path, media), (display, {'Accept':'image/png,image/webp;q=0'})]:
+                with staff.open(Request(self.base + requested_path, headers=accept)) as response:
+                    self.assertEqual(response.headers['Content-Type'], 'image/png')
+                    self.assertEqual(response.read(), original)
+            with patch.object(app, 'REWARD_DISPLAY_WEBP', False):
+                with staff.open(Request(self.base + display, headers=media)) as response:
+                    self.assertEqual(response.read(), original)
+
+            jpeg = io.BytesIO()
+            picture.convert('RGB').save(jpeg, 'JPEG', quality=95)
+            with app.db_connection() as db:
+                db.execute('UPDATE reward_images SET content_type=?,data=? WHERE prize_id=?',
+                           ('image/jpeg', jpeg.getvalue(), prize_id))
+            with staff.open(Request(self.base + display, headers=media)) as response:
+                self.assertEqual(response.headers['Content-Type'], 'image/webp')
+                with Image.open(io.BytesIO(response.read())) as rendered:
+                    self.assertEqual(rendered.mode, 'RGB')
+        finally:
+            with app.db_connection() as db:
+                db.execute('DELETE FROM reward_images WHERE prize_id=?', (prize_id,))
+                db.execute('DELETE FROM prizes WHERE id=?', (prize_id,))
+
     def test_wheel_preview_only_exposes_eligible_ids_to_admin(self):
         app.import_employees([('PREVIEW001','Preview One','IT'),('PREVIEW002','Preview Two','IT')], 'test')
         with app.db_connection() as db:

@@ -425,7 +425,7 @@ function presentPrize(request) {
 }
 
 function prizePhotoUrl(prize, sequence=lastRenderedSequence) {
-  return `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || sequence)}`;
+  return `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${encodeURIComponent(prize.updated_at || sequence)}&variant=display`;
 }
 
 function preparePrizePhoto(prize, sequence) {

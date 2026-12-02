@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
+from functools import lru_cache
 import hashlib
 import hmac
 import html
@@ -33,6 +34,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 import zipfile
 
+try:
+    from PIL import Image, ImageOps, features as pillow_features
+except ImportError:
+    Image = ImageOps = pillow_features = None
+
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / 'static'
 CONFIG_PATH = Path(os.environ.get('PARTY_CONFIG', ROOT / 'data' / 'config.json'))
@@ -41,6 +47,10 @@ DEFAULT_DB_PATH = ROOT / 'data' / 'party.sqlite3'
 EMPLOYEE_JSON_PATH = Path(os.environ.get('PARTY_EMPLOYEE_JSON', ROOT / 'data' / 'employees.json'))
 MAX_BODY = 8 * 1024 * 1024
 PRIZE_IMAGE_MAX_BYTES = 4 * 1024 * 1024
+REWARD_DISPLAY_MIN_BYTES = 64 * 1024
+REWARD_DISPLAY_MAX_PIXELS = 12_000_000
+REWARD_DISPLAY_EDGE = 1280
+REWARD_DISPLAY_WEBP = pillow_features is not None and pillow_features.check('webp')
 MAX_EMPLOYEES = 5000
 MAX_IMPORT_ROWS = 12000
 IMPORT_PREVIEW_TTL_SECONDS = 3600
@@ -698,6 +708,30 @@ def _detect_prize_image_type(payload):
     if len(payload) >= 12 and payload[:4] == b'RIFF' and payload[8:12] == b'WEBP':
         return 'image/webp'
     return None
+
+
+def _accepts_reward_webp(accept):
+    return any(part.partition(';')[0].strip().lower() == 'image/webp'
+               and not re.search(r';\s*q\s*=\s*0(?:\.0*)?\s*(?:;|$)', part, re.I)
+               for part in accept.split(','))
+
+
+@lru_cache(maxsize=8)
+def _reward_display_webp(payload):
+    try:
+        with Image.open(io.BytesIO(payload), formats=('PNG', 'JPEG', 'WEBP')) as source:
+            if source.width * source.height > REWARD_DISPLAY_MAX_PIXELS or getattr(source, 'is_animated', False):
+                return None
+            oriented = ImageOps.exif_transpose(source)
+            has_alpha = 'A' in oriented.getbands() or 'transparency' in oriented.info
+            image = oriented.convert('RGBA' if has_alpha else 'RGB')
+            image.thumbnail((REWARD_DISPLAY_EDGE, REWARD_DISPLAY_EDGE), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            profile = oriented.info.get('icc_profile') if oriented.mode in ('RGB', 'RGBA', 'P') else None
+            image.save(output, 'WEBP', quality=84, method=2, icc_profile=profile)
+    except (Image.DecompressionBombError, OSError, ValueError, SyntaxError):
+        return None
+    return output.getvalue() if output.tell() < len(payload) else None
 
 
 def get_projector_prize_image(db=None):
@@ -3260,6 +3294,14 @@ class PartyHandler(BaseHTTPRequestHandler):
                         row = db.execute('SELECT content_type,data FROM reward_images WHERE prize_id=?',
                                          (params.get('id', [''])[0],)).fetchone()
                 if not row: return self.fail('Reward image not found.', 404)
+                if 'draft' not in params and params.get('variant') == ['display']:
+                    data, media_type = row['data'], row['content_type']
+                    if (REWARD_DISPLAY_WEBP and REWARD_DISPLAY_MIN_BYTES <= len(data) <= PRIZE_IMAGE_MAX_BYTES
+                            and _accepts_reward_webp(self.headers.get('Accept', ''))):
+                        optimized = _reward_display_webp(bytes(data))
+                        if optimized is not None:
+                            data, media_type = optimized, 'image/webp'
+                    return self.send_bytes(data, media_type, extra_headers={'Vary': 'Accept'})
                 return self.send_bytes(row['data'], row['content_type'])
             if path == '/api/projector/state':
                 if not self.authorize(roles=('lucky_draw_operator',)): return
