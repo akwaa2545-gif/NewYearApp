@@ -26,7 +26,11 @@ PACKAGES = ('qrcode', 'openpyxl', 'et_xmlfile')
 PROJECTOR_ASSETS = (
     'projector-audio.js',
     'projector-energy.js',
-    'assets/tokin-2027-stage.webp',
+    'assets/tokin-2027-stage.png',
+    'assets/tokin-stage-floor.png',
+    'assets/tokin-grand-platform.png',
+    'assets/lucky-wheel-cabinet.png',
+    'assets/lucky-doors-cabinet.png',
     'assets/gold-stage-podium.png',
     'plinko-board.js',
     'plinko.css',

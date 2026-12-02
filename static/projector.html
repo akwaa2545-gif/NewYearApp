@@ -19,8 +19,9 @@
 </head>
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
+    <img class="scene-art" src="/static/assets/tokin-2027-stage.png" width="1672" height="941" alt="TOKIN Electronics — New Year 2027">
+    <div class="floor-plane" aria-hidden="true"><img src="/static/assets/tokin-stage-floor.png" width="1672" height="265" alt=""></div>
     <div class="scene-frame">
-    <img class="scene-art" src="/static/assets/tokin-2027-stage.webp" width="1920" height="1080" alt="TOKIN Electronics 2027">
     <img class="stage-podium" src="/static/assets/gold-stage-podium.png" width="534" height="85" alt="">
     <svg class="scene-effects" viewBox="0 0 1670 942" aria-hidden="true" focusable="false">
       <defs>
@@ -146,45 +147,16 @@
       <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
     </div>
 
-    <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
+    <div class="prize-set">
+      <img class="draw-platform" src="/static/assets/tokin-grand-platform.png" width="1208" height="167" alt="">
+      <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
+    </div>
+    <div class="arcade-cabinet" aria-hidden="true">
+      <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">
+      <img class="doors-cabinet" src="/static/assets/lucky-doors-cabinet.png" width="686" height="1008" alt="">
+    </div>
 
     <section id="plinkoStage" class="plinko-stage" aria-label="Plinko draw" hidden>
-      <div class="plinko-prize-base" aria-hidden="true">
-        <svg viewBox="0 0 420 103" focusable="false">
-          <defs>
-            <linearGradient id="plinko-prize-gold">
-              <stop stop-color="#522208"/><stop offset=".05" stop-color="#ad560b"/>
-              <stop offset=".13" stop-color="#ffe193"/><stop offset=".19" stop-color="#d07810"/>
-              <stop offset=".34" stop-color="#a95108"/><stop offset=".46" stop-color="#edaf37"/>
-              <stop offset=".55" stop-color="#fff0a4"/><stop offset=".63" stop-color="#dda032"/>
-              <stop offset=".8" stop-color="#a7530b"/><stop offset=".92" stop-color="#ffd86d"/>
-              <stop offset="1" stop-color="#693105"/>
-            </linearGradient>
-            <linearGradient id="plinko-prize-rim" x2="0" y2="1">
-              <stop stop-color="#fff6b6"/><stop offset=".28" stop-color="#f5b532"/>
-              <stop offset=".56" stop-color="#723106"/><stop offset=".8" stop-color="#d88f1b"/>
-              <stop offset="1" stop-color="#783505"/>
-            </linearGradient>
-            <radialGradient id="plinko-prize-top" cx=".42" cy=".18" r=".85">
-              <stop stop-color="#fff4bf"/><stop offset=".46" stop-color="#ebba54"/>
-              <stop offset=".78" stop-color="#b9721c"/><stop offset="1" stop-color="#f4b946"/>
-            </radialGradient>
-            <radialGradient id="plinko-prize-contact">
-              <stop stop-color="#502414" stop-opacity=".65"/><stop offset="1" stop-color="#7e4010" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-          <ellipse cx="210" cy="82" rx="207" ry="19" fill="url(#plinko-prize-contact)"/>
-          <path d="M10 52V70C10 89 99 99 210 99S410 89 410 70V52Z" fill="url(#plinko-prize-rim)" stroke="#965415"/>
-          <path d="M5 31V64C5 84 97 94 210 94S415 84 415 64V31Z" fill="url(#plinko-prize-gold)" stroke="#ce8d27"/>
-          <path d="M5 52C5 72 97 81 210 81S415 72 415 52" fill="none" stroke="#a3560a" stroke-opacity=".64" stroke-width="1.4"/>
-          <path d="M7 64C7 83 98 92 210 92S413 83 413 64" fill="none" stroke="#ffe397" stroke-opacity=".85" stroke-width="2"/>
-          <ellipse cx="210" cy="32" rx="205" ry="29" fill="url(#plinko-prize-top)" stroke="#fff1ad" stroke-width="2"/>
-          <ellipse cx="210" cy="31" rx="190" ry="23" fill="none" stroke="#bb721b" stroke-width="3"/>
-          <ellipse cx="210" cy="30" rx="186" ry="21.5" fill="none" stroke="#ffe795" stroke-width="1.3"/>
-          <ellipse cx="210" cy="24" rx="109" ry="12" fill="url(#plinko-prize-contact)" opacity=".55"/>
-          <path d="M24 41C66 61 333 68 399 41" fill="none" stroke="#fffad2" stroke-width="2.2" stroke-linecap="round"/>
-        </svg>
-      </div>
       <div id="plinkoMachine" class="plinko-machine" hidden>
         <div id="plinkoBoard"></div>
       </div>
@@ -204,11 +176,22 @@
         <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>DROP BALL</button>
         <p id="plinkoMessage" class="plinko-message" role="status"></p>
       </div>
-      <button id="plinkoStart" class="projector-tool primary-tool plinko-start" type="button">Start</button>
+      <button id="plinkoRetry" class="projector-tool plinko-retry" type="button" hidden>Retry connection</button>
     </section>
 
     <section id="drawStage" class="projector-stage" hidden>
       <div class="id-draw-wrap">
+        <svg class="reel-circuits" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <g id="reel-lead" fill="none">
+              <path d="M24 50h77l15-15h52l13 13h96M59 59h63l6-6h34l14 13h97M111 25h48l12 12h102"/>
+              <g fill="currentColor" stroke="none"><circle cx="24" cy="50" r="2.2"/><circle cx="59" cy="59" r="1.8"/><circle cx="111" cy="25" r="1.6"/></g>
+            </g>
+            <g id="reel-wings"><use href="#reel-lead"/><use href="#reel-lead" transform="translate(1000) scale(-1 1)"/></g>
+          </defs>
+          <use href="#reel-wings" class="circuit-track"/>
+          <use href="#reel-wings" class="circuit-current"/>
+        </svg>
         <p class="id-draw-label">EMPLOYEE ID</p>
         <div id="projectorDigits" class="employee-id-draw" aria-label="Seven-digit employee ID"></div>
         <div id="energyParticles" class="energy-particles" aria-hidden="true"></div>

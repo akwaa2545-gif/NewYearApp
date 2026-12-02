@@ -3362,7 +3362,8 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/childhood-hometown-background.png',
                                     'assets/tokin-logo.png', 'assets/tokin-projector-logo.png', 'assets/tokin-2070-stage-background.png',
                                     'assets/tokin-stage-no-title.png', 'assets/lucky-draw-2027-title.png',
-                                    'assets/tokin-2027-stage.webp', 'assets/gold-stage-podium.png',
+                                    'assets/tokin-2027-stage.png', 'assets/tokin-stage-floor.png', 'assets/gold-stage-podium.png',
+                                    'assets/tokin-grand-platform.png', 'assets/lucky-wheel-cabinet.png', 'assets/lucky-doors-cabinet.png',
                                     'assets/prize-rank-ribbon.png', 'assets/md-best-prize-medal.png'):
                     return self.fail('Not found.', 404)
                 return self.serve_static(FRONTEND / filename)

@@ -7,7 +7,7 @@ global.EventDeskPlinkoStage = Object.freeze({create});
 function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
   const element = id => document.getElementById(id);
   const stage = element('plinkoStage'), machine = element('plinkoMachine');
-  const drop = element('plinkoDrop'), start = element('plinkoStart');
+  const drop = element('plinkoDrop'), retry = element('plinkoRetry');
   const progress = element('plinkoId'), message = element('plinkoMessage');
   const stats = element('plinkoStats'), remaining = element('plinkoRemaining'), drawProgress = element('plinkoDrawProgress');
   const board = window.EventDeskPlinkoBoard.create(element('plinkoBoard'));
@@ -16,6 +16,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
   let draw = null, canStart = false, startMessage = '', prizeId = null, selected = false, settled = false;
   let showId = true, working = false, syncing = false, hasPlayed = false, slotKey = '', mutation = 0;
   let pending = readPending();
+  let selectedId = null, entranceTimer = null, entered = false, startAttempted = false;
 
   function readPending() {
     try {
@@ -59,15 +60,14 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     const visible = selected && settled;
     const active = draw?.status === 'active';
     const completed = draw?.status === 'completed' && Boolean(draw.winner);
-    const playing = selected && active;
+    const playing = visible && (active || (entered && !completed));
     if (visible && active) hasPlayed = true;
     document.getElementById('presentation').classList.toggle('is-plinko-playing', playing);
     stage.hidden = !visible;
     stage.classList.toggle('is-plinko-playing', playing);
-    machine.hidden = !visible || (!active && !hasPlayed);
+    machine.hidden = !visible || (!playing && !hasPlayed);
     drop.hidden = !visible || !active;
-    start.hidden = active || completed || pending?.action === 'drop';
-    start.disabled = working || !storage || prizeId == null || (!canStart && !pending);
+    retry.hidden = !visible || working || active || completed || !(startAttempted && (canStart || pending));
     drop.disabled = !active || working || !storage;
     const forced = draw?.slots?.length === 1;
     drop.textContent = forced ? `CONFIRM ${draw.slots[0].digit}` : 'DROP BALL';
@@ -100,17 +100,41 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     } else slotKey = '';
   }
 
-  function show({visible, ready, showEmployeeId}) {
-    if (!visible && selected) {
+  function show({visible, ready, selectedId:nextId, showEmployeeId}) {
+    if (!visible || selectedId !== nextId || !ready) {
+      clearTimeout(entranceTimer);
+      entranceTimer = null;
+      entered = false;
+    }
+    if (selected && (!visible || selectedId !== nextId)) {
       hasPlayed = false;
+      startAttempted = false;
       slotKey = '';
       board.reset();
       message.textContent = '';
     }
     selected = visible;
+    selectedId = nextId;
     settled = ready;
     showId = showEmployeeId;
     display();
+    if (!visible || !ready || working || document.hidden || draw?.status === 'active' || draw?.status === 'completed') return;
+    if (!entered && entranceTimer === null) {
+      entranceTimer = setTimeout(() => {
+        entranceTimer = null;
+        if (!selected || !settled || document.hidden) return;
+        entered = true;
+        display();
+        startIfAvailable();
+      }, reducedMotion.matches ? 0 : 420);
+    } else if (entered) startIfAvailable();
+  }
+
+  function startIfAvailable() {
+    if (!selected || !settled || String(prizeId) !== String(selectedId) || !canStart || working ||
+        pending || startAttempted || draw?.status === 'active' || draw?.status === 'completed' || !storage || storage.current().offline) return;
+    startAttempted = true;
+    void act('start', {prize_id:prizeId});
   }
 
   function accept(result) {
@@ -217,7 +241,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
         await pause(action === 'start' ? 560 : 270);
       } else if (draw?.status === 'completed' && round && selected && !replay) {
         display();
-        await pause(560);
+        await pause(680);
       }
       if (draw?.status !== 'completed' || !round || replay) {
         // Allow the metallic lock cue to finish before restoring music.
@@ -261,8 +285,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     finally { syncing = false; }
   }
 
-  start.addEventListener('click', () => {
-    if (!selected || start.disabled || prizeId == null) return;
+  retry.addEventListener('click', () => {
+    if (!selected || !settled || retry.hidden || String(prizeId) !== String(selectedId)) return;
     const command = pending || {action:'start', body:{prize_id:prizeId}};
     void act(command.action, command.body);
   });

@@ -12,51 +12,6 @@
 .plinko-stage button:disabled { opacity: .64; cursor: default; }
 .plinko-stage button:focus-visible { outline: 2px solid #fff3b9; outline-offset: 3px; }
 
-.is-plinko-view .prize-track {
-  transition: translate 550ms cubic-bezier(.45,0,.2,1);
-}
-
-.is-plinko-playing .prize-track { translate: -36.1cqw; }
-.is-plinko-playing .prize-block { --plate-width: 19cqw; }
-.is-plinko-playing .prize-visual {
-  --prize-height-extension: 6.75cqh;
-  --prize-y-offset: 2.65cqh;
-}
-.is-plinko-playing .prize-visual img { scale: 1.39; }
-.is-plinko-playing .prize-block > .poster-prize-rank {
-  scale: 1.34;
-  filter: drop-shadow(0 .25cqh .35cqh #551f1c91);
-}
-
-.plinko-prize-base {
-  position: absolute;
-  left: 13.5%;
-  top: 61.2%;
-  width: 21.4%;
-  translate: -50% 0;
-  opacity: 0;
-  transition: opacity 300ms ease;
-}
-
-.plinko-prize-base::before {
-  content: '';
-  position: absolute;
-  inset: -36cqh -12% 20%;
-  background:
-    radial-gradient(ellipse at 50% 85%, #fff6cd8a 0, #ffd77a71 25%, #f9b83725 52%, transparent 74%),
-    conic-gradient(from -33deg at 50% 100%, transparent, #ffdb8c61 7deg, transparent 10deg 20deg,
-      #ffdc9970 24deg, transparent 27deg 47deg, #fff3bc77 51deg, transparent 55deg);
-  mask-image: radial-gradient(ellipse at 50% 100%, #000, #0009 49%, transparent 74%);
-}
-
-.plinko-prize-base svg {
-  position: relative;
-  display: block;
-  width: 100%;
-}
-.is-plinko-playing .plinko-prize-base { opacity: 1; }
-.is-plinko-playing .prize-viewport { z-index: 1; pointer-events: none; }
-
 .plinko-machine {
   position: absolute;
   z-index: 2;
@@ -105,7 +60,7 @@
   }
 }
 
-.plinko-drop, .plinko-start {
+.plinko-drop, .plinko-retry {
   border: 1px solid #fff0a0;
   box-shadow: inset 0 1px #fffade, 0 .27cqh .55cqh #24143370;
   background: linear-gradient(#fff2b3, #f5c85e 50%, #aa640d 52%, #f4bc45);
@@ -148,7 +103,7 @@
 .plinko-drop:enabled:active { translate: 0 .22cqh; }
 .plinko-drop:enabled { animation: plinko-button-light 6.4s ease-in-out infinite; }
 .plinko-drop:disabled { opacity: .88; }
-.plinko-start { position: absolute; top: 72%; left: 50%; translate: -50% 0; }
+.plinko-retry { position: absolute; top: 72%; left: 50%; translate: -50% 0; }
 
 @keyframes plinko-button-light {
   0%, 48% { background-position: 190% 0, center, center, center, center; }
@@ -302,6 +257,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-plinko-view .prize-track, .plinko-prize-base, .plinko-machine, .plinko-progress, .plinko-drop { transition: none; }
+  .plinko-machine, .plinko-progress, .plinko-drop { transition: none; }
   .plinko-drop:enabled, .is-plinko-playing .plinko-progress, .is-plinko-playing .plinko-id-digit.is-filled { animation: none; }
 }

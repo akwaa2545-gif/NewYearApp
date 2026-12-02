@@ -110,7 +110,11 @@ class BuildBundleTests(unittest.TestCase):
         expected = {
             'projector-audio.js': 'text/javascript; charset=utf-8',
             'projector-energy.js': 'text/javascript; charset=utf-8',
-            'assets/tokin-2027-stage.webp': 'image/webp',
+            'assets/tokin-2027-stage.png': 'image/png',
+            'assets/tokin-stage-floor.png': 'image/png',
+            'assets/tokin-grand-platform.png': 'image/png',
+            'assets/lucky-wheel-cabinet.png': 'image/png',
+            'assets/lucky-doors-cabinet.png': 'image/png',
             'assets/gold-stage-podium.png': 'image/png',
             'plinko-board.js': 'text/javascript; charset=utf-8',
             'plinko.css': 'text/css',

@@ -1134,7 +1134,11 @@ class APITests(unittest.TestCase):
         assets = {
             'projector-audio.js': 'text/javascript',
             'projector-energy.js': 'text/javascript',
-            'assets/tokin-2027-stage.webp': 'image/webp',
+            'assets/tokin-2027-stage.png': 'image/png',
+            'assets/tokin-stage-floor.png': 'image/png',
+            'assets/tokin-grand-platform.png': 'image/png',
+            'assets/lucky-wheel-cabinet.png': 'image/png',
+            'assets/lucky-doors-cabinet.png': 'image/png',
             'assets/gold-stage-podium.png': 'image/png',
             'assets/lucky-draw-2027-title.png': 'image/png',
             'assets/prize-rank-ribbon.png': 'image/png',

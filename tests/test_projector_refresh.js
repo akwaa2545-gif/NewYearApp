@@ -183,6 +183,64 @@ test('projector toolbar advances prizes and returns to the board without clearin
   assert.equal(f.node('prizeNext').disabled, true);
 });
 
+test('configured wheel and doors enter after selection and return the prize to center on reveal', () => {
+  for (const game of ['lucky_wheel', 'lucky_doors']) {
+    const f = fixture();
+    const prize = {id:41, name:'Renamed event prize', quantity:1, has_image:false, winners:[]};
+    const initial = f.state({prizes:[prize], arcade_game_assignments:{[game]:prize.id}});
+    f.render(initial);
+    const stage = f.node('presentation');
+    assert.equal(stage.classList.contains('is-arcade-playing'), false);
+    f.node('posterPrizes').children[0].listeners.click();
+    assert.equal(stage.dataset.cabinet, game);
+    assert.equal(stage.classList.contains('is-arcade-playing'), true);
+    assert.equal(f.node('confirmProjectorDraw').disabled, false);
+    assert.equal(f.requests.length, 0);
+    f.render({...initial, sequence:2, prize:prize.name, phase:'winner_announced',
+      winner:{employee_id:'0000004', name:'Test guest'}});
+    assert.equal(stage.classList.contains('is-arcade-playing'), false);
+    assert.equal(f.node('projectorDrawWinnerName').textContent, 'Test guest');
+  }
+});
+
+test('Plinko auto-starts once after entry and eligibility, and cancels a dismissed entrance', async () => {
+  const f = fixture();
+  const timers = new Map(), starts = [];
+  let next = 0, eligible = false;
+  f.context.setTimeout = callback => { timers.set(++next, callback); return next; };
+  f.context.clearTimeout = handle => timers.delete(handle);
+  f.context.window.EventDeskPlinkoBoard = {create:() => ({reset() {}, render() {}})};
+  f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'test',
+    beginRequest() {}, completeOperation:async () => true, update() {}};
+  f.context.fetch = async (path, options) => {
+    let draw = null;
+    if (path === '/api/plinko/start') {
+      starts.push(JSON.parse(options.body));
+      draw = {id:1, prize_id:7, status:'active', prefix:'', id_length:7, slots:[{digit:'0'}], remaining_count:1};
+    }
+    return {ok:true, headers:{get:() => null}, json:async () => ({prize_id:7, can_start:eligible, draw})};
+  };
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const game = f.run("window.EventDeskPlinkoStage.create({reducedMotion:{matches:true},getCsrf:() => 'test',onChange() {}})");
+  const selected = {visible:true, ready:true, selectedId:7, showEmployeeId:true};
+  await game.sync();
+  game.show(selected);
+  game.show({visible:false, ready:false});
+  assert.equal(timers.size, 0);
+  game.show(selected);
+  game.show(selected);
+  assert.equal(timers.size, 1);
+  [...timers.values()][0]();
+  assert.deepEqual(starts, []);
+  eligible = true;
+  await game.sync();
+  game.show(selected);
+  game.show(selected);
+  await f.settle();
+  assert.deepEqual(starts, [{prize_id:7}]);
+  assert.equal(f.node('plinkoDrop').disabled, false);
+});
+
 test('unchanged projector snapshots do not rebuild cards, even when server time advances', () => {
   const f = fixture();
   f.run('var renderCount = 0; var originalRenderView = renderView; renderView = () => { renderCount++; originalRenderView(); };');
@@ -704,7 +762,7 @@ test('projector loads deferred storage helper before the draw script', () => {
 
 test('projector draws the stage poster once, outside the SVG effects layer', () => {
   const html = fs.readFileSync('static/projector.html', 'utf8');
-  const poster = '/static/assets/tokin-2027-stage.webp';
+  const poster = '/static/assets/tokin-2027-stage.png';
   const baseTemplate = /<template id="posterPrizeBase">[\s\S]*?<\/template>/;
   assert.match(html.match(baseTemplate)?.[0] || '', /href="\/static\/assets\/gold-stage-podium.png"/);
   const stage = html.replace(baseTemplate, '');
