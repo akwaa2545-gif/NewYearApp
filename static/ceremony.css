@@ -75,39 +75,128 @@
 }
 .is-overview .overview-title, :is(.is-plinko-playing,.is-arcade-playing) .game-title { display: block; }
 
-.reward-overview:has(.poster-prizes--showcase) { inset: 22.6% 1.55% 2.4%; overflow: visible; }
+/* Only the overview uses the stepped display floor and the forward MD plinth. */
+.is-overview .overview-title {
+  position: relative; isolation: isolate; display: flex;
+  align-items: center; justify-content: center; gap: 1.2cqw;
+  width: fit-content; margin: 1.15cqh auto 0; padding: 0 1cqw;
+  background: none; border: 0;
+  font: italic 500 min(7.7cqh,4.55cqw)/1.06 Georgia,Pridi,serif;
+}
+.overview-title svg { width: 5.2cqh; height: 9.35cqh; filter: drop-shadow(0 .15cqh .12cqh #604123); }
+.overview-title span {
+  background: linear-gradient(#fffce8 6%,#ffedb6 36%,#ffe7a6 55%,#f5c778 86%,#d29448);
+  color: transparent; background-clip: text; text-shadow: none;
+  -webkit-text-stroke: .012em #ffe7ab;
+  filter: drop-shadow(0 .15cqh .12cqh #543421);
+}
+.overview-title::before {
+  content: ""; position: absolute; z-index: -1; inset: 12% 5% 0;
+  clip-path: polygon(0 50%,10% 0,90% 0,100% 50%,94% 96%,6% 96%);
+  background: radial-gradient(ellipse at 50% 101%,#b7764e80,transparent 58%),
+    linear-gradient(#9d7199 0%,#372c51 6%,#142143a8 30%,#14182ec4 82%,#3e2a39 93%,#efc780 96%,transparent 98%);
+}
+.overview-title::after {
+  content: ""; position: absolute; inset: auto 9% -.3cqh; height: .27cqh;
+  background: linear-gradient(90deg,transparent,#bd8448 13%,#fff1b4 48%,#fffcea 50%,#deb67e 62%,transparent);
+  box-shadow: 0 .25cqh .8cqh #f5ba6c5c;
+}
+.reward-overview:has(.poster-prizes--showcase) {
+  inset: 24.3% 1.6% 4.6%; padding: 0; overflow: visible; isolation: isolate;
+}
+.reward-overview:has(.poster-prizes--showcase)::before {
+  content: ""; position: absolute; pointer-events: none; z-index: -1;
+  inset: -8% -2% -8%;
+  background: radial-gradient(ellipse at 50% 44%,#ffdeaa61,transparent 40%),
+    radial-gradient(ellipse at 50% 92%,#b7afdc64,transparent 71%);
+}
+.reward-overview:has(.poster-prizes--showcase)::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: 48% -8.5% -10%; border-radius: 50% / 27%;
+  border-block: .36cqh solid #ffe4a6bd;
+  background: radial-gradient(ellipse at 51% 0%,#f8dda236,transparent 39%),
+    linear-gradient(107deg,#a6bce33d,#584c9047 29%,#cac0e359 52%,#353f7554 78%,#afc5f84a);
+  box-shadow: inset 0 .6cqh 1.4cqh #c3b8f373,0 -.28cqh .5cqh #3828469c,
+    0 .6cqh 0 #253256,0 .78cqh .28cqh #dac096;
+}
 .poster-prizes--showcase {
   grid-template-columns: repeat(60,minmax(0,1fr));
-  grid-template-rows: 54fr 46fr;
-  gap: 2.8cqh 0;
+  grid-template-rows: 47% 40%;
+  gap: 0; align-content: space-between;
+}
+.poster-prizes--showcase .poster-prize {
+  --deck-width: 97%; --deck-height: 8.6cqh;
+  padding: 0; gap: 0; grid-template: "visual" minmax(0,1fr) / minmax(0,1fr);
 }
 .poster-prizes--showcase .poster-prize:not(.poster-prize--featured) {
-  grid-column: var(--prize-column) / span var(--prize-span);
-  width: 96%;
-  justify-self: center;
-  height: 91%;
+  grid-column: var(--prize-column) / span var(--prize-span); grid-row: var(--prize-row);
+  width: 96%; height: 100%; justify-self: center; align-self: end;
 }
-.poster-prizes--showcase .poster-prize.is-major { height: 96%; }
+.poster-prizes--showcase .poster-prize[data-row="rear"]:not(.is-major) { height: 71%; --deck-height: 7.6cqh; }
+.poster-prizes--showcase .poster-prize[data-row="front"] { height: 96%; }
+.poster-prizes--showcase .poster-prize.is-major { height: 98%; --deck-height: 8.4cqh; }
 .poster-prizes--showcase .poster-prize--featured {
-  grid-column: 23 / span 16; grid-row: 1;
-  height: 105%; align-self: start;
+  grid-column: 23 / span 16; grid-row: 1; align-self: start;
+  height: 132%; --deck-width: 140%; --deck-height: 12.1cqh;
 }
 .poster-prizes--showcase .poster-prize--featured .poster-prize-visual { margin: 0; }
-.poster-prize img { width: 91%; margin: auto; height: calc(100% - 2.85cqh); }
-.poster-photo--motorcycle img { scale: 1.37; transform-origin: 50% 90%; translate: 0 2.1cqh; }
-.poster-photo--tv img { scale: 1.12; transform-origin: 50% 80%; translate: 0 4.7cqh; }
-.poster-prize--featured .poster-prize-base { inset-inline: 0; width: 100%; }
-.poster-prize-base { aspect-ratio: 1440 / 316; }
-.poster-prize-visual::before { pointer-events: none; }
-.poster-prize-visual .poster-gift-laurels { opacity: .76; }
+.poster-prizes--showcase .poster-prize .poster-prize-base {
+  inset: auto auto 0 50%; translate: -50% 0;
+  width: var(--deck-width); height: var(--deck-height);
+  filter: drop-shadow(0 .48cqh .33cqh #17182e91);
+}
+.poster-prize-base { aspect-ratio: 4 / 1; }
+.featured-deck { display: none; }
+.poster-prize--featured .poster-prize-base { overflow: visible; }
+.poster-prize--featured .featured-deck { display: inline; }
+.poster-prizes--showcase .poster-prize-visual::before {
+  content: ""; position: absolute; inset: auto auto -.9cqh 50%; translate: -50% 0;
+  width: calc(var(--deck-width) * 1.07); height: 3.4cqh; pointer-events: none;
+  background: radial-gradient(ellipse 24% 27% at 49% 73%,#fff0cba6,transparent),
+    radial-gradient(ellipse 47% 42% at 48% 78%,#edac678a,transparent),
+    radial-gradient(ellipse,#161623c9 5%,#2d2c427d 42%,transparent 73%);
+}
+.poster-prizes--showcase .poster-prize-visual::after {
+  content: ""; position: absolute; pointer-events: none; top: calc(100% - .2cqh); left: 50%;
+  translate: -50% 0; transform: scaleY(-1);
+  width: var(--deck-width); height: calc(var(--deck-height) * .55);
+  background: url('/static/assets/overview-podium.webp') center/100% 100% no-repeat;
+  opacity: .48; filter: blur(.17cqh);
+  mask-image: linear-gradient(to top,black,transparent 92%);
+}
+.poster-prize img { width: 94%; margin: auto; height: calc(100% - 2.85cqh); }
+.poster-prizes--showcase .poster-prize img { height: calc(100% - var(--deck-height) * .75); }
+.poster-photo--motorcycle img { scale: 1.47; transform-origin: 50% 90%; translate: 0 2.05cqh; }
+.poster-photo--tv img { scale: 1.19; transform-origin: 50% 80%; translate: 0 4.55cqh; }
+.poster-prizes--showcase .poster-prize--featured img { width: 97%; height: calc(100% - var(--deck-height) * .62); }
+.poster-prize--featured::before {
+  inset: -7% -49% 2%;
+  background: radial-gradient(ellipse 47% 31% at 50% 77%,#fff8dc 10%,#ffe2abed 48%,#ffc98c80 71%,transparent),
+    repeating-conic-gradient(from -5deg at 50% 80%,transparent 0deg 5deg,#fff1c389 5.4deg,transparent 6.1deg 13deg),
+    conic-gradient(from -.18turn at 50% 80%,#ffdeab00,#ffbe7e8c .08turn,#fff2c8 .13turn,#ffe4b87d .23turn,#ffca9e91 .29turn,transparent .36turn),
+    radial-gradient(ellipse 56% 54% at 50% 66%,#ffd890 8%,#e5b5a2b3 60%,transparent);
+  mask-image: radial-gradient(ellipse 52% 67% at 50% 77%,black 37%,#000c 59%,transparent 99%);
+}
 .poster-prize-label,.prize-nameplate { color: #fff2cc; text-shadow: 0 .1em .15em #030d26; }
-.poster-prize:not(.poster-prize--featured) .poster-prize-label {
+.poster-prize-name,.prize-nameplate { text-transform: none; letter-spacing: 0; }
+.poster-prizes:not(.poster-prizes--showcase) .poster-prize:not(.poster-prize--featured) .poster-prize-label {
   justify-self: center; width: 92%; margin: 0; min-height: 4.65cqh; translate: 0 -2.05cqh;
   font: 700 1.88cqh/1.07 "Segoe UI",Pridi,sans-serif;
 }
-.poster-prize-name,.prize-nameplate { text-transform: none; letter-spacing: 0; }
+.poster-prizes--showcase .poster-prize .poster-prize-label {
+  position: absolute; grid-area: auto; inset: auto auto .35cqh 50%; translate: -50% 0;
+  width: 84%; height: 5.45cqh; min-height: 0; margin: 0; padding: 0 4.6%;
+  color: #fff8eb; font: 650 min(2.36cqh,1.34cqw)/1.03 "Segoe UI",Pridi,sans-serif;
+  filter: drop-shadow(0 .18cqh .14cqh #11152a9c);
+}
 .poster-prizes--showcase .poster-prize--featured .poster-prize-label {
-  width: 95%; min-height: 6.2cqh; translate: 0 -2.8cqh; font: italic 700 2.85cqh/1.1 Georgia,Pridi,serif;
+  inset-block-end: calc(var(--deck-height) * .46); width: 96%; height: 10.45cqh; padding-inline: 14%;
+  color: #ffe5a5; font: italic 600 min(4.57cqh,2.65cqw)/.99 Georgia,Pridi,serif;
+}
+.poster-prizes--showcase .poster-prize--featured .poster-prize-name { max-width: 6.7em; }
+.poster-prize-label .poster-gift-laurels {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  filter: drop-shadow(0 .1cqh .08cqh #392210); pointer-events: none;
 }
 .poster-prize-rank:not(.poster-prize-rank--award) {
   --rank-badge-size: 8.2cqh;
@@ -122,8 +211,28 @@
 }
 .poster-prize-rank:not(.poster-prize-rank--award)::after { content: 'Prize'; font-size: .70em; font-style: italic; }
 .is-major .poster-prize-rank:not(.poster-prize-rank--award) { --rank-badge-size: 9.3cqh; }
+.poster-prizes--showcase .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 8.35cqh;
+  inset: 1% auto auto 0; padding-top: calc(var(--rank-badge-size) * .22);
+  font: 700 calc(var(--rank-badge-size) * .315)/.96 Georgia,serif;
+  filter: drop-shadow(0 .23cqh .16cqh #3c2338ab);
+}
+.poster-prizes--showcase .is-major .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 11.25cqh; left: -3%;
+}
+.poster-prizes--showcase [data-row="rear"]:not(.is-major) .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 9.65cqh;
+}
+.poster-prize .medal-ordinal { white-space: nowrap; }
+.medal-ordinal sup { font-size: .53em; vertical-align: .38em; }
+.poster-prize .poster-prize-rank:not(.poster-prize-rank--award)::after { font-size: .71em; font-style: normal; }
+.poster-prize .poster-prize-rank:not(.poster-prize-rank--award)::before {
+  content: ""; position: absolute; pointer-events: none; inset: 6% 11% 31%; border-radius: 50%;
+  background: linear-gradient(141deg,#ffefb94d,transparent 28% 73%,#e3af5e33);
+  box-shadow: inset .06cqh .12cqh .18cqh #ffedb988;
+}
 .poster-prizes--showcase .poster-prize--featured > .poster-prize-rank--award {
-  grid-area: auto; inset: 4% auto auto 0; --rank-badge-size: 8.6cqh;
+  grid-area: auto; inset: 4% auto auto 4%; --rank-badge-size: 7.1cqh;
 }
 .poster-awarded { z-index: 4; }
 .is-overview .poster-prize { animation: event-arrive .48s ease-out backwards; }

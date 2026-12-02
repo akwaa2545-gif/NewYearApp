@@ -180,7 +180,7 @@ function showcasePrizeRanks(prizes) {
   return new Map(prizes.filter(prize => prize !== featured).map((prize, index) => [prize.id, index + 1]));
 }
 
-function makePrizeBadge(rank) {
+function makePrizeBadge(rank, overview = false) {
   const badge = document.createElement('span');
   badge.className = 'poster-prize-rank';
   if (rank === undefined) {
@@ -191,6 +191,15 @@ function makePrizeBadge(rank) {
   }
   const suffix = rank % 100 >= 11 && rank % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][rank % 10] || 'th';
   badge.textContent = `${rank}${suffix}`;
+  if (overview) {
+    const ordinal = document.createElement('span'), ending = document.createElement('sup');
+    ordinal.className = 'medal-ordinal';
+    ordinal.textContent = String(rank);
+    ending.textContent = suffix;
+    ordinal.append(ending);
+    badge.replaceChildren(ordinal);
+    badge.setAttribute('aria-label', `${rank}${suffix} Prize`);
+  }
   return badge;
 }
 
@@ -517,6 +526,7 @@ function renderPosterPrizes(prizes) {
       node.style.setProperty('--prize-span', rank <= 2 ? 12 : 10);
       node.style.setProperty('--prize-row', rank <= 4 ? 1 : 2);
       node.classList.toggle('is-major', rank <= 2);
+      node.dataset.row = rank <= 4 ? 'rear' : 'front';
     }
     const visual = document.createElement('div');
     visual.className = 'poster-prize-visual';
@@ -531,7 +541,6 @@ function renderPosterPrizes(prizes) {
       image.src = `/api/rewards/image?id=${encodeURIComponent(prize.id)}&v=${lastRenderedSequence}`;
       visual.append(image);
     }
-    if (featured) visual.append(byId('posterGiftLaurels').content.cloneNode(true));
     visual.append(byId('posterPrizeBase').content.cloneNode(true));
     const label = document.createElement('span');
     label.className = 'poster-prize-label';
@@ -539,11 +548,10 @@ function renderPosterPrizes(prizes) {
     name.className = 'poster-prize-name';
     name.textContent = projectorRewardName(prize.name);
     name.lang = /[\u0e00-\u0e7f]/u.test(name.textContent) ? 'th' : 'en';
-    const plaque = byId('prizePlaqueLayer').content.cloneNode(true);
-    plaque.firstElementChild?.setAttribute('preserveAspectRatio', 'none');
-    label.append(plaque, name);
+    label.append(byId('posterPrizePlaque').content.cloneNode(true), name);
+    if (featured) label.append(byId('posterGiftLaurels').content.cloneNode(true));
     node.append(visual, label);
-    node.append(makePrizeBadge(rank));
+    node.append(makePrizeBadge(rank, true));
     return node;
   }));
 }

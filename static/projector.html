@@ -43,6 +43,21 @@
           <path d="M35 10H565M35 62H565" fill="none" stroke="#fdf3c7" stroke-opacity=".68" stroke-width="1"/>
           <path d="M19 36l5-4 5 4-5 4ZM571 36l5-4 5 4-5 4Z" fill="#fee68c" stroke="#d57810" stroke-width="1"/>
         </symbol>
+        <symbol id="showcase-plaque" viewBox="0 0 360 76" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="showcase-brass" x2=".82" y2=".94">
+              <stop stop-color="#945822"/><stop offset=".14" stop-color="#fff1bc"/><stop offset=".28" stop-color="#ad6927"/>
+              <stop offset=".54" stop-color="#ffe28c"/><stop offset=".77" stop-color="#a25720"/><stop offset=".93" stop-color="#fff2c4"/><stop offset="1" stop-color="#bf873e"/>
+            </linearGradient>
+            <linearGradient id="showcase-lacquer" x2=".12" y2="1">
+              <stop stop-color="#5e5186"/><stop offset=".14" stop-color="#232851"/><stop offset=".57" stop-color="#0d1536"/>
+              <stop offset=".83" stop-color="#191a3b"/><stop offset="1" stop-color="#38325a"/>
+            </linearGradient>
+          </defs>
+          <path d="M22 1H338L344 4 359 38 344 72 338 75H22L16 72 1 38 16 4Z" fill="url(#showcase-brass)"/>
+          <path d="M23 5H337L341 7 354 38 341 69 337 71H23L19 69 6 38 19 7Z" fill="url(#showcase-lacquer)" stroke="#6d421d" stroke-width="1.2"/>
+          <path d="M23 4H337M24 72H336" stroke="#fff2ca" fill="none" stroke-opacity=".85"/>
+        </symbol>
         <path id="star-glint" d="M0 -12 Q1 -2 2 -1 L10 0 Q2 1 1 3 L0 12 Q-1 3 -2 1 L-10 0 Q-2 -1 -1 -3Z"/>
         <path id="mystery-glyph" d="M13 43Q42 11 87 8C138 4 171 24 171 58C171 92 148 110 113 126C86 138 71 152 66 171H50C51 139 64 119 93 99C120 80 131 63 131 46C131 26 116 17 91 19C65 21 48 34 41 51L38 59H10L18 51C23 46 24 43 13 43ZM71 202C68 218 53 229 37 228C23 227 15 216 18 203C21 189 35 178 51 178C65 178 74 188 71 202Z"/>
         <linearGradient id="mystery-metal" gradientUnits="userSpaceOnUse" x1="26" y1="18" x2="141" y2="222">
@@ -92,8 +107,22 @@
           <path d="M42 96C18 81 9 58 13 27" fill="none" stroke="#f6cc66" stroke-width="2"/>
           <path d="M13 38C4 28 7 17 13 10C19 20 18 30 13 38ZM14 49C3 44 0 34 1 28C11 33 14 41 14 49ZM15 49C18 38 24 34 30 33C28 43 23 47 15 49ZM19 65C7 62 2 55 1 47C12 50 17 56 19 65ZM21 65C20 55 26 50 33 46C34 54 29 61 21 65ZM29 80C18 80 10 75 7 67C17 66 25 71 29 80ZM31 80C27 71 32 63 38 59C40 67 37 75 31 80ZM42 92C30 95 22 92 17 85C28 82 36 85 42 92Z"/>
         </g>
+        <linearGradient id="dais-wall">
+          <stop stop-color="#78523e"/><stop offset=".045" stop-color="#fff0b2"/><stop offset=".12" stop-color="#b88a57"/>
+          <stop offset=".3" stop-color="#dcb26d"/><stop offset=".48" stop-color="#ffe9a7"/><stop offset=".52" stop-color="#fff6ce"/>
+          <stop offset=".64" stop-color="#bc8748"/><stop offset=".81" stop-color="#dab582"/><stop offset=".94" stop-color="#ffe7b3"/><stop offset="1" stop-color="#926744"/>
+        </linearGradient>
+        <radialGradient id="dais-deck" cx=".5" cy=".34" r=".66">
+          <stop stop-color="#fff5db"/><stop offset=".38" stop-color="#f2d7ad"/><stop offset=".80" stop-color="#edcf9d"/>
+          <stop offset=".93" stop-color="#fff2ca"/><stop offset="1" stop-color="#c38e4c"/>
+        </radialGradient>
       </defs>
     </svg>
+    <template id="posterPrizePlaque">
+      <svg class="prize-plaque" viewBox="0 0 360 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <use href="#showcase-plaque"/>
+      </svg>
+    </template>
     <template id="prizePlaqueLayer">
       <svg class="prize-plaque" viewBox="0 0 600 72" aria-hidden="true" focusable="false">
         <use href="#award-plaque"/>
@@ -111,27 +140,35 @@
       </svg>
     </template>
     <template id="posterGiftLaurels">
-      <svg class="poster-gift-laurels" viewBox="0 0 230 108" aria-hidden="true" focusable="false">
-        <use href="#poster-laurel" x="6"/>
-        <use href="#poster-laurel" transform="translate(224 0) scale(-1 1)"/>
+      <svg class="poster-gift-laurels" aria-hidden="true" focusable="false">
+        <svg x="4%" y="8%" width="15%" height="84%" viewBox="0 5 48 96"><use href="#poster-laurel"/></svg>
+        <svg x="81%" y="8%" width="15%" height="84%" viewBox="0 5 48 96"><use href="#poster-laurel" transform="translate(48 0) scale(-1 1)"/></svg>
         <g class="poster-gift-sparkles" fill="#fff2ad">
-          <use href="#star-glint" transform="translate(48 21) scale(.56)"/>
-          <use href="#star-glint" transform="translate(186 19) scale(.79)"/>
-          <use href="#star-glint" transform="translate(171 61) scale(.37)"/>
-          <use href="#star-glint" transform="translate(52 72) scale(.44)"/>
+          <svg x="12%" y="13%" width="3%" height="12%" viewBox="-12 -12 24 24"><use href="#star-glint"/></svg>
+          <svg x="85%" y="72%" width="3%" height="12%" viewBox="-12 -12 24 24"><use href="#star-glint"/></svg>
         </g>
       </svg>
     </template>
     <template id="posterPrizeBase">
-      <svg class="poster-prize-base" viewBox="0 0 1440 316" aria-hidden="true" focusable="false">
-        <image href="/static/assets/ceremony-podium.webp" width="1440" height="316"/>
+      <svg class="poster-prize-base" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <image href="/static/assets/overview-podium.webp" width="400" height="100" preserveAspectRatio="none"/>
+        <g class="featured-deck">
+          <path d="M20 5A180 22 0 0 1 380 5V25A180 22 0 0 1 20 25Z" fill="url(#dais-wall)" stroke="#ddb473" stroke-width=".7"/>
+          <ellipse cx="200" cy="5" rx="180" ry="22" fill="url(#dais-deck)" stroke="#fff1c0" stroke-width="1.1"/>
+          <ellipse cx="200" cy="5" rx="168" ry="18.2" fill="none" stroke="#fff9de" stroke-width="1.2"/>
+          <path d="M20 24A180 22 0 0 0 380 24" fill="none" stroke="#fff2c0" stroke-width="1"/>
+        </g>
       </svg>
     </template>
     <div class="scene-content">
     <header class="event-header">
       <h1><span class="event-wordmark" aria-label="TOKIN">TOKIN</span> Electronics <strong>2027</strong></h1>
       <p>New Year Lucky Draw</p>
-      <h2 class="overview-title">All Prizes Overview</h2>
+      <h2 class="overview-title">
+        <svg viewBox="0 5 48 96" aria-hidden="true"><use href="#poster-laurel"/></svg>
+        <span>All Prizes Overview</span>
+        <svg viewBox="0 5 48 96" aria-hidden="true"><use href="#poster-laurel" transform="translate(48 0) scale(-1 1)"/></svg>
+      </h2>
       <h2 class="game-title">Game Draw</h2>
     </header>
     <div class="presentation-tools">

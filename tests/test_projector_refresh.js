@@ -30,7 +30,7 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
     };
   }
   const node = id => {
-    if (id === 'prizePlaqueLayer') return {content:{cloneNode:() => element('svg')}};
+    if (id === 'prizePlaqueLayer' || id === 'posterPrizePlaque') return {content:{cloneNode:() => element('svg')}};
     if (id === 'mysteryPrizeLayer') return {content:{cloneNode:() => element('mystery-svg')}};
     if (id === 'posterGiftLaurels') return {content:{cloneNode:() => element('laurel-svg')}};
     if (id === 'posterPrizeBase') return {content:{cloneNode:() => element('base-svg')}};
@@ -266,7 +266,8 @@ test('projector shows the published prizes until staff selects one, then returns
   assert.ok(poster.classList.contains('poster-prizes--showcase'));
   assert.deepEqual(cards.map(prize => prize.title), names);
   assert.ok(cards[0].classList.contains('poster-prize--featured'));
-  assert.equal(cards[0].firstElementChild.children[1].id, 'laurel-svg');
+  const featuredLabel = cards[0].children.find(child => child.className === 'poster-prize-label');
+  assert.ok(featuredLabel.children.some(child => child.id === 'laurel-svg'));
   assert.ok(cards.every(card => card.firstElementChild.children.filter(child => child.id === 'base-svg').length === 1));
   assert.ok(cards.every(card => card.children.find(child => child.className === 'poster-prize-label')
     ?.firstElementChild?.id === 'svg'));
@@ -763,7 +764,7 @@ test('projector draws the stage poster once, outside the SVG effects layer', () 
   const html = fs.readFileSync('static/projector.html', 'utf8');
   const poster = '/static/assets/ceremony-hall.webp';
   const baseTemplate = /<template id="posterPrizeBase">[\s\S]*?<\/template>/;
-  assert.match(html.match(baseTemplate)?.[0] || '', /href="\/static\/assets\/ceremony-podium.webp"/);
+  assert.match(html.match(baseTemplate)?.[0] || '', /href="\/static\/assets\/overview-podium.webp"/);
   const stage = html.replace(baseTemplate, '');
   const sources = stage.match(/<(?:img|image)\b[^>]*>/gi) || [];
   const posterElements = sources.filter(tag => tag.includes(`"${poster}"`));

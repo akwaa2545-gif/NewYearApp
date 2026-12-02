@@ -3365,6 +3365,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/ceremony-hall.webp',
                                     'assets/ceremony-medal.svg',
                                     'assets/ceremony-podium.webp',
+                                    'assets/overview-podium.webp',
                                     'assets/numbered-wheel.svg',
                                     'projector-arcade.js',
                                     'ceremony.css',
