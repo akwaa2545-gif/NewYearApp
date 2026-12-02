@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const {webcrypto} = require('node:crypto');
 
-function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
+function fixture({includeStorage = true, reducedMotion = true, audio, createWheelStage} = {}) {
   const nodes = new Map(), requests = [];
   const entries = new Map();
   const localStorage = {get length() { return entries.size; }, key:index => [...entries.keys()][index] ?? null,
@@ -51,6 +51,10 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
   });
   const run = code => vm.runInContext(code, context);
   if (audio) context.window.EventDeskProjectorAudio = {create:() => audio};
+  if (createWheelStage) {
+    context.window.EventDeskWeightedWheel = {create:() => ({render() {}, reset() {}})};
+    context.window.EventDeskPlinkoStage = {create:createWheelStage};
+  }
   if (includeStorage) run(fs.readFileSync('static/storage-status.js', 'utf8'));
   run(fs.readFileSync('static/digit-draw.js', 'utf8'));
   run(fs.readFileSync('static/projector-energy.js', 'utf8'));
@@ -185,23 +189,19 @@ test('projector toolbar advances prizes and returns to the board without clearin
   assert.equal(f.node('prizeNext').disabled, true);
 });
 
-test('configured wheel and doors enter after selection and return the prize to center on reveal', () => {
-  for (const game of ['lucky_wheel', 'lucky_doors']) {
-    const f = fixture();
-    const prize = {id:41, name:'Renamed event prize', quantity:1, has_image:false, winners:[]};
-    const initial = f.state({prizes:[prize], arcade_game_assignments:{[game]:prize.id}});
-    f.render(initial);
+test('all prizes use the normal charge control even with the previous three-game map', () => {
+  const f = fixture({createWheelStage:() => ({show() {}, sync() {}, draw:() => null, busy:() => false})});
+  const prizes = [{id:7,name:'Special Gift from MD'},{id:2,name:'Grand Filano 2026'},
+    {id:3,name:'iPhone 18 Pro Max'},{id:11,name:'Apple Watch Series 12 GPS'}]
+    .map(p => ({...p,quantity:1,has_image:false,winners:[]}));
+  f.render(f.state({prizes, wheel_prize_id:null, arcade_game_assignments:{plinko:2,lucky_wheel:3,lucky_doors:7}}));
+  for (const prize of prizes) {
+    f.run('openPrize(' + prize.id + ')');
     const stage = f.node('presentation');
-    assert.equal(stage.classList.contains('is-arcade-playing'), false);
-    f.node('posterPrizes').children[0].listeners.click();
-    assert.equal(stage.dataset.cabinet, game);
-    assert.equal(stage.classList.contains('is-arcade-playing'), true);
-    assert.equal(f.node('confirmProjectorDraw').disabled, false);
-    assert.equal(f.requests.length, 0);
-    f.render({...initial, sequence:2, prize:prize.name, phase:'winner_announced',
-      winner:{employee_id:'0000004', name:'Test guest'}});
-    assert.equal(stage.classList.contains('is-arcade-playing'), false);
-    assert.equal(f.node('projectorDrawWinnerName').textContent, 'Test guest');
+    assert.equal(stage.classList.contains('is-standard-draw'), true, prize.name);
+    assert.equal(stage.dataset.cabinet, '', prize.name);
+    assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge', prize.name);
+    f.run('returnToPrizeBoard()');
   }
 });
 
@@ -611,7 +611,7 @@ test('Draw again submits once for the same standard prize after its winner is re
   for (const quantity of [1, 3]) {
     const f = fixture(), posts = drawReplies(f, [{status:200, resolved:true}]);
     const winner = {employee_id:'0000042', name:'Test Guest', department:'Engineering'};
-    const prize = {id:42, name:'Test Watch', quantity, has_image:false, winners:[winner]};
+    const prize = {id:42, name:quantity === 1 ? 'Special Gift from MD' : 'Test Watch', quantity, has_image:false, winners:[winner]};
     const initial = f.state({prizes:[prize]});
     f.render(initial);
     assert.ok(!f.node('posterPrizes').children[0].children.some(node => node.textContent === 'Awarded'));

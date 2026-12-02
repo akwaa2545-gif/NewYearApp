@@ -516,16 +516,16 @@ body {
 }
 .is-draw-view .draw-platform { visibility: visible; }
 .is-draw-view .prize-set { translate: 0 5.4%; }
-:is(.is-arcade-playing,.is-plinko-playing) .prize-set { translate: -34.7% 14.5%; }
-:is(.is-arcade-playing,.is-plinko-playing) .draw-platform {
+:is(.is-arcade-playing,.is-digit-game-playing) .prize-set { translate: -34.7% 14.5%; }
+:is(.is-arcade-playing,.is-digit-game-playing) .draw-platform {
   --platform-width: min(25.7cqw, 47cqh);
   top: calc(60.65% - var(--platform-width) * .04);
 }
-:is(.is-arcade-playing,.is-plinko-playing) .prize-block > .poster-prize-rank--award {
+:is(.is-arcade-playing,.is-digit-game-playing) .prize-block > .poster-prize-rank--award {
   --rank-badge-size: min(9.6cqh, 6cqw);
 }
-.is-draw-view:is(.is-arcade-playing,.is-plinko-playing) .prize-block { --plate-width: min(21.3cqw, 41cqh); }
-:is(.is-arcade-playing,.is-plinko-playing) .prize-block > :is(.prize-plaque,.prize-nameplate,.poster-prize-rank) {
+.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-block { --plate-width: min(21.3cqw, 41cqh); }
+:is(.is-arcade-playing,.is-digit-game-playing) .prize-block > :is(.prize-plaque,.prize-nameplate,.poster-prize-rank) {
   margin-bottom: 4cqh;
 }
 .prize-block > :is(.prize-plaque,.prize-nameplate,.poster-prize-rank) {
@@ -922,7 +922,7 @@ body {
   text-transform: uppercase;
 }
 .prize-visual img { transition: scale .55s ease-out; }
-.is-draw-view:is(.is-arcade-playing,.is-plinko-playing) .prize-visual img { scale: 1.18; }
+.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-visual img { scale: 1.18; }
 .is-draw-view .prize-visual img { scale: 1.46; }
 .is-draw-view:not(.is-standard-draw):has(.is-revealed:not([hidden])) .prize-visual img { scale: 1.5; }
 .is-revealed .energy-controls { inset: auto 2% 2% auto; }

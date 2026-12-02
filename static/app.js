@@ -6,6 +6,7 @@ let appActivity = null, appPollTimer = null, appRefreshInFlight = false;
 let projectorPollTimer = null, projectorRefreshInFlight = false;
 let staffProjectorState = null;
 let staffPrizeSelectionPending = false;
+let staffPreviewDuringPrize = null;
 let rewardData = {drafts:[], prizes:[]};
 let winnerData = [];
 let projectorPopup = null, projectorPopupTimer = null;
@@ -50,29 +51,36 @@ function startAppBackground() {
   if (appBackgroundAllowed()) resume(false); else pauseAppBackground();
 }
 
+function staffRoundInProgress() {
+  return staffProjectorState?.wheel_active === true || ['spinning','winner_selected'].includes(staffProjectorState?.phase);
+}
+
+function staffDrawBlocked(prize) {
+  return staffRoundInProgress() && !(staffProjectorState.wheel_active && isStaffWheel(prize));
+}
+
 function updateDrawAvailability() {
   const button = $('spinButton');
   const status = window.EventDeskStorage?.current();
-  const phase = staffProjectorState?.phase;
-  const busy = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering || state.prizeImageUploading || status?.offline === true
-    || Boolean(phase && ['preparing','spinning','winner_selected'].includes(phase));
+  const changing = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering;
+  const busy = changing || state.prizeImageUploading || status?.offline === true;
   const selectedPrize = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
-  const plinko = isStaffPlinko(selectedPrize);
+  const wheel = isStaffWheel(selectedPrize);
   if (button) {
-    button.disabled = busy || !selectedPrize;
-    button.textContent = status?.uncertain ? 'Retry same draw' : plinko ? 'Open Plinko'
+    const waiting = staffDrawBlocked(selectedPrize) && !status?.uncertain;
+    button.disabled = busy || !selectedPrize || waiting;
+    button.title = waiting ? 'Finish the current draw on the projector first.' : '';
+    button.textContent = status?.uncertain ? 'Retry same draw' : wheel ? 'Open Lucky Wheel'
       : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
   }
   document.querySelectorAll('.reward-card-tile').forEach(card => {
-    card.disabled = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering
-      || staffProjectorState?.plinko_active === true;
+    card.disabled = changing;
   });
   const nextButton = $('readyNextDraw');
-  if (nextButton) nextButton.disabled = busy || staffProjectorState?.plinko_active === true
-    || status?.uncertain === true || !nextSelectablePrize();
+  if (nextButton) nextButton.disabled = busy || status?.uncertain === true || !nextSelectablePrize();
   const clearButton = $('selectedPrizeClear');
   clearButton.hidden = !selectedPrize;
-  clearButton.disabled = busy || staffProjectorState?.plinko_active === true;
+  clearButton.disabled = busy;
   const pending = selectedPrize && rewardData.drafts.find(draft => Number(draft.source_id) === Number(selectedPrize.id));
   $('selectedPrizeAdd').disabled = state.drawing || state.winnerHistorySaving || state.rewardReordering;
   $('selectedPrizeEdit').disabled = !selectedPrize || state.drawing || state.winnerHistorySaving || state.rewardReordering;
@@ -743,6 +751,9 @@ function renderSelectedPrize() {
 }
 function syncStaffPrizeSelection() {
   if (staffPrizeSelectionPending || staffProjectorState?.prize === undefined) return;
+  if (staffPreviewDuringPrize !== null && staffPreviewDuringPrize === staffProjectorState.prize &&
+      (staffRoundInProgress() || staffProjectorState.phase === 'winner_announced')) return;
+  staffPreviewDuringPrize = null;
   const prize = staffProjectorState.phase === 'waiting' ? null
     : rewardData.prizes.find(item => item.name === staffProjectorState.prize);
   state.selectedPrizeId = prize?.id ?? null;
@@ -751,11 +762,18 @@ async function selectReward(item) {
   if (staffPrizeSelectionPending || state.drawing) return;
   const previousId = state.selectedPrizeId;
   staffPrizeSelectionPending = true;
-  state.selectedPrizeId = item?.id ?? null;
-  renderSelectedPrize();
-  if (item) $('selectedPrize').scrollIntoView({behavior:'smooth', block:'center'});
-  try { await setProjectorPhase('ready_for_next', {prize:item?.name ?? null}, false); }
-  catch (error) {
+  try {
+    state.selectedPrizeId = item?.id ?? null;
+    renderSelectedPrize();
+    if (item) $('selectedPrize').scrollIntoView({behavior:'smooth', block:'center'});
+    if (staffRoundInProgress()) {
+      // Keep the live draw on the projector while staff browse their next reward.
+      staffPreviewDuringPrize = staffProjectorState.prize;
+      if (item && staffDrawBlocked(item)) toast('Reward selected. Finish the current draw on the projector first.');
+      return;
+    }
+    await setProjectorPhase('ready_for_next', {prize:item?.name ?? null}, false);
+  } catch (error) {
     state.selectedPrizeId = previousId;
     toast(error.message, 'error');
   } finally {
@@ -1549,21 +1567,20 @@ function createWorkspace(hostId, mode) {
   state.workspaces[mode] = workspace;
 }
 
-function isStaffPlinko(prize) {
-  return prize != null && staffProjectorState?.plinko_prize_id != null
-    && String(prize.id) === String(staffProjectorState.plinko_prize_id);
+function isStaffWheel(prize) {
+  return prize != null && staffProjectorState?.wheel_prize_id != null
+    && String(prize.id) === String(staffProjectorState.wheel_prize_id);
 }
 
 async function drawWinner(event) {
   event.preventDefault();
-  if (state.drawing) return;
+  if (state.drawing || staffPrizeSelectionPending) return;
   if (window.EventDeskStorage?.current().offline) return toast('Draws are unavailable offline.', 'error');
   if (state.prizeImageUploading) return toast('Wait for the upload.', 'error');
-  if (staffProjectorState && ['preparing','spinning','winner_selected'].includes(staffProjectorState.phase)
-      && !window.EventDeskStorage?.current().uncertain) return;
   const selected = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   if (!selected) return;
-  if (isStaffPlinko(selected) && !window.EventDeskStorage?.current().uncertain) {
+  if (staffDrawBlocked(selected) && !window.EventDeskStorage?.current().uncertain) return;
+  if (isStaffWheel(selected) && !window.EventDeskStorage?.current().uncertain) {
     openProjectorWindow(selected.id);
     return;
   }
@@ -1811,16 +1828,16 @@ function bindProjectorVolumes() {
   window.addEventListener('storage', event => { if (event.key === audio.volumeKey) update(); });
 }
 
-function openProjectorWindow(plinkoPrizeId) {
-  const plinko = typeof plinkoPrizeId === 'number' || typeof plinkoPrizeId === 'string';
+function openProjectorWindow(wheelPrizeId) {
+  const wheel = typeof wheelPrizeId === 'number' || typeof wheelPrizeId === 'string';
   if (projectorPopup && !projectorPopup.closed) {
-    if (plinko) projectorPopup.postMessage({type:'eventdesk-open-plinko', prizeId:plinkoPrizeId}, location.origin);
+    if (wheel) projectorPopup.postMessage({type:'eventdesk-open-wheel', prizeId:wheelPrizeId}, location.origin);
     projectorPopup.focus();
     setProjectorButtonState('open');
     return;
   }
   setProjectorButtonState('opening');
-  const url = plinko ? `/projector?plinko=${encodeURIComponent(plinkoPrizeId)}` : '/projector?intro=1';
+  const url = wheel ? `/projector?wheel=${encodeURIComponent(wheelPrizeId)}` : '/projector?intro=1';
   const projector = window.open(url, 'eventdesk-projector');
   if (!projector) {
     setProjectorButtonState('closed');

@@ -115,6 +115,7 @@ class BuildBundleTests(unittest.TestCase):
             'assets/ceremony-podium.webp': 'image/webp',
             'assets/overview-podium.webp': 'image/webp',
             'assets/numbered-wheel.svg': 'image/svg+xml',
+            'weighted-wheel.js': 'text/javascript; charset=utf-8',
             'projector-arcade.js': 'text/javascript; charset=utf-8',
             'ceremony.css': 'text/css',
             'assets/tokin-2027-stage.png': 'image/png',

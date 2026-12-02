@@ -1,6 +1,7 @@
 """Portable compiler checks; real SQL behavior is covered in the native suite."""
 import sqlite3
 import unittest
+from pathlib import Path
 
 try:
     from eventdesk_storage.compiler import compile_sql
@@ -170,6 +171,11 @@ class SqlServerCompilerTests(unittest.TestCase):
 
 
 class PlinkoSchemaTests(unittest.TestCase):
+    def test_deployment_script_includes_runtime_schema(self):
+        script = Path(__file__).resolve().parents[1] / 'photo_api/sql/create_event_database.sql'
+        batches = script.read_text(encoding='utf-8-sig').split('\nGO\n')
+        self.assertEqual(set(schema_statements()) - {batch.strip() for batch in batches}, set())
+
     def test_sql_server_schema_has_text_uuid_and_an_active_draw_guard(self):
         self.assertIsNone(TABLES['plinko_draws']['identity'])
         statements = list(schema_statements())

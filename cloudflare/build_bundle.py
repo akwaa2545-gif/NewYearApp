@@ -39,7 +39,7 @@ PROJECTOR_ASSETS = (
     'assets/lucky-wheel-cabinet.png',
     'assets/lucky-doors-cabinet.png',
     'assets/gold-stage-podium.png',
-    'plinko-board.js',
+    'weighted-wheel.js', 'plinko-board.js',
     'plinko.css',
     'plinko-stage.js',
     'plinko-stage.css',

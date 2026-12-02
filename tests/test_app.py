@@ -63,6 +63,29 @@ class BusinessRulesTests(unittest.TestCase):
         app.DB_PATH = self.original
         cleanup_test_directory(self.temp)
 
+    def test_disabled_arcades_route_even_an_unfinished_md_wheel_to_the_normal_draw(self):
+        gift = app.save_prize({'name': 'Special Gift from MD'}, 'test')['id']
+        app.import_employees([('0123456', 'Synthetic Guest', 'Rehearsal')], 'test')
+        with app.db_connection() as db:
+            token = db.execute('SELECT qr_token FROM employees').fetchone()[0]
+        app.scan_action(token, 'checkin', 'test')
+        with patch.object(app, 'ENABLED_ARCADE_GAMES', {'lucky_wheel'}):
+            app.update_settings({'arcade_game_assignments': {'lucky_wheel': gift}}, 'test')
+            previous = app.start_wheel_draw(gift, 'test')['draw']
+        state = app.get_projector_state()
+        self.assertEqual(state['arcade_game_assignments'], {})
+        self.assertIsNone(state['wheel_prize_id'])
+        self.assertFalse(state['wheel_active'])
+        for game in ('plinko', 'lucky_doors', 'lucky_wheel'):
+            with self.assertRaises(ValueError):
+                app.update_settings({'arcade_game_assignments': {game: gift}}, 'test')
+        with self.assertRaises(app.WheelDrawError):
+            app.start_wheel_draw(gift, 'test')
+        with self.assertRaises(app.WheelDrawError):
+            app.spin_wheel_digit(previous['id'], 0, 'test')
+        winner, outcome = app.draw_configured_prize(gift, 'test', prevent_overlap=True)
+        self.assertEqual((outcome, winner['employee_id']), ('drawn', '0123456'))
+
     def test_attendance_removal_requires_confirmation_and_preserves_history(self):
         app.import_employees([('E901', 'Test One', 'IT'), ('E902', 'Test Two', 'IT')], 'test')
         with app.db_connection() as db:
@@ -1139,6 +1162,7 @@ class APITests(unittest.TestCase):
             'assets/ceremony-podium.webp': 'image/webp',
             'assets/overview-podium.webp': 'image/webp',
             'assets/numbered-wheel.svg': 'image/svg+xml',
+            'weighted-wheel.js': 'text/javascript',
             'projector-arcade.js': 'text/javascript',
             'ceremony.css': 'text/css',
             'assets/tokin-2027-stage.png': 'image/png',

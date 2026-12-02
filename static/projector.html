@@ -14,8 +14,7 @@
   <script defer src="/static/digit-draw.js"></script>
   <script defer src="/static/projector-audio.js"></script>
   <script defer src="/static/projector-energy.js"></script>
-  <script defer src="/static/projector-arcade.js"></script>
-  <script defer src="/static/plinko-board.js"></script>
+  <script defer src="/static/weighted-wheel.js"></script>
   <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
@@ -242,15 +241,15 @@
       <img class="draw-platform" src="/static/assets/ceremony-podium.webp" width="1440" height="316" alt="">
       <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
     </div>
-    <div id="arcadeCabinet" class="arcade-cabinet" aria-hidden="true">
+    <div id="arcadeCabinet" class="arcade-cabinet">
       <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">
       <img class="doors-cabinet" src="/static/assets/lucky-doors-cabinet.png" width="686" height="1008" alt="">
-      <div class="wheel-face"><img class="wheel-dial" src="/static/assets/numbered-wheel.svg" alt=""></div>
+      <div class="wheel-face"><svg class="weighted-dial" id="wheelDial" viewBox="-100 -100 200 200" role="img" aria-label="Lucky Wheel"></svg><i class="wheel-hub" aria-hidden="true"></i></div>
       <div class="door-interior"></div><b class="door-number"></b>
       <div class="door-wing door-left"></div><div class="door-wing door-right"></div>
     </div>
 
-    <section id="plinkoStage" class="plinko-stage" aria-label="Plinko draw" hidden>
+    <section id="plinkoStage" class="plinko-stage" aria-label="Lucky Wheel draw" hidden>
       <div id="plinkoMachine" class="plinko-machine" hidden>
         <div id="plinkoBoard"></div>
       </div>
@@ -267,7 +266,8 @@
         </dl>
         <p id="plinkoIdLabel" class="plinko-id-label" hidden>Lucky employee ID</p>
         <div id="plinkoId" class="plinko-id" aria-label="Employee ID"></div>
-        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>DROP BALL</button>
+        <div id="wheelKey" class="wheel-key" aria-label="Available wheel digits" hidden></div>
+        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>SPIN</button>
         <p id="plinkoMessage" class="plinko-message" role="status"></p>
       </div>
       <button id="plinkoRetry" class="projector-tool plinko-retry" type="button" hidden>Retry connection</button>

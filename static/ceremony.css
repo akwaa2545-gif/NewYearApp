@@ -7,8 +7,8 @@
 .presentation:has(#drawStage.is-revealed:not([hidden])) .hall-winner-light { opacity: .5; }
 @media (prefers-reduced-motion: no-preference) {
   .hall-lights { transition: opacity .8s ease; }
-  .presentation:is(.is-entering-prize,.is-arcade-playing,.is-plinko-playing) .hall-lights,
-  .presentation:has(#drawStage:is([data-energy="charging"],[data-energy="pulse"]),#projectorDigits.is-rolling) .hall-lights { opacity: .36; }
+  .presentation:not([data-md-energy="charging"],[data-md-energy="pulse"]):is(.is-entering-prize,.is-arcade-playing,.is-digit-game-playing) .hall-lights,
+  .presentation:not([data-md-energy="charging"],[data-md-energy="pulse"]):has(#drawStage:is([data-energy="charging"],[data-energy="pulse"]),#projectorDigits.is-rolling) .hall-lights { opacity: .36; }
   .hall-floor-light { animation: hall-reflections 9s ease-in-out infinite alternate; }
   .hall-streak {
     stroke-dasharray: 10 110;
@@ -125,7 +125,7 @@
   font: italic 600 5.3cqh/1.12 Georgia,serif;
   text-shadow: 0 .2cqh .15cqh #261b29,0 0 1.2cqh #c7863433;
 }
-:is(.is-plinko-playing,.is-arcade-playing) .game-title { display: block; }
+:is(.is-digit-game-playing,.is-arcade-playing) .game-title { display: block; }
 
 /* The featured column and the draw hero share one fixed, stage-relative footing. */
 .scene-content {
@@ -303,7 +303,7 @@
   inset: -7cqh auto auto calc(50% - min(22cqw,38cqh)); scale: 1;
 }
 .is-draw-view .prize-visual img { scale: 1.64; }
-.is-draw-view:not(.is-arcade-playing,.is-plinko-playing) .prize-visual { margin-top: -2.7cqh; }
+.is-draw-view:not(.is-arcade-playing,.is-digit-game-playing) .prize-visual { margin-top: -2.7cqh; }
 .is-standard-draw .draw-platform { display: none; }
 .is-standard-draw .prize-set { z-index: 1; translate: none; transition: none; }
 .is-standard-draw .prize-viewport { inset: 12.5cqh 0 calc(100% - var(--center-foot)); }
@@ -408,13 +408,13 @@
   box-shadow: inset 0 .12em .18em #fff2ce,0 .15em 0 #7c4a1e,0 .24em .55em #06153388;
   color: #142348; font: 700 clamp(1rem,2.5vmin,2rem)/1.15 "Segoe UI",Pridi,sans-serif;
 }
-.is-draw-view:is(.is-arcade-playing,.is-plinko-playing) .prize-set { translate: -33.8% 12.5%; }
-:is(.is-arcade-playing,.is-plinko-playing) .draw-platform {
+.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-set { translate: -33.8% 12.5%; }
+:is(.is-arcade-playing,.is-digit-game-playing) .draw-platform {
   --platform-width: min(28.5cqw,52cqh);
   top: calc(69.3% - var(--platform-width) * 316 / 1440);
 }
-.is-draw-view:is(.is-arcade-playing,.is-plinko-playing) .prize-visual img { scale: 1.36; }
-:is(.is-arcade-playing,.is-plinko-playing) .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
+.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-visual img { scale: 1.36; }
+:is(.is-arcade-playing,.is-digit-game-playing) .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
   --rank-badge-size: 9.8cqh; inset: -14cqh auto auto 37.3%;
 }
 .arcade-cabinet { left: 49.2%; top: 23%; width: auto; height: min(69cqh,52cqw); aspect-ratio: 683/1007; }
@@ -428,6 +428,33 @@
   content: ""; position: absolute; left: 50%; top: -2%; translate: -50%; width: 11%; height: 12%;
   clip-path: polygon(0 0,100% 0,50% 100%); background: linear-gradient(110deg,#a26012,#fff1b9 48%,#e5a43a 64%,#825017);
 }
+.is-digit-game-playing[data-cabinet="lucky_wheel"] .arcade-cabinet {
+  opacity: 1; translate: 0; visibility: visible;
+}
+.weighted-dial { display: block; width: 100%; height: 100%; border-radius: 50%; background: #12254c; }
+[data-cabinet="lucky_wheel"] .wheel-face::after { content: none; }
+[data-cabinet="lucky_wheel"] .arcade-cabinet::after {
+  content: ""; position: absolute; inset: 0;
+  background: url('/static/assets/lucky-wheel-cabinet.png') center / contain no-repeat;
+  clip-path: polygon(45% 23%,55.6% 23%,50.2% 32.5%);
+}
+.wheel-rotor { transform-origin: 0 0; }
+.wheel-rotor path { stroke: #ffda8b; stroke-width: .55; stroke-linejoin: round; }
+.wheel-number {
+  fill: #fff3cb; font: 700 18px Georgia,serif; stroke: #14203b; stroke-width: .95;
+  paint-order: stroke fill; font-variant-numeric: lining-nums tabular-nums;
+  transform-box: fill-box; transform-origin: center;
+}
+.wheel-rotor .is-landed { filter: brightness(1.35); }
+.wheel-hub {
+  position: absolute; inset: 39%; border: .28cqh solid #ffe5a0; border-radius: 50%;
+  background: radial-gradient(circle at 37% 22%,#fff9cb,transparent 35%),
+    conic-gradient(from 30deg,#a8661b,#fff1a4,#a26323,#f9d98a,#79400c,#eeb64e,#a8661b);
+  box-shadow: 0 .33cqh .52cqh #10142bd9,inset 0 0 0 .35cqh #af7029;
+}
+.wheel-key { display: flex; justify-content: center; flex-wrap: wrap; gap: .3em; margin-top: .7cqh; }
+.wheel-key span { padding: .1em .45em; border: 1px solid #f1d68c; border-radius: .3em;
+  background: var(--sector-color); color: white; font: 700 1.8cqh/1.25 Georgia,serif; }
 [data-cabinet="lucky_doors"] :is(.door-interior,.door-number,.door-wing) { display: block; position: absolute; }
 .door-interior { inset: 28.3% 21% 16%; border-radius: 48% 48% 0 0 / 26% 26% 0 0;
   background: radial-gradient(ellipse at 50% 55%,#5267a0,#112756 48%,#040c29 89%);
@@ -453,7 +480,7 @@
 .is-arcade-playing .energy-button { min-width: 88%; }
 .plinko-stage { --plinko-center: 49%; --plinko-width: min(42.2cqw,69cqh); }
 .plinko-machine { top: 23.5%; }
-.is-plinko-playing .plinko-progress { top: 31.6%; }
+.is-digit-game-playing .plinko-progress { top: 31.6%; }
 .plinko-stats { display: flex; flex-direction: column-reverse; gap: 2.6cqh; }
 .plinko-stats > div { min-height: 6.7cqh; }
 .plinko-stats dt { font-size: min(2.18cqh,1.18cqw); text-transform: none; letter-spacing: 0; }

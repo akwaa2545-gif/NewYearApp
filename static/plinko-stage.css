@@ -50,7 +50,7 @@
   mix-blend-mode: screen;
 }
 
-.is-plinko-playing .plinko-machine {
+.is-digit-game-playing .plinko-machine {
   opacity: 1;
   translate: 0;
   visibility: visible;
@@ -120,7 +120,7 @@
   transition: left 550ms cubic-bezier(.45,0,.2,1), top 550ms cubic-bezier(.45,0,.2,1);
 }
 
-.is-plinko-playing .plinko-progress {
+.is-digit-game-playing .plinko-progress {
   left: var(--plinko-controls-center);
   top: 34.2%;
   width: var(--plinko-controls-width);
@@ -196,15 +196,15 @@
 }
 
 .plinko-id-digit:not(.is-filled) { color: #c0dbf7; }
-.is-plinko-playing .plinko-id { gap: .33cqw; }
-.is-plinko-playing .plinko-id-digit {
+.is-digit-game-playing .plinko-id { gap: .33cqw; }
+.is-digit-game-playing .plinko-id-digit {
   flex: 1 1 0;
   height: 7.8cqh;
   border-width: 0.17cqh;
   font-size: clamp(17px, min(4.15cqh, 2.65cqw), 47px);
   box-shadow: inset 0 .25cqh .58cqh #3d79be9e, inset 0 -.22cqh .6cqh #071627, 0 .23cqh .48cqh #192b5ca6;
 }
-.is-plinko-playing .plinko-id-digit.is-filled { animation: plinko-digit-seat .55s ease-out; }
+.is-digit-game-playing .plinko-id-digit.is-filled { animation: plinko-digit-seat .55s ease-out; }
 .plinko-id-digit.is-current {
   border-color: #fff3af;
   color: #fff1af;
@@ -232,7 +232,7 @@
 }
 
 .plinko-message:empty { display: none; }
-.is-plinko-playing .plinko-message {
+.is-digit-game-playing .plinko-message {
   max-width: 100%;
 }
 
@@ -258,5 +258,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .plinko-machine, .plinko-progress, .plinko-drop { transition: none; }
-  .plinko-drop:enabled, .is-plinko-playing .plinko-progress, .is-plinko-playing .plinko-id-digit.is-filled { animation: none; }
+  .plinko-drop:enabled, .is-digit-game-playing .plinko-progress, .is-digit-game-playing .plinko-id-digit.is-filled { animation: none; }
 }

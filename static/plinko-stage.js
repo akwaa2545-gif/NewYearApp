@@ -4,19 +4,28 @@
 // The stage presents server decisions. It does not choose digits or candidates.
 global.EventDeskPlinkoStage = Object.freeze({create});
 
-function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
+function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
   const element = id => document.getElementById(id);
   const stage = element('plinkoStage'), machine = element('plinkoMachine');
   const drop = element('plinkoDrop'), retry = element('plinkoRetry');
   const progress = element('plinkoId'), message = element('plinkoMessage');
   const stats = element('plinkoStats'), remaining = element('plinkoRemaining'), drawProgress = element('plinkoDrawProgress');
-  const board = window.EventDeskPlinkoBoard.create(element('plinkoBoard'));
+  const board = wheel || window.EventDeskPlinkoBoard.create(element('plinkoBoard'));
+  const gameName = wheel ? 'Lucky Wheel' : 'Plinko';
+  const api = wheel ? '/api/wheel' : '/api/plinko';
   const storage = window.EventDeskStorage;
-  const commandKey = 'eventdesk-plinko-pending-command';
+  const commandKey = wheel ? 'eventdesk-wheel-pending-command' : 'eventdesk-plinko-pending-command';
   let draw = null, canStart = false, startMessage = '', prizeId = null, selected = false, settled = false;
   let showId = true, working = false, syncing = false, hasPlayed = false, slotKey = '', mutation = 0;
   let pending = readPending();
   let selectedId = null, entranceTimer = null, entered = false, startAttempted = false;
+  let fixedAttempt = '', presentingRound = false;
+
+  function spinKey() {
+    if (!selected || !settled || working || draw?.status !== 'active' ||
+        String(prizeId) !== String(selectedId) || !storage || storage.current().offline) return null;
+    return draw.id + ':' + draw.round;
+  }
 
   function readPending() {
     try {
@@ -62,16 +71,17 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     const completed = draw?.status === 'completed' && Boolean(draw.winner);
     const playing = visible && (active || (entered && !completed));
     if (visible && active) hasPlayed = true;
-    document.getElementById('presentation').classList.toggle('is-plinko-playing', playing);
+    document.getElementById('presentation').classList.toggle('is-digit-game-playing', playing);
     stage.hidden = !visible;
     stage.classList.toggle('is-plinko-playing', playing);
-    machine.hidden = !visible || (!playing && !hasPlayed);
+    machine.hidden = Boolean(wheel) || !visible || (!playing && !hasPlayed);
     drop.hidden = !visible || !active;
     retry.hidden = !visible || working || active || completed || !(startAttempted && (canStart || pending));
     drop.disabled = !active || working || !storage;
     const forced = draw?.slots?.length === 1;
-    drop.textContent = forced ? `CONFIRM ${draw.slots[0].digit}` : 'DROP BALL';
-    drop.title = forced ? 'Only one digit is possible in this round' : 'Drop ball (Spacebar)';
+    drop.textContent = forced ? `Confirm ${draw.slots[0].digit}` : wheel ? 'SPIN' : 'DROP BALL';
+    drop.title = forced ? 'Only one digit is possible in this round' : wheel ? 'Spin wheel (Spacebar)' : 'Drop ball (Spacebar)';
+    if (wheel) drop.disabled = spinKey() === null;
     stats.hidden = !active;
     if (active) {
       const round = draw.prefix.length + 1;
@@ -90,7 +100,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     }
     progress.hidden = !active || !showId;
     element('plinkoIdLabel').hidden = !active;
-    renderDigits(draw?.prefix || '', draw?.id_length || 0, active);
+    if (!presentingRound) renderDigits(draw?.prefix || '', draw?.id_length || 0, active);
     if (active) {
       const key = JSON.stringify([draw.id, draw.round, draw.slots]);
       if (slotKey !== key) {
@@ -118,6 +128,12 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     settled = ready;
     showId = showEmployeeId;
     display();
+    if (wheel && visible && ready && !working && !document.hidden && !pending && !storage?.current().offline &&
+        draw?.status === 'active' && draw.slots.length === 1 && fixedAttempt !== slotKey) {
+      fixedAttempt = slotKey;
+      dropBall();
+      return;
+    }
     if (!visible || !ready || working || document.hidden || draw?.status === 'active' || draw?.status === 'completed') return;
     if (!entered && entranceTimer === null) {
       entranceTimer = setTimeout(() => {
@@ -147,7 +163,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
   }
 
   async function request(action, data) {
-    const path = `/api/plinko/${action}`, csrf = getCsrf();
+    const path = api + '/' + (wheel && action === 'drop' ? 'spin' : action), csrf = getCsrf();
     const body = JSON.stringify(data);
     const key = JSON.stringify([path, 'POST', body, csrf]);
     if (!storage?.prepareOperation) throw new Error('Refresh this page before drawing.');
@@ -172,7 +188,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       storage.update(response.headers, result, observation);
     } catch (_) {
       storage.markUncertain(operationId, observation);
-      throw new Error('Connection lost. Retry to confirm the same Plinko action.');
+      throw new Error('Connection lost. Retry to confirm the same ' + gameName + ' action.');
     }
     if (!response.ok) throw new Error(result.error || result.message);
     return result;
@@ -218,6 +234,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       const round = action === 'drop' && before?.id === next.id && before.round === body.round && next.round > body.round
         ? next.rounds[body.round] : null;
       if (round && selected && !replay) {
+        presentingRound = true;
         const forced = before.slots.length === 1;
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
         if (!forced) audio?.startDraw();
@@ -226,7 +243,20 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
         audio?.lockDigit(Math.min(before.prefix.length, 6));
         await pause(forced ? 420 : 680);
         await transfer(slot, before.prefix.length);
-        if (next.remaining_count === 1 && next.prefix.length > before.prefix.length + 1) {
+        if (wheel) {
+          renderDigits(next.prefix.slice(0, before.round + 1), next.id_length, true);
+          for (const step of next.rounds.slice(before.round + 1)) {
+            message.textContent = step.forced ? 'Only ' + step.selected_digit + ' is possible. Confirming the fixed digit.' : '';
+            board.render(step.slots);
+            remaining.textContent = String(step.remaining_count);
+            drawProgress.textContent = (step.index + 1) + ' / ' + next.id_length;
+            const label = await board.play(step.selected_digit, {forced:step.forced});
+            audio?.lockDigit(step.index);
+            await pause(230);
+            await transfer(label, step.index);
+            renderDigits(next.prefix.slice(0, step.index + 1), next.id_length, true);
+          }
+        } else if (next.remaining_count === 1 && next.prefix.length > before.prefix.length + 1) {
           message.textContent = 'One employee remains. Confirming the remaining fixed digits.';
           for (let length = before.prefix.length + 1; length <= next.prefix.length; length += 1) {
             renderDigits(next.prefix.slice(0, length), next.id_length);
@@ -234,6 +264,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
           }
         }
       }
+      presentingRound = false;
       accept(result);
       if (draw?.status === 'active') {
         hasPlayed = true;
@@ -253,6 +284,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       audio?.reset();
       message.textContent = error.message || 'Unable to continue the draw.';
     } finally {
+      presentingRound = false;
       working = false;
       display();
       onChange();
@@ -267,7 +299,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       if (pending && !storage?.current().offline) await act(pending.action, pending.body, true);
       if (pending || working) return;
       const version = mutation;
-      const response = await fetch('/api/plinko', {credentials:'same-origin', cache:'no-store'});
+      const response = await fetch(api, {credentials:'same-origin', cache:'no-store'});
       if (!response.ok) throw new Error('unavailable');
       if (working) return;
       const result = await response.json();
@@ -278,7 +310,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       }
     } catch (_) {
       if (prizeId == null) {
-        startMessage = 'Reconnecting to Plinko…';
+        startMessage = 'Reconnecting to ' + gameName + '…';
         display();
       }
     }
