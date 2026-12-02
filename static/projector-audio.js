@@ -23,7 +23,7 @@ window.EventDeskProjectorAudio = (() => {
     const Audio = window.AudioContext || window.webkitAudioContext;
     const buffers = new Map(), cues = new Set();
     let context, musicGain, effectsGain, duckGain;
-    let music, roll, victory;
+    let music, roll, victory, charging;
     let active = false, mode = 'idle', enabled = true;
     let volumes = readVolumes();
     try { enabled = window.localStorage.getItem(muteKey) !== 'off'; } catch (_) {}
@@ -99,6 +99,7 @@ window.EventDeskProjectorAudio = (() => {
     }
 
     function clearCues() {
+      stopCharge();
       stop(roll);
       stop(victory);
       cues.forEach(stop);
@@ -107,10 +108,31 @@ window.EventDeskProjectorAudio = (() => {
     }
 
     function reset() {
-      if (mode === 'idle' && !cues.size) return;
+      if (mode === 'idle' && !cues.size && !charging) return;
       mode = 'idle';
       clearCues();
       if (context) ramp(duckGain.gain, 1, .25);
+    }
+
+    function stopCharge() {
+      stop(charging);
+      charging = null;
+    }
+
+    function startCharge() {
+      if (!active || !enabled || context?.state !== 'running' || charging) return;
+      if (!buffers.has('charge')) {
+        const clip = context.createBuffer(1, Math.ceil(context.sampleRate * 1.7), context.sampleRate);
+        const samples = clip.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) {
+          const t = i / context.sampleRate, fraction = i / samples.length;
+          const wave = 2 * Math.PI * (155 * t + 68 * t * t);
+          const envelope = Math.min(1, t * 10, (1 - fraction) * 14) * (.035 + .09 * fraction);
+          samples[i] = envelope * (Math.sin(wave) + .24 * Math.sin(wave * 2));
+        }
+        buffers.set('charge', clip);
+      }
+      charging = play('charge', effectsGain);
     }
 
     function startDraw() {
@@ -209,7 +231,7 @@ window.EventDeskProjectorAudio = (() => {
       ramp(effectsGain.gain, volumes.effects, .045);
     }
 
-    return {open, close, unlock, toggle, reloadVolumes, startDraw, reelTick, lockDigit, pegHit, finishDraw, celebrate, reset};
+    return {open, close, unlock, toggle, reloadVolumes, startDraw, startCharge, stopCharge, reelTick, lockDigit, pegHit, finishDraw, celebrate, reset};
   }
 
   return {create, readVolumes, saveVolumes, volumeKey};

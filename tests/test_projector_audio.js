@@ -103,6 +103,21 @@ test('reset and page close stop their active sounds and reopening uses the decod
   assert.equal(sources.at(-1).buffer, 'festival-loop');
 });
 
+test('charge uses one local rising cue on the effects bus and reset stops it', async () => {
+  const f = fixture();
+  f.audio.open();
+  await f.unlock();
+  const initial = f.sources.length;
+  f.audio.startCharge();
+  f.audio.startCharge();
+  assert.equal(f.sources.length, initial + 1);
+  const charge = f.sources.at(-1);
+  assert.equal(charge.output, f.gains[1]);
+  assert.ok(charge.buffer.getChannelData(0).some(sample => sample !== 0));
+  f.audio.reset();
+  assert.equal(charge.stopped, true);
+});
+
 test('Plinko peg hits use a short local cue routed through the effects volume', async () => {
   const f = fixture(), {audio, gains, sources} = f;
   audio.open();

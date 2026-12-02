@@ -46,13 +46,14 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
   const context = vm.createContext({document:{getElementById:node, createElement:element,
     body:element(), addEventListener() {}}, window:{addEventListener() {}, crypto:webcrypto, TextEncoder, localStorage},
     location:{search:''}, URLSearchParams, matchMedia:() => ({matches:reducedMotion}),
-    localStorage, setInterval() {}, clearInterval() {}, setTimeout() { return 1; },
+    localStorage, setInterval() {}, clearInterval() {}, clearTimeout() {}, setTimeout() { return 1; },
     fetch:async path => { requests.push(path); return {ok:true, status:200, json:async () => ({items:[]})}; },
   });
   const run = code => vm.runInContext(code, context);
   if (audio) context.window.EventDeskProjectorAudio = {create:() => audio};
   if (includeStorage) run(fs.readFileSync('static/storage-status.js', 'utf8'));
   run(fs.readFileSync('static/digit-draw.js', 'utf8'));
+  run(fs.readFileSync('static/projector-energy.js', 'utf8'));
   run(fs.readFileSync('static/projector.js', 'utf8').replace(/\ninitialize\(\);\s*$/, '\n'));
   run("projectorReady = true; projectorCsrf = 'fixture-csrf'; projectorActivity = {isActive:() => true, touch() {}};");
   const state = extra => ({sequence:1, phase:'waiting', eligible:10, event_name:'Test event',
@@ -377,7 +378,7 @@ test('an early next-prize selection waits for the current winner and fanfare', (
   f.context.performance = {now:() => 0};
   f.context.requestAnimationFrame = callback => { tick = callback; return 1; };
   f.context.cancelAnimationFrame = () => {};
-  f.context.setTimeout = (callback, delay) => { finishHold = callback; assert.equal(delay, 5000); return 1; };
+  f.context.setTimeout = (callback, delay) => { if (delay === 5000) finishHold = callback; return 1; };
   let celebrations = 0;
   f.run('createConfetti = () => { window.onCelebration(); };');
   f.context.window.onCelebration = () => celebrations++;
@@ -470,7 +471,7 @@ test('opening or refreshing with a saved selection or winner starts on All Prize
     f.node('posterPrizes').children[0].listeners.click();
     assert.equal(f.node('drawStage').hidden, false, phase);
     assert.equal(f.node('projectorPrize').textContent, 'Prize 1');
-    assert.equal(f.node('confirmProjectorDraw').textContent, 'Draw again');
+    assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge');
     f.node('showRewards').listeners.click();
     assert.equal(f.node('prizeBoard').hidden, false);
   }
@@ -595,6 +596,8 @@ test('only a matching receipt resolves a business rejection after an uncertain d
 
 test('a failed display refresh after a confirmed draw cannot make the draw uncertain', async () => {
   const f = fixture(), posts = drawReplies(f, [{status:200, resolved:true}]);
+  f.render(f.state());
+  f.run('openPrize(1)');
   const send = f.context.fetch;
   f.context.fetch = (path, options) => options?.method === 'POST' ? send(path, options) : Promise.reject(new Error('display offline'));
   await f.run('drawProjectorPrize({id:1})');
@@ -602,6 +605,23 @@ test('a failed display refresh after a confirmed draw cannot make the draw uncer
   assert.equal(f.context.window.EventDeskStorage.current().uncertain, false);
   assert.equal(f.entries.size, 0);
   assert.match(f.node('projectorMessage').textContent, /saved/i);
+  assert.equal(f.node('confirmProjectorDraw').disabled, true);
+  await f.run('drawProjectorPrize({id:1})');
+  assert.equal(posts.length, 1);
+});
+
+test('recovering a lost reply after refresh reconciles the visible winner with the original draw', async () => {
+  const f = fixture(), posts = drawReplies(f, [new Error('lost reply'), {status:200, resolved:true}]);
+  f.render(f.state());
+  f.run('openPrize(1)');
+  await f.run('drawProjectorPrize({id:1})');
+  f.run('pendingPrize = null; localPrizePreviewId = null');
+  f.render(f.state({sequence:2, phase:'winner_announced', prize:'Prize one', winner:{name:'Synthetic winner'}}));
+  assert.equal(f.node('prizeNext').disabled, true);
+  await f.run('drawProjectorPrize({id:1})');
+  assert.equal(posts[0].options.headers['X-EventDesk-Operation-Id'], posts[1].options.headers['X-EventDesk-Operation-Id']);
+  assert.equal(f.run('awaitingStandardResult()'), false);
+  assert.equal(f.node('prizeNext').disabled, false);
 });
 
 test('a synced SQL state re-enables the original draw retry without resolving its saved UUID', async () => {
@@ -684,9 +704,9 @@ test('projector loads deferred storage helper before the draw script', () => {
 
 test('projector draws the stage poster once, outside the SVG effects layer', () => {
   const html = fs.readFileSync('static/projector.html', 'utf8');
-  const poster = '/static/assets/tokin-stage-no-title.png';
+  const poster = '/static/assets/tokin-2027-stage.webp';
   const baseTemplate = /<template id="posterPrizeBase">[\s\S]*?<\/template>/;
-  assert.match(html.match(baseTemplate)?.[0] || '', /<image [^>]*clip-path="url\(#poster-base-outline\)"/);
+  assert.match(html.match(baseTemplate)?.[0] || '', /href="\/static\/assets\/gold-stage-podium.png"/);
   const stage = html.replace(baseTemplate, '');
   const sources = stage.match(/<(?:img|image)\b[^>]*>/gi) || [];
   const posterElements = sources.filter(tag => tag.includes(`"${poster}"`));

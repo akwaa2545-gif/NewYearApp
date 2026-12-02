@@ -1133,6 +1133,9 @@ class APITests(unittest.TestCase):
     def test_projector_audio_and_typefaces_are_public_static_assets(self):
         assets = {
             'projector-audio.js': 'text/javascript',
+            'projector-energy.js': 'text/javascript',
+            'assets/tokin-2027-stage.webp': 'image/webp',
+            'assets/gold-stage-podium.png': 'image/png',
             'assets/lucky-draw-2027-title.png': 'image/png',
             'assets/prize-rank-ribbon.png': 'image/png',
             'assets/md-best-prize-medal.png': 'image/png',

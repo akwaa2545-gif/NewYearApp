@@ -12,9 +12,6 @@
 .plinko-stage button:disabled { opacity: .64; cursor: default; }
 .plinko-stage button:focus-visible { outline: 2px solid #fff3b9; outline-offset: 3px; }
 
-.plinko-clear-podium { opacity: 0; transition: opacity .4s ease; }
-.is-plinko-playing .plinko-clear-podium { opacity: 1; }
-
 .is-plinko-view .prize-track {
   transition: translate 550ms cubic-bezier(.45,0,.2,1);
 }
@@ -174,7 +171,6 @@
   width: var(--plinko-controls-width);
   animation: plinko-controls-arrive .55s ease-out both;
 }
-.is-plinko-winner .plinko-progress { top: 71.5%; }
 .plinko-stats {
   display: grid;
   gap: 1.15cqh;
@@ -290,34 +286,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-.plinko-winner {
-  display: grid;
-  gap: .25cqh;
-  width: fit-content;
-  max-width: 100%;
-  margin: .85cqh auto 0;
-  padding: .9cqh 2.2cqw;
-  border: 1px solid #ffcf63;
-  border-radius: 1.2cqh;
-  background: radial-gradient(ellipse at 50% 0%, #4a83bf7a, transparent 64%),
-    linear-gradient(#0c4285, #061d48);
-  box-shadow: inset 0 0 .7cqh #071a3d, 0 0 1.35cqh #f6c55a96;
-  color: white;
-  font: 600 clamp(13px, 2.1cqh, 26px)/1.25 Pridi, Georgia, serif;
-  overflow-wrap: anywhere;
-  animation: plinko-winner-arrive .82s cubic-bezier(.22,.65,.29,1);
-}
-
-@keyframes plinko-winner-arrive {
-  from { opacity: 0; transform: translateY(1.2cqh) scale(.96); }
-  58% { box-shadow: inset 0 0 1.6cqh #f6c55a72, 0 0 2.1cqh #ffe7a2; }
-}
-
-.plinko-winner strong {
-  color: #ffe191;
-  font: 700 clamp(18px, 3.6cqh, 42px)/1.17 Cinzel, Pridi, Georgia, serif;
-}
-
 .plinko-flying-digit {
   position: fixed;
   z-index: 10;
@@ -334,6 +302,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-plinko-view .prize-track, .plinko-clear-podium, .plinko-prize-base, .plinko-machine, .plinko-progress, .plinko-drop { transition: none; }
-  .plinko-winner, .plinko-drop:enabled, .is-plinko-playing .plinko-progress, .is-plinko-playing .plinko-id-digit.is-filled { animation: none; }
+  .is-plinko-view .prize-track, .plinko-prize-base, .plinko-machine, .plinko-progress, .plinko-drop { transition: none; }
+  .plinko-drop:enabled, .is-plinko-playing .plinko-progress, .is-plinko-playing .plinko-id-digit.is-filled { animation: none; }
 }

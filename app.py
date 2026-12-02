@@ -675,16 +675,33 @@ def order_reward_prizes(db, prizes):
     return sorted(prizes, key=lambda prize: (positions.get(prize['id'], len(positions) + prize['id']), prize['id']))
 
 
-def plinko_prize_id(db, prizes=None):
+ARCADE_PRIZE_PATTERNS = {
+    'plinko': r'\bGrand Filano\b',
+    'lucky_wheel': r'\biPhone\b',
+    'lucky_doors': r'\bSpecial Gift (?:from|form) MD\b',
+}
+
+
+def arcade_game_assignments(db, prizes=None):
     if prizes is None:
-        prizes = db.execute('SELECT id,name FROM prizes WHERE active=1')
+        prizes = list(db.execute('SELECT id,name FROM prizes WHERE active=1'))
     assignments = get_setting('arcade_game_assignments', db=db)
     if assignments is not None:
-        prize_id = assignments.get('plinko') if isinstance(assignments, dict) else None
-        return prize_id if type(prize_id) is int and any(prize['id'] == prize_id for prize in prizes) else None
-    # Existing TOKIN events can resolve the assignment before an administrator saves the ID.
-    matches = [prize['id'] for prize in prizes if re.search(r'\bGrand Filano\b', prize['name'], re.I)]
-    return matches[0] if len(matches) == 1 else None
+        if not isinstance(assignments, dict):
+            return {}
+        active_ids = {p['id'] for p in prizes}
+        return {game: value for game, value in assignments.items()
+                if game in ARCADE_PRIZE_PATTERNS and type(value) is int and value in active_ids}
+    resolved = {}
+    for game, pattern in ARCADE_PRIZE_PATTERNS.items():
+        matches = [p['id'] for p in prizes if re.search(pattern, p['name'], re.I)]
+        if len(matches) == 1 and matches[0] not in resolved.values():
+            resolved[game] = matches[0]
+    return resolved
+
+
+def plinko_prize_id(db, prizes=None):
+    return arcade_game_assignments(db, prizes).get('plinko')
 
 
 def _open_plinko_draw(db):
@@ -1254,7 +1271,8 @@ def get_projector_state(db=None):
     prizes = order_reward_prizes(db, [dict(row) for row in db.execute('''SELECT p.id,p.name,p.quantity,
         EXISTS(SELECT 1 FROM reward_images i WHERE i.prize_id=p.id) AS has_image
         FROM prizes p WHERE p.active=1 ORDER BY p.id''')])
-    plinko_id = plinko_prize_id(db, prizes)
+    assignments = arcade_game_assignments(db, prizes)
+    plinko_id = assignments.get('plinko')
     open_plinko = _open_plinko_draw(db)
     plinko_active = bool(open_plinko and open_plinko['prize_id'] == plinko_id)
     if (phase == 'preparing' and open_plinko and not plinko_active
@@ -1295,6 +1313,7 @@ def get_projector_state(db=None):
         'prize_image_name': prize_image.get('filename') if prize_image_valid else None,
         'prizes': prizes,
         'plinko_prize_id': plinko_id,
+        'arcade_game_assignments': assignments,
         'plinko_active': plinko_active,
         'server_time': now(),
     }
@@ -2910,18 +2929,19 @@ def update_settings(payload, actor):
             if not re.fullmatch(r'#[0-9A-Fa-f]{6}', value):
                 raise ValueError('Accent color must be a six-digit hex color.')
         elif key == 'arcade_game_assignments':
-            if (not isinstance(value, dict) or value.keys() - {'plinko'}
-                    or any(type(prize_id) is not int or prize_id <= 0 for prize_id in value.values())):
-                raise ValueError('Arcade game assignments must map Plinko to an active prize ID.')
+            if (not isinstance(value, dict) or value.keys() - ARCADE_PRIZE_PATTERNS.keys()
+                    or any(type(prize_id) is not int or prize_id <= 0 for prize_id in value.values())
+                    or len(set(value.values())) != len(value)):
+                raise ValueError('Each arcade game must map to a distinct active prize ID.')
         values[key] = value
     with db_connection() as db:
         db.execute('BEGIN IMMEDIATE')
         if active_plinko_draw(db) and {'projector_show_employee_id', 'allow_multiple_wins',
                                        'require_verification_for_draw', 'arcade_game_assignments'}.intersection(values):
             raise ValueError('Wait for the Plinko draw to finish before changing its draw settings.')
-        prize_id = values.get('arcade_game_assignments', {}).get('plinko')
-        if prize_id is not None and not db.execute('SELECT id FROM prizes WHERE id=? AND active=1', (prize_id,)).fetchone():
-            raise ValueError('Arcade game assignments must refer to an active prize.')
+        for prize_id in values.get('arcade_game_assignments', {}).values():
+            if not db.execute('SELECT id FROM prizes WHERE id=? AND active=1', (prize_id,)).fetchone():
+                raise ValueError('Arcade game assignments must refer to an active prize.')
         for key, value in values.items():
             set_setting(db, key, value, actor)
         audit(db, actor, 'settings.updated', 'settings', None, values)
@@ -3328,7 +3348,7 @@ class PartyHandler(BaseHTTPRequestHandler):
             if path.startswith('/static/'):
                 filename = path[len('/static/'):]
                 if filename not in ('styles.css', 'app.js', 'theme-init.js', 'projector.css',
-                                    'projector.js', 'projector-audio.js', 'digit-draw.css', 'digit-draw.js',
+                                    'projector.js', 'projector-audio.js', 'projector-energy.js', 'digit-draw.css', 'digit-draw.js',
                                     'plinko-board.js', 'plinko.css', 'plinko-stage.js', 'plinko-stage.css',
                                     'assets/audio/festival-loop.wav', 'assets/audio/drum-roll.wav',
                                     'assets/audio/digit-lock.wav', 'assets/audio/victory.wav',
@@ -3342,6 +3362,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/childhood-hometown-background.png',
                                     'assets/tokin-logo.png', 'assets/tokin-projector-logo.png', 'assets/tokin-2070-stage-background.png',
                                     'assets/tokin-stage-no-title.png', 'assets/lucky-draw-2027-title.png',
+                                    'assets/tokin-2027-stage.webp', 'assets/gold-stage-podium.png',
                                     'assets/prize-rank-ribbon.png', 'assets/md-best-prize-medal.png'):
                     return self.fail('Not found.', 404)
                 return self.serve_static(FRONTEND / filename)
@@ -3669,7 +3690,7 @@ class PartyHandler(BaseHTTPRequestHandler):
         raw = filename.read_bytes()
         content_type = {
             '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-            '.png': 'image/png', '.otf': 'font/otf', '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
+            '.png': 'image/png', '.webp': 'image/webp', '.otf': 'font/otf', '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
             '.wav': 'audio/wav',
         }.get(filename.suffix, 'text/javascript; charset=utf-8')
         return self.send_bytes(raw, content_type)

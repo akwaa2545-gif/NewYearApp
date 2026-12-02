@@ -109,6 +109,9 @@ class BuildBundleTests(unittest.TestCase):
             self.build()
         expected = {
             'projector-audio.js': 'text/javascript; charset=utf-8',
+            'projector-energy.js': 'text/javascript; charset=utf-8',
+            'assets/tokin-2027-stage.webp': 'image/webp',
+            'assets/gold-stage-podium.png': 'image/png',
             'plinko-board.js': 'text/javascript; charset=utf-8',
             'plinko.css': 'text/css',
             'plinko-stage.js': 'text/javascript; charset=utf-8',

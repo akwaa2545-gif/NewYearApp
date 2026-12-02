@@ -64,7 +64,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
     document.getElementById('presentation').classList.toggle('is-plinko-playing', playing);
     stage.hidden = !visible;
     stage.classList.toggle('is-plinko-playing', playing);
-    stage.classList.toggle('is-plinko-winner', completed);
     machine.hidden = !visible || (!active && !hasPlayed);
     drop.hidden = !visible || !active;
     start.hidden = active || completed || pending?.action === 'drop';
@@ -89,15 +88,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       message.textContent = '';
       delete message.dataset.availability;
     }
-    const winner = element('plinkoWinner');
-    winner.hidden = !completed;
-    if (completed) {
-      element('plinkoWinnerName').textContent = draw.winner.name || 'Winner';
-      const department = element('plinkoWinnerDepartment');
-      department.textContent = draw.winner.department || '';
-      department.hidden = !department.textContent;
-    }
-    progress.hidden = !(active || (completed && showId));
+    progress.hidden = !active || !showId;
     element('plinkoIdLabel').hidden = !active;
     renderDigits(draw?.prefix || '', draw?.id_length || 0, active);
     if (active) {
@@ -227,7 +218,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       } else if (draw?.status === 'completed' && round && selected && !replay) {
         display();
         await pause(560);
-        onWinner();
       }
       if (draw?.status !== 'completed' || !round || replay) {
         // Allow the metallic lock cue to finish before restoring music.
@@ -242,6 +232,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner}) {
       working = false;
       display();
       onChange();
+      if (!replay && selected && before?.status === 'active' && draw?.status === 'completed') onWinner();
     }
   }
 

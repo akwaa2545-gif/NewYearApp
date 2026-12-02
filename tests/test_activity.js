@@ -30,6 +30,7 @@ function fixture(page, includeActivity = true) {
   if (includeActivity) vm.runInContext(fs.readFileSync('static/activity.js', 'utf8'), context);
   const run = code => vm.runInContext(code, context);
   if (page) {
+    if (page === 'projector') run(fs.readFileSync('static/projector-energy.js', 'utf8'));
     run(fs.readFileSync(`static/${page}.js`, 'utf8').replace(/\ninitialize\(\);\s*$/, '\n'));
     if (page === 'app') run("state.profile = {role:'staff'}; state.view = 'draw'; refreshStats = async () => fetch('/stats'); loadWinnerHistory = async () => fetch('/history'); loadProjectorState = async () => fetch('/api/projector/state'); renderProjectorState = () => {}; startAppBackground(); connectProjectorState();");
     else run('render = () => {}; projectorReady = true; startProjectorBackground();');

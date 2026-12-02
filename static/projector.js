@@ -30,10 +30,31 @@ let projectorActivity = null, projectorReady = false, statePollTimer = null;
 const projectorDigits = window.EventDeskDigitDraw?.create(byId('projectorDigits'),
   {reducedMotion:reducedMotion.matches, onTick:projectorAudio?.reelTick});
 const projectorWinnerDigits = window.EventDeskDigitDraw?.create(byId('projectorWinnerId'), {reducedMotion:true});
+const energy = window.EventDeskEnergy.create({
+  audio:projectorAudio, reducedMotion, onChange:() => renderView(),
+  onDraw:id => {
+    if (!document.hidden && !byId('confirmProjectorDraw').disabled && id === selectedPrizeId)
+      void drawProjectorPrize(boardPrizes.find(prize => prize.id === id));
+    else { energy.select(null); renderView(); }
+  }
+});
+const standardResumeKey = 'eventdesk-projector-standard-draw';
+let standardResume = null;
+try { standardResume = JSON.parse(sessionStorage.getItem(standardResumeKey)); } catch (_) {}
+function rememberStandardDraw(value) {
+  standardResume = value;
+  try {
+    if (value) sessionStorage.setItem(standardResumeKey, JSON.stringify(value));
+    else sessionStorage.removeItem(standardResumeKey);
+  } catch (_) {}
+}
+function awaitingStandardResult() {
+  return Boolean(standardResume?.confirmed && lastRenderedSequence <= standardResume.after);
+}
 const plinkoStage = window.EventDeskPlinkoStage?.create({
   audio:projectorAudio, reducedMotion, getCsrf:() => projectorCsrf,
   onChange:() => renderView(),
-  onWinner:() => { createConfetti(); projectorAudio?.celebrate(); }
+  onWinner:celebrateWinner
 });
 
 const plinkoDismissalKey = 'eventdesk-dismissed-plinko';
@@ -43,7 +64,8 @@ let dismissedPlinkoDraw = null;
 try { dismissedPlinkoDraw = sessionStorage.getItem(plinkoDismissalKey); } catch (_) {}
 
 function isPlinko(id) {
-  return id != null && latestState?.plinko_prize_id != null && String(id) === String(latestState.plinko_prize_id);
+  const assigned = latestState?.arcade_game_assignments?.plinko ?? latestState?.plinko_prize_id;
+  return id != null && assigned != null && String(id) === String(assigned);
 }
 
 function assignedPlinkoDraw() {
@@ -235,9 +257,12 @@ function startDigitDraw(state) {
     applyDeferredProjectorState();
   });
 }
-function showWinner(state) {
-  const winner = state.winner; if (!winner) return;
-  if (state.show_employee_id !== false && digitSequence === state.sequence && projectorDigits?.isSpinning()) return;
+function celebrateWinner() {
+  createConfetti();
+  projectorAudio?.celebrate();
+}
+function displayWinnerDetails(state) {
+  const winner = state.winner;
   const id = state.show_employee_id === false ? '' : winner.employee_id || '';
   const boxesShown = projectorDigits?.show(id) === true;
   projectorWinnerDigits?.reset();
@@ -252,11 +277,15 @@ function showWinner(state) {
   byId('drawStage').classList.add('is-revealed');
   text('winnerRound', winner.round_name || state.round_name || '');
   byId('winnerStage').hidden = true; byId('drawStage').hidden = false;
+  byId('projectorDigits').hidden = !boxesShown;
+}
+function showWinner(state) {
+  if (!state.winner || (state.show_employee_id !== false && digitSequence === state.sequence && projectorDigits?.isSpinning())) return;
+  displayWinnerDetails(state);
   if (byId('winnerStage').dataset.sequence !== String(state.sequence)) {
     byId('winnerStage').dataset.sequence = String(state.sequence);
-    createConfetti();
     // Opening a saved result should not replay its fanfare.
-    if (digitSequence === state.sequence || Number(state.sequence) !== initialSequence) projectorAudio?.celebrate();
+    if (digitSequence === state.sequence || Number(state.sequence) !== initialSequence) celebrateWinner();
     if (digitSequence === state.sequence && !reducedMotion.matches) {
       // Give the reveal and the five-second victory cue time before moving on.
       winnerHoldTimer = setTimeout(() => {
@@ -269,13 +298,18 @@ function showWinner(state) {
 }
 function showDraw(state) {
   byId('winnerStage').hidden = true; byId('drawStage').hidden = false;
+  byId('projectorDigits').hidden = false;
   byId('drawStage').classList.remove('is-revealed');
   byId('projectorWinnerMeta').hidden = true;
   byId('projectorDrawWinnerName').hidden = true;
   byId('projectorDrawIdFallback').hidden = true;
   const copy = phaseCopy(state.phase); text('phaseTitle', copy[0]); text('phaseDetail', copy[1]);
   if (state.phase === 'spinning' || state.phase === 'winner_selected') startDigitDraw(state);
-  else { projectorAudio?.reset(); projectorDigits?.reset(); projectorWinnerDigits?.reset(); }
+  else {
+    if (energy.phase !== 'charging' && energy.phase !== 'pulse') projectorAudio?.reset();
+    projectorDigits?.reset();
+    projectorWinnerDigits?.reset();
+  }
 }
 function fitPrizeNameplate(label) {
   if (!label.clientWidth || !label.firstChild) return;
@@ -463,6 +497,14 @@ function renderPosterPrizes(prizes) {
     const rank = ranks.get(prize.id);
     const featured = rank === undefined;
     node.classList.toggle('poster-prize--featured', featured);
+    if (prize.quantity > 0 && prize.winners.length >= prize.quantity) {
+      node.classList.add('is-awarded');
+      node.setAttribute('aria-label', prize.name + ' — awarded');
+      const status = document.createElement('small');
+      status.className = 'poster-awarded';
+      status.textContent = 'Awarded';
+      node.append(status);
+    }
     if (!featured && showcase) {
       node.style.setProperty('--prize-column', showcaseColumns[rank - 1]);
       node.style.setProperty('--prize-row', (rank - 1) % 5 < 3 ? 1 : 2);
@@ -538,7 +580,6 @@ function clearPosterSelection() {
   const motion = posterMotion;
   posterMotion = null;
   motion?.animations.forEach(animation => animation.cancel());
-  motion?.podium?.remove();
   posterSelection?.classList.remove('is-selected');
   posterSelection = null;
   byId('posterPrizes').classList.remove('is-selecting');
@@ -591,28 +632,10 @@ function animatePosterEntry(button) {
   move(button.querySelector('.poster-prize-label .prize-plaque'), group.querySelector('.prize-plaque'));
   move(button.querySelector('.poster-prize-rank'), group.querySelector('.poster-prize-rank'));
   const base = button.querySelector('.poster-prize-base');
-  let podium;
-  if (base) {
-    const from = base.getBoundingClientRect(), parent = group.getBoundingClientRect();
-    const artwork = track.closest('.scene-frame').querySelector('.scene-art');
-    const art = artwork.getBoundingClientRect(), crop = base.viewBox.baseVal;
-    const scale = art.width / artwork.naturalWidth;
-    if (scale && from.width && from.height) {
-      podium = base.cloneNode(true);
-      podium.style.cssText = `inset:auto;left:${from.left - parent.left}px;top:${from.top - parent.top}px;width:${from.width}px;transform-origin:top left;`;
-      group.prepend(podium);
-      const x = art.left + crop.x * scale - from.left, y = art.top + crop.y * scale - from.top;
-      const zoom = crop.width * scale / from.width;
-      animations.push(podium.animate([
-        {transform:'none', opacity:1},
-        {opacity:.65, offset:.55},
-        {transform:`translate(${x}px, ${y}px) scale(${zoom})`, opacity:0},
-      ], timing));
-    }
-  }
+  if (base) move(base, presentation.querySelector('.stage-podium'));
   button.classList.add('is-selected');
   byId('posterPrizes').classList.add('is-selecting');
-  const motion = {animations, podium};
+  const motion = {animations};
   posterMotion = motion;
   void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
     if (posterMotion !== motion) return;
@@ -625,6 +648,7 @@ function openPrize(id, animateEntry = false) {
   if (projectorDrawing || pendingPrize || plinkoStage?.busy() || assignedPlinkoDraw()?.status === 'active'
       || winnerHoldTimer !== null || projectorDigits?.isSpinning() || ['spinning','winner_selected'].includes(currentPhase)) return;
   byId('presentation').classList.toggle('has-poster-entry', animateEntry);
+  rememberStandardDraw(null);
   staffPlinkoRequest = null;
   localPrizePreviewId = id; currentView = 'draw'; text('projectorMessage', '');
   renderView();
@@ -643,6 +667,7 @@ function returnToPrizeBoard() {
     try { sessionStorage.setItem(plinkoDismissalKey, dismissedPlinkoDraw); } catch (_) {}
   }
   staffPlinkoRequest = null;
+  rememberStandardDraw(null);
   dismissedPrizeSequence = lastRenderedSequence;
   localPrizePreviewId = null;
   renderView();
@@ -659,6 +684,25 @@ function advancePrize() {
   }
   else returnToPrizeBoard();
 }
+
+let leavingStage = false;
+async function navigateStage(action) {
+  if (leavingStage || energy.held) return;
+  const sequence = lastRenderedSequence, prize = selectedPrizeId;
+  leavingStage = true;
+  const layers = [byId('drawStage'), byId('plinkoStage')];
+  if (action === returnToPrizeBoard) layers.push(byId('prizeTrack'));
+  const animations = reducedMotion.matches ? [] : layers.filter(layer => !layer.hidden && layer.animate)
+    .map(layer => layer.animate([{opacity:1}, {opacity:0, transform:'translateY(5px)'}],
+      {duration:220, easing:'ease-in', fill:'forwards'}));
+  try {
+    if (animations.length) await Promise.allSettled(animations.map(item => item.finished));
+    if (sequence === lastRenderedSequence && selectedPrizeId === prize && !projectorDrawing) action();
+  } finally {
+    animations.forEach(item => item.cancel());
+    leavingStage = false;
+  }
+}
 function renderView() {
   if (!latestState) return;
   byId('presentation').scrollTop = 0;
@@ -669,7 +713,12 @@ function renderView() {
   const restoredDraw = visiblePlinkoDraw();
   const restored = restoredDraw && boardPrizes.find(prize => isPlinko(prize.id));
   const requested = isPlinko(staffPlinkoRequest) && boardPrizes.find(prize => isPlinko(prize.id));
-  const selected = restored || requested || preview || (lastRenderedSequence > initialSequence && dismissedPrizeSequence !== lastRenderedSequence
+  const matchingRound = standardResume && lastRenderedSequence === standardResume.after + 1
+    && ['spinning','winner_selected','winner_announced'].includes(latestState.phase);
+  const resumed = standardResume && boardPrizes.find(prize => prize.id === standardResume.id
+    && ((matchingRound && prize.name === latestState.prize) || awaitingStandardResult()
+      || window.EventDeskStorage?.current().uncertain));
+  const selected = restored || requested || preview || resumed || (lastRenderedSequence > initialSequence && dismissedPrizeSequence !== lastRenderedSequence
     && latestState.phase !== 'waiting'
     && boardPrizes.find(prize => prize.name === latestState.prize));
   if (posterSelection && !preview) {
@@ -683,6 +732,12 @@ function renderView() {
   const plinkoView = Boolean(plinkoStage && isPlinko(selected?.id));
   byId('presentation').classList.toggle('is-plinko-view', plinkoView);
   byId('confirmProjectorDraw').hidden = plinkoView;
+  byId('repeatProjectorDraw').hidden = true;
+  if (!selected || plinkoView) {
+    energy.select(null);
+    byId('drawStage').dataset.energy = 'idle';
+    byId('energyControls').hidden = true;
+  }
   if (!plinkoView) plinkoStage?.show({visible:false, ready:false});
   renderPrizeBoard();
   if (!selected) {
@@ -722,6 +777,7 @@ function renderView() {
   byId('drawStage').hidden = displayedPrize === null || entering;
   byId('drawNavigation').hidden = displayedPrize === null || entering;
   const switching = Boolean(prizeAnimation) || displayedPrize?.id !== selected.id;
+  if (switching) byId('drawStage').hidden = true;
   if (plinkoView) {
     const ready = !switching && !entering;
     const busy = !ready || plinkoStage.busy() || assignedPlinkoDraw()?.status === 'active';
@@ -730,6 +786,10 @@ function renderView() {
     byId('showRewards').textContent = 'All Prizes';
     byId('prizeNext').textContent = 'Next Prize';
     plinkoStage.show({visible:true, ready, showEmployeeId:latestState.show_employee_id !== false});
+    const result = assignedPlinkoDraw();
+    if (ready && result?.status === 'completed' && result.winner && !plinkoStage.busy()) {
+      displayWinnerDetails({...latestState, winner:result.winner, prize:selected.name});
+    }
     return;
   }
   byId('showRewards').textContent = 'Back to All Prizes';
@@ -745,16 +805,30 @@ function renderView() {
   }
   const status = window.EventDeskStorage?.current(), retry = Boolean(pendingPrize) || status?.uncertain === true;
   const reelBusy = winnerHoldTimer !== null || projectorDigits?.isSpinning() || ['spinning','winner_selected'].includes(currentPhase);
-  const busy = switching || reelBusy || projectorDrawing || Boolean(pendingPrize);
+  const busy = switching || entering || reelBusy || projectorDrawing || Boolean(pendingPrize)
+    || Boolean(standardResume && status?.uncertain) || awaitingStandardResult();
   const helperReady = typeof window.EventDeskStorage?.prepareOperation === 'function';
-  byId('confirmProjectorDraw').disabled = !helperReady || switching || reelBusy || projectorDrawing || status?.offline === true
-    || Boolean(pendingPrize && pendingPrize.id !== selected.id)
-    || (!retry && (busy || !Number(latestState.eligible)));
-  byId('confirmProjectorDraw').textContent = !helperReady ? 'Refresh to draw' : retry ? 'Retry draw'
-    : selected.winners.length ? 'Draw again' : 'Draw';
-  byId('prizeNext').disabled = busy;
+  const revealed = displayState.phase === 'winner_announced' && !!displayState.winner;
+  const blocked = !helperReady || switching || entering || reelBusy || projectorDrawing || awaitingStandardResult() || status?.offline === true
+    || Boolean(pendingPrize && pendingPrize.id !== selected.id) || (!retry && (!Number(latestState.eligible) || revealed));
+  energy.select(blocked || retry ? null : selected.id);
+  const charging = ['charging', 'pulse', 'submitted'].includes(energy.phase);
+  const stage = byId('drawStage'), button = byId('confirmProjectorDraw');
+  stage.dataset.energy = energy.phase;
+  if (energy.phase === 'gathering') prepareEnergyParticles();
+  stage.style.setProperty('--energy-time', energy.duration + 'ms');
+  byId('energyControls').hidden = switching || entering || (revealed && !retry) || reelBusy || projectorDrawing;
+  button.disabled = blocked || energy.phase === 'gathering';
+  button.textContent = !helperReady ? 'Refresh to draw' : retry ? 'Retry draw'
+    : charging ? 'Charging' : 'Hold to charge';
+  button.classList.toggle('is-held', energy.held);
+  text('energyMessage', energy.phase === 'gathering' ? 'Gathering eligible employees'
+    : charging ? 'Charging the reels' : !latestState.eligible ? 'Waiting for check-in' : '');
+  byId('repeatProjectorDraw').hidden = !revealed || retry;
+  byId('repeatProjectorDraw').disabled = busy || !Number(latestState.eligible);
+  byId('prizeNext').disabled = busy || charging;
   byId('prizeNext').textContent = boardPrizes.indexOf(selected) < boardPrizes.length - 1 ? 'Next Prize' : 'Finish show';
-  byId('showRewards').disabled = busy;
+  byId('showRewards').disabled = busy || charging;
 }
 
 async function requestProjectorDraw(prize) {
@@ -792,16 +866,24 @@ async function requestProjectorDraw(prize) {
 
 async function drawProjectorPrize(prize) {
   projectorActivity?.touch();
-  if (projectorDrawing || !prize || prizeAnimation || winnerHoldTimer !== null
+  if (projectorDrawing || !prize || prizeAnimation || winnerHoldTimer !== null || awaitingStandardResult()
       || (requestedPrize && displayedPrize?.id !== requestedPrize.id)) return;
+  const before = Number(latestState?.sequence ?? -1);
+  const retryingSavedDraw = standardResume?.id === prize.id &&
+    (pendingPrize || window.EventDeskStorage?.current().uncertain);
+  if (!retryingSavedDraw) rememberStandardDraw({id:prize.id, after:before});
   projectorDrawing = true; renderView(); text('projectorMessage', 'Starting draw…');
   try {
     const result = await requestProjectorDraw(prize);
+    rememberStandardDraw({id:prize.id, after:standardResume?.after ?? before, confirmed:true});
     localDrawWinner = {prizeId:prize.id, employeeId:result.winner.employee_id,
       sequence:Number(latestState?.sequence ?? -1) + 1};
     text('projectorMessage', 'Draw started');
     try { await loadState(); } catch (_) { text('projectorMessage', 'Draw saved. Reconnecting.'); }
-  } catch (error) { text('projectorMessage', error.message || 'Connection lost. Check the result first.'); }
+  } catch (error) {
+    if (!pendingPrize && !window.EventDeskStorage?.current().uncertain) rememberStandardDraw(null);
+    text('projectorMessage', error.message || 'Connection lost. Check the result first.');
+  }
   finally { projectorDrawing = false; renderView(); }
 }
 function render(state) {
@@ -904,12 +986,56 @@ window.addEventListener('pageshow', event => {
 byId('fullscreenToggle').addEventListener('click', async () => {
   try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch (_) {}
 });
-byId('confirmProjectorDraw').addEventListener('click', () => drawProjectorPrize(boardPrizes.find(prize => prize.id === selectedPrizeId)));
+const chargeButton = byId('confirmProjectorDraw');
+function prepareEnergyParticles() {
+  const host = byId('energyParticles');
+  if (host.childElementCount) return;
+  // Short clock pulses and binary symbols are independent of employee data.
+  for (let i = 0; i < 22; i++) {
+    const spark = document.createElement('i');
+    const angle = Math.PI * 2 * i / 22;
+    spark.style.setProperty('--from-x', (Math.cos(angle) * (28 + i % 5)) + 'cqw');
+    spark.style.setProperty('--from-y', (Math.sin(angle) * (8 + i % 4)) + 'cqh');
+    spark.style.setProperty('--to-x', ((i % 7 - 3) * 6.3) + 'cqw');
+    spark.style.setProperty('--lead', -(i % 9) * .12 + 's');
+    if (i % 4 === 0) spark.textContent = i % 8 ? '1' : '0';
+    host.append(spark);
+  }
+}
+function startChargeInput() {
+  if (leavingStage || document.hidden || byId('energyControls').hidden || chargeButton.disabled || chargeButton.hidden) return;
+  if (pendingPrize || window.EventDeskStorage?.current().uncertain) {
+    void drawProjectorPrize(boardPrizes.find(prize => prize.id === selectedPrizeId));
+  } else energy.press();
+}
+chargeButton.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  chargeButton.setPointerCapture(event.pointerId);
+  startChargeInput();
+});
+chargeButton.addEventListener('pointerup', () => energy.release());
+chargeButton.addEventListener('pointercancel', () => energy.cancel());
+// Keyboard activation, assistive technology, and programmatic clicks have no pointerdown.
+chargeButton.addEventListener('click', event => { if (!event.detail) { startChargeInput(); energy.release(); } });
+document.addEventListener('keydown', event => {
+  if (event.code !== 'Space' || currentView !== 'draw' || isPlinko(selectedPrizeId)
+      || byId('energyControls').hidden || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || event.target.closest?.('input,textarea,select,a,[contenteditable],button:not(#confirmProjectorDraw)')) return;
+  event.preventDefault();
+  if (!event.repeat) startChargeInput();
+});
+document.addEventListener('keyup', event => {
+  if (event.code === 'Space' && energy.held) { event.preventDefault(); energy.release(); }
+});
+window.addEventListener('blur', () => energy.cancel());
+window.addEventListener('pagehide', () => energy.cancel());
+document.addEventListener('visibilitychange', () => { if (document.hidden) energy.cancel(); });
+byId('repeatProjectorDraw').addEventListener('click', () => openPrize(selectedPrizeId));
 byId('startShowDraw').addEventListener('click', startShow);
-byId('showRewards').addEventListener('click', returnToPrizeBoard);
+byId('showRewards').addEventListener('click', () => navigateStage(returnToPrizeBoard));
 byId('boardPrevious').addEventListener('click', () => { boardPage = (boardPage + Math.ceil(boardPrizes.length / boardPageSize) - 1) % Math.ceil(boardPrizes.length / boardPageSize); renderPrizeBoard(); });
 byId('boardNext').addEventListener('click', () => { boardPage += 1; renderPrizeBoard(); });
-byId('prizeNext').addEventListener('click', advancePrize);
+byId('prizeNext').addEventListener('click', () => navigateStage(advancePrize));
 window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== window.opener || event.data?.type !== 'eventdesk-open-plinko'
       || !isPlinko(event.data.prizeId)) return;

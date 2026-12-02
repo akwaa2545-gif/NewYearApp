@@ -25,6 +25,9 @@ RUNTIME_FILES = (
 PACKAGES = ('qrcode', 'openpyxl', 'et_xmlfile')
 PROJECTOR_ASSETS = (
     'projector-audio.js',
+    'projector-energy.js',
+    'assets/tokin-2027-stage.webp',
+    'assets/gold-stage-podium.png',
     'plinko-board.js',
     'plinko.css',
     'plinko-stage.js',
@@ -44,6 +47,7 @@ ASSET_MIME_TYPES = {
     '.js': 'text/javascript; charset=utf-8',
     '.ttf': 'font/ttf',
     '.wav': 'audio/wav',
+    '.webp': 'image/webp',
 }
 
 

@@ -71,6 +71,22 @@ class PlinkoTests(unittest.TestCase):
         app.update_settings({'arcade_game_assignments': {}}, 'admin')
         self.assertIsNone(app.get_plinko_state()['prize_id'])
 
+    def test_reserved_games_publish_ids_and_continue_to_use_standard_draws(self):
+        iphone = app.save_prize({'name': 'iPhone 18 Pro Max'}, 'test')['id']
+        md = app.get_projector_state()['prizes'][0]['id']
+        assignments = {'plinko': self.motorcycle, 'lucky_wheel': iphone, 'lucky_doors': md}
+        self.assertEqual(app.get_projector_state()['arcade_game_assignments'], assignments)
+        app.update_settings({'arcade_game_assignments': assignments}, 'admin')
+        app.save_prize({'id': iphone, 'name': 'Synthetic handset'}, 'test')
+        self.assertEqual(app.get_projector_state()['arcade_game_assignments'], assignments)
+        self.employees('0100000', '2000000')
+        self.check_in('0100000', '2000000')
+        for prize_id in (iphone, md):
+            self.assertEqual(app.draw_configured_prize(prize_id, 'test')[1], 'drawn')
+        for invalid in ({'lucky_doors': md, 'plinko': md}, {'lucky_wheel': 9999}):
+            with self.assertRaises(ValueError):
+                app.update_settings({'arcade_game_assignments': invalid}, 'admin')
+
     def test_upgrade_retires_old_watch_round_without_awarding_it(self):
         self.employees('0100000', '2000000')
         self.check_in('0100000', '2000000')

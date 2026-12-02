@@ -12,6 +12,7 @@
   <script defer src="/static/storage-status.js"></script>
   <script defer src="/static/digit-draw.js"></script>
   <script defer src="/static/projector-audio.js"></script>
+  <script defer src="/static/projector-energy.js"></script>
   <script defer src="/static/plinko-board.js"></script>
   <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
@@ -19,7 +20,8 @@
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
     <div class="scene-frame">
-    <img class="scene-art" src="/static/assets/tokin-stage-no-title.png" width="2310" height="1302" alt="">
+    <img class="scene-art" src="/static/assets/tokin-2027-stage.webp" width="1920" height="1080" alt="TOKIN Electronics 2027">
+    <img class="stage-podium" src="/static/assets/gold-stage-podium.png" width="534" height="85" alt="">
     <svg class="scene-effects" viewBox="0 0 1670 942" aria-hidden="true" focusable="false">
       <defs>
         <symbol id="award-plaque" viewBox="0 0 600 72">
@@ -54,16 +56,6 @@
           <path d="M35 10H565M35 62H565" fill="none" stroke="#fdf3c7" stroke-opacity=".68" stroke-width="1"/>
           <path d="M19 36l5-4 5 4-5 4ZM571 36l5-4 5 4-5 4Z" fill="#fee68c" stroke="#d57810" stroke-width="1"/>
         </symbol>
-        <linearGradient id="ribbon-silk" x2="1" y2=".35" gradientUnits="objectBoundingBox">
-          <stop stop-color="#c98825"/><stop offset=".32" stop-color="#ffe594"/>
-          <stop offset=".48" stop-color="#fff7d5"/><stop offset=".74" stop-color="#ecc058"/>
-          <stop offset="1" stop-color="#b87621"/>
-        </linearGradient>
-        <g id="sky-ribbon">
-          <path fill="#b67a2d" d="M-8 2 Q-1 -8 7 -5 L15 1 Q5 -2 0 6Z"/>
-          <path fill="url(#ribbon-silk)" d="M-28 12 Q-19 18 -12 6 Q-6 -6 1 -6 L7 -5 Q0 -5 -6 9 Q-14 24 -25 18Z"/>
-          <path fill="url(#ribbon-silk)" d="M7 -5 Q17 0 25 -16 L29 -20 Q25 -1 15 1 Q11 1 7 -5Z"/>
-        </g>
         <path id="star-glint" d="M0 -12 Q1 -2 2 -1 L10 0 Q2 1 1 3 L0 12 Q-1 3 -2 1 L-10 0 Q-2 -1 -1 -3Z"/>
         <path id="mystery-glyph" d="M13 43Q42 11 87 8C138 4 171 24 171 58C171 92 148 110 113 126C86 138 71 152 66 171H50C51 139 64 119 93 99C120 80 131 63 131 46C131 26 116 17 91 19C65 21 48 34 41 51L38 59H10L18 51C23 46 24 43 13 43ZM71 202C68 218 53 229 37 228C23 227 15 216 18 203C21 189 35 178 51 178C65 178 74 188 71 202Z"/>
         <linearGradient id="mystery-metal" gradientUnits="userSpaceOnUse" x1="26" y1="18" x2="141" y2="222">
@@ -113,58 +105,7 @@
           <path d="M42 96C18 81 9 58 13 27" fill="none" stroke="#f6cc66" stroke-width="2"/>
           <path d="M13 38C4 28 7 17 13 10C19 20 18 30 13 38ZM14 49C3 44 0 34 1 28C11 33 14 41 14 49ZM15 49C18 38 24 34 30 33C28 43 23 47 15 49ZM19 65C7 62 2 55 1 47C12 50 17 56 19 65ZM21 65C20 55 26 50 33 46C34 54 29 61 21 65ZM29 80C18 80 10 75 7 67C17 66 25 71 29 80ZM31 80C27 71 32 63 38 59C40 67 37 75 31 80ZM42 92C30 95 22 92 17 85C28 82 36 85 42 92Z"/>
         </g>
-        <clipPath id="poster-base-outline">
-          <path d="M882 787C882 770 1001 756 1146 756C1291 756 1411 770 1411 787V809C1411 826 1291 837 1146 837C1001 837 882 826 882 809Z"/>
-        </clipPath>
-        <!-- Reconstruct only the flattened central podium area during Plinko. -->
-        <linearGradient id="plinko-sunset-continuation" gradientUnits="userSpaceOnUse" x1="0" y1="738" x2="0" y2="875">
-          <stop stop-color="#f7d7dc"/>
-          <stop offset=".22" stop-color="#fbd9d0"/>
-          <stop offset=".49" stop-color="#ffe7ce"/>
-          <stop offset=".73" stop-color="#ffe2cb"/>
-          <stop offset=".84" stop-color="#fed4cd"/>
-          <stop offset="1" stop-color="#fbd9d4"/>
-        </linearGradient>
-        <radialGradient id="plinko-sunset-light" gradientUnits="userSpaceOnUse" cx="1148" cy="756" r="335" gradientTransform="matrix(1 0 0 .32 0 514.08)">
-          <stop stop-color="#fff8e2" stop-opacity=".94"/>
-          <stop offset=".58" stop-color="#ffecca" stop-opacity=".48"/>
-          <stop offset="1" stop-color="#fff4e0" stop-opacity="0"/>
-        </radialGradient>
-        <filter id="plinko-sunset-feather" x="-12%" y="-35%" width="124%" height="170%">
-          <feGaussianBlur stdDeviation="11 6"/>
-        </filter>
-        <mask id="plinko-sunset-mask" maskUnits="userSpaceOnUse" x="765" y="722" width="760" height="159">
-          <path d="M806 808C806 782 851 763 919 752C1047 744 1248 744 1362 753C1430 761 1492 779 1492 809C1492 831 1455 848 1381 852C1264 864 1033 864 914 850C846 846 806 831 806 808Z"
-                fill="#fff" filter="url(#plinko-sunset-feather)"/>
-        </mask>
       </defs>
-      <g class="plinko-clear-podium" transform="translate(-320 -180)" mask="url(#plinko-sunset-mask)">
-        <rect x="765" y="722" width="760" height="159" fill="url(#plinko-sunset-continuation)"/>
-        <rect x="765" y="722" width="760" height="159" fill="url(#plinko-sunset-light)"/>
-      </g>
-      <g class="journey-glints" fill="none" stroke-linecap="round">
-        <path class="road-glint" pathLength="100" d="M883 731 C1020 750 966 760 906 776 S706 840 1004 940"/>
-        <path class="ribbon-glint" pathLength="100" d="M30 940 C175 917 350 838 535 808"/>
-        <path class="ribbon-glint" pathLength="100" d="M1265 873 C1433 854 1515 741 1670 713"/>
-      </g>
-      <g class="floating-ribbons">
-        <g transform="translate(525 528) scale(-1 1)">
-          <use class="air-ribbon" href="#sky-ribbon"/>
-          <use class="air-ribbon ribbon-high" x="65" y="-72" href="#sky-ribbon"/>
-        </g>
-        <g transform="translate(1140 540)">
-          <use class="air-ribbon ribbon-right" href="#sky-ribbon"/>
-          <use class="air-ribbon ribbon-high ribbon-right" x="56" y="-92" href="#sky-ribbon"/>
-        </g>
-      </g>
-      <g class="sky-glitter" fill="#fff9df">
-        <g transform="translate(414 25)"><use href="#star-glint"/></g>
-        <g transform="translate(517 39)"><use href="#star-glint"/></g>
-        <g transform="translate(410 87)"><use href="#star-glint"/></g>
-        <g transform="translate(1120 21)"><use href="#star-glint"/></g>
-        <g transform="translate(1247 132)"><use href="#star-glint"/></g>
-        <g transform="translate(1355 326)"><use href="#star-glint"/></g>
-      </g>
     </svg>
     <template id="prizePlaqueLayer">
       <svg class="prize-plaque" viewBox="0 0 600 72" aria-hidden="true" focusable="false">
@@ -195,16 +136,11 @@
       </svg>
     </template>
     <template id="posterPrizeBase">
-      <svg class="poster-prize-base" viewBox="880 754 534 85" aria-hidden="true" focusable="false">
-        <image href="/static/assets/tokin-stage-no-title.png" width="2310" height="1302" clip-path="url(#poster-base-outline)"/>
+      <svg class="poster-prize-base" viewBox="0 0 534 85" aria-hidden="true" focusable="false">
+        <image href="/static/assets/gold-stage-podium.png" width="534" height="85"/>
       </svg>
     </template>
     <div class="scene-content">
-    <h1 class="projector-heading">
-      <span class="projector-wordmark">TOKIN</span>
-      <span class="projector-tagline">Electronics</span>
-      <img class="projector-year" src="/static/assets/lucky-draw-2027-title.png" width="500" height="69" alt="2027">
-    </h1>
     <div class="presentation-tools">
       <span id="connectionBadge" class="connection-badge is-connecting"><i></i><span>Connecting</span></span>
       <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
@@ -266,10 +202,6 @@
         <p id="plinkoIdLabel" class="plinko-id-label" hidden>Lucky employee ID</p>
         <div id="plinkoId" class="plinko-id" aria-label="Employee ID"></div>
         <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>DROP BALL</button>
-        <div id="plinkoWinner" class="plinko-winner" aria-live="polite" hidden>
-          <strong id="plinkoWinnerName"></strong>
-          <span id="plinkoWinnerDepartment"></span>
-        </div>
         <p id="plinkoMessage" class="plinko-message" role="status"></p>
       </div>
       <button id="plinkoStart" class="projector-tool primary-tool plinko-start" type="button">Start</button>
@@ -279,8 +211,10 @@
       <div class="id-draw-wrap">
         <p class="id-draw-label">EMPLOYEE ID</p>
         <div id="projectorDigits" class="employee-id-draw" aria-label="Seven-digit employee ID"></div>
+        <div id="energyParticles" class="energy-particles" aria-hidden="true"></div>
         <div class="winner-info">
           <div class="winner-details">
+            <span class="winner-heading">Congratulations</span>
             <p id="projectorDrawIdFallback" class="draw-id-fallback" hidden></p>
             <p id="projectorDrawWinnerName" class="draw-winner-name" aria-live="polite" hidden></p>
             <p id="projectorWinnerMeta" class="winner-department" hidden></p>
@@ -288,6 +222,10 @@
         </div>
       </div>
       <div class="stage-status"><strong id="phaseTitle">Ready</strong><span id="phaseDetail"></span></div>
+      <div id="energyControls" class="energy-controls" hidden>
+        <p class="energy-readout" role="status"><span id="energyMessage"></span><span id="eligibleCount"></span></p>
+        <button id="confirmProjectorDraw" class="energy-button" type="button" aria-keyshortcuts="Space">Hold to charge</button>
+      </div>
     </section>
     <section id="prizeBoard" class="reward-overview" aria-label="Published prizes" hidden>
       <div class="reward-overview-heading" hidden><div><h2>Tonight's prizes</h2><p id="prizeBoardGuide">Start with prize 11, then draw down to prize 1.</p></div><span id="prizeBoardPage"></span></div>
@@ -313,7 +251,7 @@
     <nav id="drawNavigation" class="draw-navigation" aria-label="Draw navigation" hidden>
       <div class="draw-navigation-actions">
         <button id="showRewards" class="projector-tool" type="button">Back to All Prizes</button>
-        <button id="confirmProjectorDraw" class="projector-tool primary-tool" type="button">Draw</button>
+        <button id="repeatProjectorDraw" class="projector-tool" type="button" hidden>Draw again</button>
         <button id="prizeNext" class="projector-tool" type="button">Next Prize</button>
       </div>
       <span id="projectorMessage" role="status"></span>
@@ -321,7 +259,6 @@
 
     <div id="celebration" class="celebration" aria-hidden="true"></div>
     <button id="soundToggle" class="projector-sound-toggle" type="button" hidden>Enable sound</button>
-    <footer class="presentation-footer"><span id="eligibleCount">0 eligible employees</span></footer>
   </main>
   <section id="accessScreen" class="access-screen" hidden>
     <div><span class="access-mark">E*</span><h1>Sign in</h1><a href="/">Open sign-in</a></div>

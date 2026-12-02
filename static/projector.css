@@ -28,35 +28,35 @@ body {
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: linear-gradient(#88bae9, #dce9fa 55%, #f9dfab);
+  background: #061c39;
   text-align: center;
 }
 .scene-frame {
-  --stage-width: 1670;
-  --stage-height: 942;
-  --art-width: 2310;
-  --art-height: 1302;
   position: absolute;
   left: 50%;
   top: 50%;
-  /* Fit the original stage, increasing its scale only if the extended artwork
-     would otherwise fall short of an edge of the viewport. */
-  width: max(
-    min(100%, 100dvh * var(--stage-width) / var(--stage-height)),
-    100% * var(--stage-width) / var(--art-width),
-    100dvh * var(--stage-width) / var(--art-height)
-  );
-  aspect-ratio: var(--stage-width) / var(--stage-height);
+  width: min(100%, 100dvh * 16 / 9);
+  aspect-ratio: 16 / 9;
   transform: translate(-50%, -50%);
 }
 .scene-art {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(100% * var(--art-width) / var(--stage-width));
-  height: auto;
-  transform: translate(-50%, -50%);
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
+.stage-podium {
+  position: absolute;
+  left: 33.53%;
+  top: 60.94%;
+  width: 31.97%;
+  height: auto;
+  filter: drop-shadow(0 .35vh .45vh #9a592f77);
+  transition: opacity .35s ease;
+  pointer-events: none;
+}
+.is-plinko-playing .stage-podium,
+.is-overview:not(:has(.poster-prizes--showcase)) .stage-podium { opacity: 0; }
 .scene-effects, .scene-content {
   position: absolute;
   inset: 0;
@@ -192,100 +192,12 @@ body {
   cursor: pointer;
 }
 .access-screen { padding: 2em; text-align: center; background: white; }
-.journey-glints { stroke: #fff3ca; stroke-width: 3; pointer-events: none; }
-.road-glint, .ribbon-glint {
-  stroke-dasharray: 9 110;
-  animation: traveling-light 11s ease-in-out infinite;
-}
-.ribbon-glint { animation-duration: 15s; animation-delay: -6s; }
-.ribbon-glint:last-child { animation-delay: -12s; }
-@keyframes traveling-light {
-  0%, 50% { opacity: 0; stroke-dashoffset: 11; }
-  62% { opacity: .74; }
-  90%, 100% { opacity: 0; stroke-dashoffset: -101; }
-}
-.air-ribbon, .sky-glitter use {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.air-ribbon { animation: ribbon-float 13s linear -4s infinite; }
-.ribbon-high { animation-duration: 17s; animation-delay: -11s; }
-.ribbon-right { animation-delay: -8s; }
-.ribbon-high.ribbon-right { animation-duration: 15s; animation-delay: -2s; }
-@keyframes ribbon-float {
-  0% { opacity: 0; transform: translate(0, 0) rotate(-16deg) scale(.4); }
-  18% { opacity: .8; transform: translate(75px, -41px) rotate(9deg) scale(.65); }
-  47% { opacity: .94; transform: translate(205px, -83px) rotate(-7deg) scale(.84, .68); }
-  77% { opacity: .82; transform: translate(340px, -159px) rotate(18deg) scale(1, .94); }
-  100% { opacity: 0; transform: translate(449px, -191px) rotate(29deg) scale(1.06, .74); }
-}
-.sky-glitter use {
-  filter: drop-shadow(0 0 2px #ffeab8);
-  animation: star-twinkle 5.8s ease-in-out -1s infinite;
-}
-.sky-glitter g:nth-child(even) use { animation-duration: 6.9s; animation-delay: -4.1s; }
-.sky-glitter g:nth-child(3n) use { animation-duration: 7.6s; animation-delay: -6.7s; }
-.sky-glitter g:nth-child(4) use { animation-delay: -2.4s; }
-.sky-glitter g:nth-child(5) use { animation-delay: -3.7s; }
-.sky-glitter g:nth-child(6) use { animation-delay: -.6s; }
-@keyframes star-twinkle {
-  0%, 70%, 100% { opacity: .1; transform: scale(.55); }
-  30% { opacity: 1; transform: scale(1.5); }
-}
 @keyframes prize-float { to { transform: translateY(-.55cqh); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
-  .floating-ribbons, .sky-glitter { display: none; }
-  .journey-glints, .scene-content::before, .scene-content::after,
   .is-revealed .id-digit::before { opacity: 0; }
 }
 
-/* The poster supplies the podium. The year and reels are separate layers. */
-.journey-glints,
-.scene-content::before,
-.scene-content::after { display: none; }
-.projector-heading {
-  position: absolute;
-  inset: 7.12% 0 auto;
-  margin: 0;
-  display: grid;
-  justify-items: center;
-  gap: .4cqh;
-  font: 875 8.3cqh/.96 Cinzel, Georgia, serif;
-  pointer-events: none;
-}
-.projector-wordmark,
-.projector-tagline {
-  color: #0b3164;
-  letter-spacing: .04em;
-  transform: skewX(-9deg);
-  filter: drop-shadow(0 .015em 0 #071a36)
-    drop-shadow(0 .027em .014em #051b3a80)
-    drop-shadow(0 0 .018em #b9dfff8a);
-}
-.projector-tagline {
-  font-size: .35em;
-  translate: 3.4cqh 0;
-}
-@supports (background-clip: text) {
-  .projector-wordmark,
-  .projector-tagline {
-    background:
-      linear-gradient(120deg, transparent 15%, #bee5ff3d 32%, transparent 46%, #81b6e52d 69%, transparent 84%),
-      linear-gradient(168deg, #a4ccef 9%, #4b7eaf 25%, #234b7e 40%, #0c254a 51%,
-        #567fa9 55%, #284e80 63%, #112f60 77%, #07192f 96%);
-    background-clip: text;
-    color: transparent;
-    -webkit-text-stroke: .007em #acc9e3;
-  }
-}
-.projector-year {
-  display: block;
-  width: calc(100cqw * 500 / var(--stage-width));
-  height: auto;
-  filter: contrast(1.08) saturate(1.12) brightness(1.06)
-    drop-shadow(0 .065cqh 0 #9b581865) drop-shadow(0 0 .12cqh #ffce6e67);
-}
 .reward-overview {
   position: absolute;
   inset: 34.8% .8% 19.6%;
@@ -746,3 +658,160 @@ body {
 .winner-department { color: white; font-size: 2.25cqh; line-height: 1.2; }
 .winner-details .winner-department { margin-top: .4cqh; }
 .draw-id-fallback { font-size: 2cqh; font-weight: bold; }
+
+.poster-awarded {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  top: .4cqh;
+  padding: .32em .85em;
+  border: 1px solid #efc666;
+  border-radius: 2em;
+  background: #0c315a;
+  color: #ffe3a0;
+  font: 700 1.45cqh/1.2 "Segoe UI", sans-serif;
+}
+.is-awarded .poster-prize-visual img { filter: saturate(.55) brightness(.87); }
+.is-overview .reward-overview-stage { animation: showcase-return .42s ease-out both; }
+@keyframes showcase-return { from { opacity: 0; translate: 0 .65cqh; } }
+.is-draw-view .prize-visual::before {
+  content: "";
+  position: absolute;
+  inset: -6% 24% -8%;
+  background: radial-gradient(ellipse at 50% 80%, #ffe4a64d, transparent 66%);
+  pointer-events: none;
+}
+.energy-controls {
+  position: absolute;
+  top: 84.6%;
+  inset-inline: 0;
+  display: grid;
+  justify-items: center;
+  gap: .9cqh;
+}
+.energy-readout {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  margin: 0;
+  padding: .3em 1em;
+  border-radius: 2em;
+  background: #082b55ed;
+  color: #ecf9ff;
+  font: 650 1.85cqh/1.3 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#energyMessage { color: #ffe3a2; }
+#energyMessage:empty { display: none; }
+#energyMessage:not(:empty) + span { padding-left: .7em; border-left: 1px solid #87b8d9; }
+.energy-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 21cqw;
+  min-height: 5.8cqh;
+  padding: .55em 1.7em;
+  border: .22cqh solid #ffe19b;
+  border-radius: 5cqh;
+  background: linear-gradient(175deg,#197496,#0d456f 44%,#072849 53%,#124a71);
+  box-shadow: inset 0 .16cqh .2cqh #9be7faad, inset 0 -.25cqh .4cqh #031627,
+    0 .28cqh 0 #95642b, 0 .6cqh 1.15cqh #051e4055;
+  color: #fff0c5;
+  font: 800 2.15cqh/1 Cinzel, Pridi, Georgia, serif;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: opacity .2s, translate .18s, box-shadow .2s;
+}
+.energy-button::after {
+  content: "";
+  position: absolute;
+  inset: auto 6% .45cqh;
+  height: .25cqh;
+  border-radius: 100%;
+  background: #abebf2;
+  opacity: .52;
+}
+.energy-button:focus-visible { outline: .28cqh solid white; outline-offset: .3cqh; }
+.energy-button:enabled:hover { box-shadow: inset 0 0 1.3cqh #8df2f852, 0 .32cqh .8cqh #0924487d; }
+.energy-button.is-held { translate: 0 .15cqh; }
+.energy-button:disabled { opacity: .68; cursor: default; }
+[data-energy="gathering"] .energy-button { opacity: 0; visibility: hidden; }
+[data-energy="charging"] .energy-button::after, [data-energy="pulse"] .energy-button::after {
+  height: .45cqh;
+  opacity: 1;
+  background: linear-gradient(90deg,#44ddfa,#b4fbff,#ffda79);
+  box-shadow: 0 0 1cqh #68e3ff;
+}
+[data-energy="charging"] .energy-button::after {
+  transform-origin: left;
+  animation: energy-fill var(--energy-time) linear both;
+}
+@keyframes energy-fill { from { transform: scaleX(0); } }
+.energy-particles { position: absolute; left: 50%; top: 6cqh; width: 0; height: 0; pointer-events: none; }
+.energy-particles i {
+  position: absolute;
+  opacity: 0;
+  color: #71f0ff;
+  border-radius: 50%;
+  font: 700 1.2cqh/1 Consolas, monospace;
+  text-shadow: 0 0 .3cqh #054782;
+}
+.energy-particles i:empty {
+  width: .65cqh;
+  height: .32cqh;
+  background: currentColor;
+  box-shadow: 0 0 .52cqh currentColor;
+}
+.energy-particles i:nth-child(3n) { color: #ffcd61; }
+[data-energy="gathering"] .energy-particles i, [data-energy="charging"] .energy-particles i {
+  animation: energy-flow 1.05s var(--lead) ease-in infinite;
+}
+[data-energy="charging"] .energy-particles i { animation-duration: .8s; }
+@keyframes energy-flow {
+  0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)) scale(.72); }
+  28% { opacity: .9; }
+  78% { opacity: .85; }
+  100% { opacity: 0; transform: translate(var(--to-x),0) scale(.5); }
+}
+/* Etched circuit traces sit on the glass of each reel during the introduction. */
+[data-energy="gathering"] #projectorDigits .id-digit::before,
+[data-energy="charging"] #projectorDigits .id-digit::before,
+[data-energy="pulse"] #projectorDigits .id-digit::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(135deg,transparent 25%,#8eeefa75 25.5%,transparent 27%) left top / 42% 31% no-repeat,
+    radial-gradient(ellipse at 50% 100%,#30d4fa5e,transparent 65%);
+  box-shadow: inset 0 0 1.1cqh #66dfff9e;
+  animation: energy-reel .48s calc(var(--digit-index) * var(--energy-time) / 11) both ease-out;
+}
+[data-energy="pulse"] #projectorDigits { filter: drop-shadow(0 0 .65cqh #ffdb7e); }
+[data-energy="gathering"] #projectorDigits { animation: gather-settle var(--energy-time) ease-out; }
+@keyframes gather-settle {
+  0%, 78%, 100% { filter: none; }
+  92% { filter: drop-shadow(0 0 .7cqh #9eefff); }
+}
+@keyframes energy-reel { from { opacity: 0; } to { opacity: 1; } }
+.is-revealed .id-draw-wrap { animation: winner-seat .55s ease-out both; }
+.is-revealed #projectorDigits .id-digit {
+  height: 8.5cqh;
+  transition: height .52s cubic-bezier(.25,.78,.3,1);
+}
+.winner-heading {
+  display: block;
+  margin: .17em 0 .3em;
+  color: #d3f2ff;
+  font: 700 1.45cqh/1.2 "Segoe UI", sans-serif;
+  letter-spacing: .19em;
+  text-transform: uppercase;
+}
+.prize-visual img { transition: scale .55s ease-out; }
+.is-draw-view:has(.is-revealed:not([hidden])) .prize-visual img { scale: 1.36; }
+.is-revealed .energy-controls { inset: auto 2% 2% auto; }
+.is-revealed .energy-readout { display: none; }
+@keyframes winner-seat { from { translate: 0 .65cqh; } }
+@media (prefers-reduced-motion: reduce) {
+  .energy-particles { display: none; }
+  .prize-visual img, .is-revealed #projectorDigits .id-digit { transition: none; }
+}
