@@ -232,7 +232,6 @@
 .poster-prizes--showcase .poster-prize--featured > .poster-prize-rank--award {
   grid-area: auto; inset: 4% auto auto 4%; --rank-badge-size: 7.1cqh;
 }
-.poster-awarded { z-index: 4; }
 .is-overview .poster-prize { animation: event-arrive .48s ease-out backwards; }
 .is-overview .poster-prize:nth-child(2n) { animation-delay: .07s; }
 .is-overview .poster-prize:nth-child(3n) { animation-delay: .13s; }
@@ -277,6 +276,40 @@
 .is-draw-view .prize-set::before { opacity: .85; }
 .presentation:has([data-energy="charging"]) .prize-set::before { opacity: 1; }
 .id-draw-wrap { top: 72.9%; }
+.is-standard-draw .id-draw-label { display: none; }
+.is-standard-draw .id-draw-wrap {
+  display: grid;
+  grid-template-rows: 0fr auto;
+}
+.is-standard-draw .winner-info {
+  grid-area: 1 / 1;
+  display: block;
+  min-height: 0;
+  height: auto;
+  margin: 0 auto;
+  overflow: clip;
+}
+.is-standard-draw .winner-details {
+  display: grid;
+  align-content: center;
+  min-height: 10cqh;
+  margin-bottom: 1.1cqh;
+  padding: .65cqh 1.2cqw;
+}
+.is-standard-draw .winner-heading { display: none; }
+.is-standard-draw #projectorDigits { grid-area: 2 / 1; }
+.is-standard-draw .reel-circuits { top: auto; bottom: 0; height: 9.7cqh; }
+.is-standard-draw .is-revealed .id-draw-wrap {
+  top: calc(var(--center-foot) + 1.5cqh);
+  grid-template-rows: 1fr auto;
+  animation: none;
+}
+.is-standard-draw .is-revealed .reel-circuits { height: 8.5cqh; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-standard-draw .is-revealed .id-draw-wrap {
+    transition: grid-template-rows .52s ease-in-out, top .52s ease-in-out;
+  }
+}
 .id-draw-label {
   background: #06183ddb; color: #ffedc8;
   font: 600 1.8cqh/1.2 "Segoe UI",sans-serif; text-transform: uppercase;
@@ -313,6 +346,15 @@
 .draw-navigation { border: 0; background: none; box-shadow: none; }
 .draw-navigation button,.projector-sound-toggle {
   border-radius: 2rem; background: linear-gradient(#163870,#091939); box-shadow: inset 0 1px #f8e3ae66;
+}
+.is-standard-draw #repeatProjectorDraw {
+  position: fixed;
+  right: max(2.4vw,env(safe-area-inset-right)); bottom: max(9dvh,3.75rem);
+  width: min(18vw,29vh); min-height: 5.9dvh;
+  border-color: #ffe5a4; border-radius: 3rem;
+  background: linear-gradient(170deg,#fff2c0,#f1c16a 45%,#d49a43 68%,#f4d28a);
+  box-shadow: inset 0 .12em .18em #fff2ce,0 .15em 0 #7c4a1e,0 .24em .55em #06153388;
+  color: #142348; font: 700 clamp(1rem,2.5vmin,2rem)/1.15 "Segoe UI",Pridi,sans-serif;
 }
 .is-draw-view:is(.is-arcade-playing,.is-plinko-playing) .prize-set { translate: -33.8% 12.5%; }
 :is(.is-arcade-playing,.is-plinko-playing) .draw-platform {

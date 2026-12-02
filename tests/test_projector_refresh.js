@@ -88,6 +88,7 @@ test('the projector finishes seven mechanical reels before showing an announced 
   assert.equal(visibleDigit(digits[0]), '2');
   f.render(f.state({...state, phase:'winner_announced', winner}));
   advance(21279);
+  assert.equal(f.node('repeatProjectorDraw').hidden, true);
   assert.equal(f.node('projectorDrawWinnerName').hidden, true);
   assert.equal(f.node('projectorWinnerMeta').hidden, true);
   assert.equal(f.node('drawStage').classList.contains('is-revealed'), false);
@@ -96,6 +97,7 @@ test('the projector finishes seven mechanical reels before showing an announced 
   assert.equal(f.node('projectorDrawWinnerName').hidden, false);
   assert.equal(f.node('drawStage').classList.contains('is-revealed'), true);
   assert.equal(f.node('projectorDrawWinnerName').textContent, winner.name);
+  assert.equal(f.node('repeatProjectorDraw').hidden, false);
   assert.equal(f.node('projectorWinnerMeta').hidden, false);
   assert.equal(f.node('projectorWinnerMeta').textContent, winner.department);
 });
@@ -603,6 +605,35 @@ test('projector draw sends a secure UUID and resolves the confirmed operation', 
   assert.equal(posts[0].options.headers['X-CSRF-Token'], 'fixture-csrf');
   assert.equal(f.entries.size, 0);
   assert.equal(f.context.window.EventDeskStorage.current().uncertain, false);
+});
+
+test('Draw again submits once for the same standard prize after its winner is revealed', async () => {
+  for (const quantity of [1, 3]) {
+    const f = fixture(), posts = drawReplies(f, [{status:200, resolved:true}]);
+    const winner = {employee_id:'0000042', name:'Test Guest', department:'Engineering'};
+    const prize = {id:42, name:'Test Watch', quantity, has_image:false, winners:[winner]};
+    const initial = f.state({prizes:[prize]});
+    f.render(initial);
+    assert.ok(!f.node('posterPrizes').children[0].children.some(node => node.textContent === 'Awarded'));
+    const result = {...initial, sequence:2, phase:'winner_announced', prize:prize.name, winner};
+    f.render({...result, eligible:0});
+    const repeat = f.node('repeatProjectorDraw');
+    const click = () => repeat.listeners.click({currentTarget:repeat});
+    assert.equal(repeat.disabled, true);
+    await click();
+    assert.equal(posts.length, 0);
+    f.render({...result, eligible:1});
+    assert.equal(repeat.hidden, false);
+    assert.equal(repeat.disabled, false);
+    const submission = click();
+    await click();
+    await submission;
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].path, '/api/draw');
+    assert.deepEqual(JSON.parse(posts[0].options.body), {prize_id:prize.id});
+    assert.equal(f.run('selectedPrizeId'), prize.id);
+    assert.equal(repeat.hidden, true);
+  }
 });
 
 test('a lost projector draw reply blocks another prize and retries the same UUID', async () => {

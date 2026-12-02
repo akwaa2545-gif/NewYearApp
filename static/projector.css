@@ -770,18 +770,6 @@ body {
 .winner-details .winner-department { margin-top: .4cqh; }
 .draw-id-fallback { font-size: 2cqh; font-weight: bold; }
 
-.poster-awarded {
-  position: absolute;
-  z-index: 4;
-  right: 0;
-  top: .4cqh;
-  padding: .32em .85em;
-  border: 1px solid #efc666;
-  border-radius: 2em;
-  background: #0c315a;
-  color: #ffe3a0;
-  font: 700 1.45cqh/1.2 "Segoe UI", sans-serif;
-}
 .is-overview .reward-overview-stage { animation: showcase-return .42s ease-out both; }
 @keyframes showcase-return { from { opacity: 0; translate: 0 .65cqh; } }
 .energy-controls {

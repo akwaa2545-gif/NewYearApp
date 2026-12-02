@@ -532,14 +532,6 @@ function renderPosterPrizes(prizes) {
     const rank = ranks.get(prize.id);
     const featured = rank === undefined;
     node.classList.toggle('poster-prize--featured', featured);
-    if (prize.quantity > 0 && prize.winners.length >= prize.quantity) {
-      node.classList.add('is-awarded');
-      node.setAttribute('aria-label', prize.name + ' — awarded');
-      const status = document.createElement('small');
-      status.className = 'poster-awarded';
-      status.textContent = 'Awarded';
-      node.append(status);
-    }
     if (!featured && showcase) {
       node.style.setProperty('--prize-column', rank <= 4 ? upperColumns[rank - 1] : (rank - 5) * 10 + 1);
       node.style.setProperty('--prize-span', rank <= 2 ? 12 : 10);
@@ -782,8 +774,8 @@ function renderView() {
   if (!cabinet) byId('presentation').classList.remove('is-arcade-playing');
   byId('presentation').classList.toggle('is-plinko-view', plinkoView);
   byId('confirmProjectorDraw').hidden = plinkoView;
-  byId('repeatProjectorDraw').hidden = true;
   if (!selected || plinkoView) {
+    byId('repeatProjectorDraw').hidden = true;
     energy.select(null);
     byId('drawStage').dataset.energy = 'idle';
     byId('energyControls').hidden = true;
@@ -880,8 +872,9 @@ function renderView() {
   text('energyMessage', energy.phase === 'gathering' ? 'Gathering eligible employees'
     : charging ? (energy.held && energy.charged ? 'Energy ready' : 'Charging the reels') : !latestState.eligible ? 'Waiting for check-in' : '');
   if (cabinet && !reelBusy) text('arcadeProgress', 'Digit 1 of 7');
-  byId('repeatProjectorDraw').hidden = !revealed || retry;
-  byId('repeatProjectorDraw').disabled = busy || !Number(latestState.eligible);
+  const repeat = byId('repeatProjectorDraw');
+  repeat.hidden = switching || entering || !revealed || retry || (!cabinet && !stage.classList.contains('is-revealed'));
+  repeat.disabled = busy || !Number(latestState.eligible) || (!cabinet && (!helperReady || status?.offline === true));
   byId('prizeNext').disabled = busy || charging;
   byId('prizeNext').textContent = boardPrizes.indexOf(selected) < boardPrizes.length - 1 ? 'Next Prize' : 'Finish show';
   byId('showRewards').disabled = busy || charging;
@@ -1086,7 +1079,12 @@ document.addEventListener('keyup', event => {
 window.addEventListener('blur', () => energy.cancel());
 window.addEventListener('pagehide', () => energy.cancel());
 document.addEventListener('visibilitychange', () => { if (document.hidden) energy.cancel(); });
-byId('repeatProjectorDraw').addEventListener('click', () => openPrize(selectedPrizeId));
+byId('repeatProjectorDraw').addEventListener('click', event => {
+  if (event.currentTarget.hidden || event.currentTarget.disabled) return;
+  const prize = boardPrizes.find(item => item.id === selectedPrizeId);
+  if (!prize || !openPrize(prize.id)) return;
+  if (byId('presentation').classList.contains('is-standard-draw')) return drawProjectorPrize(prize);
+});
 byId('startShowDraw').addEventListener('click', startShow);
 byId('showRewards').addEventListener('click', () => navigateStage(returnToPrizeBoard));
 byId('boardPrevious').addEventListener('click', () => { boardPage = (boardPage + Math.ceil(boardPrizes.length / boardPageSize) - 1) % Math.ceil(boardPrizes.length / boardPageSize); renderPrizeBoard(); });
