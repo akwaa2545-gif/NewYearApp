@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const {webcrypto} = require('node:crypto');
 
-function fixture({includeStorage = true, reducedMotion = true, audio, createWheelStage} = {}) {
+function fixture({includeStorage = true, reducedMotion = true, audio, createPlinkoStage} = {}) {
   const nodes = new Map(), requests = [];
   const entries = new Map();
   const localStorage = {get length() { return entries.size; }, key:index => [...entries.keys()][index] ?? null,
@@ -51,9 +51,8 @@ function fixture({includeStorage = true, reducedMotion = true, audio, createWhee
   });
   const run = code => vm.runInContext(code, context);
   if (audio) context.window.EventDeskProjectorAudio = {create:() => audio};
-  if (createWheelStage) {
-    context.window.EventDeskWeightedWheel = {create:() => ({render() {}, reset() {}})};
-    context.window.EventDeskPlinkoStage = {create:createWheelStage};
+  if (createPlinkoStage) {
+    context.window.EventDeskPlinkoStage = {create:createPlinkoStage};
   }
   if (includeStorage) run(fs.readFileSync('static/storage-status.js', 'utf8'));
   run(fs.readFileSync('static/digit-draw.js', 'utf8'));
@@ -189,18 +188,18 @@ test('projector toolbar advances prizes and returns to the board without clearin
   assert.equal(f.node('prizeNext').disabled, true);
 });
 
-test('all prizes use the normal charge control even with the previous three-game map', () => {
-  const f = fixture({createWheelStage:() => ({show() {}, sync() {}, draw:() => null, busy:() => false})});
+test('only the MD gift uses Quick Plinko even with the previous three-game map', () => {
+  const f = fixture({createPlinkoStage:() => ({show() {}, sync() {}, draw:() => null, busy:() => false})});
   const prizes = [{id:7,name:'Special Gift from MD'},{id:2,name:'Grand Filano 2026'},
     {id:3,name:'iPhone 18 Pro Max'},{id:11,name:'Apple Watch Series 12 GPS'}]
     .map(p => ({...p,quantity:1,has_image:false,winners:[]}));
-  f.render(f.state({prizes, wheel_prize_id:null, arcade_game_assignments:{plinko:2,lucky_wheel:3,lucky_doors:7}}));
+  f.render(f.state({prizes, plinko_prize_id:7, arcade_game_assignments:{plinko:2,lucky_wheel:3,lucky_doors:7}}));
   for (const prize of prizes) {
     f.run('openPrize(' + prize.id + ')');
     const stage = f.node('presentation');
-    assert.equal(stage.classList.contains('is-standard-draw'), true, prize.name);
-    assert.equal(stage.dataset.cabinet, '', prize.name);
-    assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge', prize.name);
+    assert.equal(stage.classList.contains('is-standard-draw'), prize.id !== 7, prize.name);
+    assert.equal(f.node('confirmProjectorDraw').hidden, prize.id === 7, prize.name);
+    if (prize.id !== 7) assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge', prize.name);
     f.run('returnToPrizeBoard()');
   }
 });
@@ -241,6 +240,45 @@ test('Plinko auto-starts once after entry and eligibility, and cancels a dismiss
   await f.settle();
   assert.deepEqual(starts, [{prize_id:7}]);
   assert.equal(f.node('plinkoDrop').disabled, false);
+});
+
+test('Quick Plinko runs all seven rounds from one press and ignores repeated clicks', async () => {
+  const f = fixture();
+  const digits = '0100012', requests = [], landings = [];
+  const response = round => ({
+    prize_id:7, can_start:false, draw:{
+      id:'q-demo', prize_id:7, round, id_length:7, status:round === 7 ? 'completed' : 'active',
+      remaining_count:7, prefix:digits.slice(0, round),
+      winner:round === 7 ? {employee_id:digits} : null,
+      slots:round === 7 ? [] : round === 1 ? [{digit:'1'}] : [{digit:'0'},{digit:'1'}],
+      rounds:Array.from(digits.slice(0, round), digit => ({selected_digit:digit}))
+    }
+  });
+  f.context.window.EventDeskPlinkoBoard = {create:() => ({
+    reset() {}, render() {}, play:(digit, {forced}) => { landings.push([digit, forced]); }
+  })};
+  f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'test',
+    beginRequest() {}, completeOperation:async () => true, update() {}};
+  f.context.fetch = async (path, options) => {
+    let round = 0;
+    if (path === '/api/plinko/drop') {
+      round = JSON.parse(options.body).round;
+      requests.push(round);
+      round += 1;
+    }
+    return {ok:true, headers:{get:() => null}, json:async () => response(round)};
+  };
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const game = f.run("window.EventDeskPlinkoStage.create({quick:true,reducedMotion:{matches:true},getCsrf:() => 'test',onChange() {},onWinner() {}})");
+  await game.sync();
+  game.show({visible:true, ready:true, selectedId:7, showEmployeeId:true});
+  assert.deepEqual(requests, []);
+  const completion = f.node('plinkoDrop').listeners.click();
+  await f.node('plinkoDrop').listeners.click();
+  await completion;
+  assert.deepEqual(requests, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(landings[1], ['1', true]);
+  assert.equal(game.draw().winner.employee_id, digits);
 });
 
 test('unchanged projector snapshots do not rebuild cards, even when server time advances', () => {

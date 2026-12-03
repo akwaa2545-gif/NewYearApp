@@ -14,7 +14,7 @@
   <script defer src="/static/digit-draw.js"></script>
   <script defer src="/static/projector-audio.js"></script>
   <script defer src="/static/projector-energy.js"></script>
-  <script defer src="/static/weighted-wheel.js"></script>
+  <script defer src="/static/plinko-board.js"></script>
   <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
@@ -249,7 +249,7 @@
       <div class="door-wing door-left"></div><div class="door-wing door-right"></div>
     </div>
 
-    <section id="plinkoStage" class="plinko-stage" aria-label="Lucky Wheel draw" hidden>
+    <section id="plinkoStage" class="plinko-stage" aria-label="Quick Plinko draw" hidden>
       <div id="plinkoMachine" class="plinko-machine" hidden>
         <div id="plinkoBoard"></div>
       </div>
@@ -267,7 +267,7 @@
         <p id="plinkoIdLabel" class="plinko-id-label" hidden>Lucky employee ID</p>
         <div id="plinkoId" class="plinko-id" aria-label="Employee ID"></div>
         <div id="wheelKey" class="wheel-key" aria-label="Available wheel digits" hidden></div>
-        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>SPIN</button>
+        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>Draw winner</button>
         <p id="plinkoMessage" class="plinko-message" role="status"></p>
       </div>
       <button id="plinkoRetry" class="projector-tool plinko-retry" type="button" hidden>Retry connection</button>

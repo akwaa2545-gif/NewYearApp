@@ -480,6 +480,7 @@
 .is-arcade-playing .energy-button { min-width: 88%; }
 .plinko-stage { --plinko-center: 49%; --plinko-width: min(42.2cqw,69cqh); }
 .plinko-machine { top: 23.5%; }
+.is-quick-plinko-view .game-title { display: none; }
 .is-digit-game-playing .plinko-progress { top: 31.6%; }
 .plinko-stats { display: flex; flex-direction: column-reverse; gap: 2.6cqh; }
 .plinko-stats > div { min-height: 6.7cqh; }

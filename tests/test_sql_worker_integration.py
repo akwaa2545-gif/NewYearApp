@@ -68,8 +68,8 @@ class SQLWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 400)
         worker._get_sql_primary.assert_not_called()
 
-    async def test_wheel_mutations_require_a_draw_operator_and_route_to_sql(self):
-        paths = ('/api/wheel/start', '/api/wheel/spin')
+    async def test_plinko_mutations_require_a_draw_operator_and_route_to_sql(self):
+        paths = ('/api/plinko/start', '/api/plinko/drop')
         for role, expected in (('lucky_draw_operator', 200), ('checkin_staff', 403)):
             worker = self.worker()
             primary = SimpleNamespace(handle=AsyncMock(return_value={'status': 200, 'headers': [], 'body': b'{}'}))
@@ -86,12 +86,12 @@ class SQLWorkerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([call.args[0]['path'] for call in primary.handle.await_args_list],
                              list(paths) if expected == 200 else [])
 
-    async def test_sql_fallback_does_not_show_stale_wheel_results(self):
+    async def test_sql_fallback_does_not_show_stale_plinko_results(self):
         worker = self.worker()
         worker._fetch_sqlite = AsyncMock()
-        response = await worker._fallback_event({'path': '/api/wheel?prize_id=1', 'method': 'GET'}, None)
+        response = await worker._fallback_event({'path': '/api/plinko?prize_id=1', 'method': 'GET'}, None)
         self.assertEqual(response['status'], 503)
-        self.assertIn(b'Lucky Wheel', response['body'])
+        self.assertIn(b'Quick Plinko', response['body'])
         worker._fetch_sqlite.assert_not_awaited()
 
     async def test_sql_transport_preserves_config_rejection_as_protocol_failure(self):

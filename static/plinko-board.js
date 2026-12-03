@@ -346,7 +346,7 @@ window.EventDeskPlinkoBoard = (() => {
     return {x:from.escapeX + (to.x - from.escapeX) * slide, y:clearY + (to.y - clearY) * fall};
   }
 
-  function create(root) {
+  function create(root, {quick = false} = {}) {
     const prefix = `plinko-art-${++cabinetCount}-`;
     const ref = name => `url(#${prefix}${name})`;
     root.classList.add('plinko-cabinet');
@@ -360,7 +360,7 @@ window.EventDeskPlinkoBoard = (() => {
     const trail = svg.querySelector('.plinko-ball-trail');
     drawLamps(svg, ref);
 
-    const pegRows = PEG_Y.map((y, rowIndex) => {
+    const pegRows = (quick ? [222, 306, 391, 477, 563] : PEG_Y).map((y, rowIndex) => {
       const count = rowIndex % 2 === 0 ? 9 : 10;
       const spread = 189 + (y - PEG_Y[0]) * .155;
       return Array.from({length: count}, (_, index) => {
@@ -448,12 +448,13 @@ window.EventDeskPlinkoBoard = (() => {
         const contact = BALL_RADIUS + PEG_RADIUS;
         const touchX = contact * direction * .51;
         const touchY = Math.sqrt(contact ** 2 - touchX ** 2);
-        path.push({x:peg.x + touchX, y:peg.y - touchY, duration:index === 0 ? 268 : 193 - 3 * index,
+        const duration = quick ? (index === 0 ? 165 : 143) : (index === 0 ? 268 : 193 - 3 * index);
+        path.push({x:peg.x + touchX, y:peg.y - touchY, duration,
           peg:peg.element, pegY:peg.y, escapeX:peg.x + direction * (contact + .9)});
       }
-      path.push({x:entryX, y:BIN_TOP + 1, duration:178});
-      path.push({x, y:BIN_LANDING, duration:160});
-      path.push({x, y:BIN_LANDING, duration:200, settling:true});
+      path.push({x:entryX, y:BIN_TOP + 1, duration:quick ? 100 : 178});
+      path.push({x, y:BIN_LANDING, duration:quick ? 90 : 160});
+      path.push({x, y:BIN_LANDING, duration:quick ? 65 : 200, settling:true});
 
       const started = performance.now();
       const trailPoints = [];

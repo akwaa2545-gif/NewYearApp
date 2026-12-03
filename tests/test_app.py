@@ -63,26 +63,28 @@ class BusinessRulesTests(unittest.TestCase):
         app.DB_PATH = self.original
         cleanup_test_directory(self.temp)
 
-    def test_disabled_arcades_route_even_an_unfinished_md_wheel_to_the_normal_draw(self):
+    def test_disabled_arcades_route_even_an_unfinished_md_plinko_to_the_normal_draw(self):
         gift = app.save_prize({'name': 'Special Gift from MD'}, 'test')['id']
         app.import_employees([('0123456', 'Synthetic Guest', 'Rehearsal')], 'test')
         with app.db_connection() as db:
             token = db.execute('SELECT qr_token FROM employees').fetchone()[0]
         app.scan_action(token, 'checkin', 'test')
-        with patch.object(app, 'ENABLED_ARCADE_GAMES', {'lucky_wheel'}):
-            app.update_settings({'arcade_game_assignments': {'lucky_wheel': gift}}, 'test')
-            previous = app.start_wheel_draw(gift, 'test')['draw']
+        app.update_settings({'arcade_game_assignments': {'plinko': gift}}, 'test')
+        previous = app.start_plinko_draw(gift, 'test')['draw']
+        arcade_disabled = patch.object(app, 'ENABLED_ARCADE_GAMES', frozenset())
+        arcade_disabled.start()
+        self.addCleanup(arcade_disabled.stop)
         state = app.get_projector_state()
         self.assertEqual(state['arcade_game_assignments'], {})
-        self.assertIsNone(state['wheel_prize_id'])
-        self.assertFalse(state['wheel_active'])
+        self.assertIsNone(state['plinko_prize_id'])
+        self.assertFalse(state['plinko_active'])
         for game in ('plinko', 'lucky_doors', 'lucky_wheel'):
             with self.assertRaises(ValueError):
                 app.update_settings({'arcade_game_assignments': {game: gift}}, 'test')
-        with self.assertRaises(app.WheelDrawError):
-            app.start_wheel_draw(gift, 'test')
-        with self.assertRaises(app.WheelDrawError):
-            app.spin_wheel_digit(previous['id'], 0, 'test')
+        with self.assertRaises(app.PlinkoDrawError):
+            app.start_plinko_draw(gift, 'test')
+        with self.assertRaises(app.PlinkoDrawError):
+            app.drop_plinko_digit(previous['id'], 0, 'test')
         winner, outcome = app.draw_configured_prize(gift, 'test', prevent_overlap=True)
         self.assertEqual((outcome, winner['employee_id']), ('drawn', '0123456'))
 
@@ -868,7 +870,7 @@ class APITests(unittest.TestCase):
         status, profile, _ = self.request(self.session(), '/api/login', {'password':'safestaffpass'})
         self.assertEqual((status, profile['role']), (200, 'staff'))
 
-    def test_wheel_preview_only_exposes_eligible_ids_to_draw_staff(self):
+    def test_plinko_preview_only_exposes_eligible_ids_to_draw_staff(self):
         app.import_employees([('PREVIEW001','Preview One','IT'),('PREVIEW002','Preview Two','IT')], 'test')
         with app.db_connection() as db:
             app.set_setting(db, 'projector_show_employee_id', True, 'test')

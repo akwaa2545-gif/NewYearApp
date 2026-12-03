@@ -4,27 +4,48 @@
 // The stage presents server decisions. It does not choose digits or candidates.
 global.EventDeskPlinkoStage = Object.freeze({create});
 
-function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
+function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick = false}) {
   const element = id => document.getElementById(id);
   const stage = element('plinkoStage'), machine = element('plinkoMachine');
   const drop = element('plinkoDrop'), retry = element('plinkoRetry');
   const progress = element('plinkoId'), message = element('plinkoMessage');
   const stats = element('plinkoStats'), remaining = element('plinkoRemaining'), drawProgress = element('plinkoDrawProgress');
-  const board = wheel || window.EventDeskPlinkoBoard.create(element('plinkoBoard'));
-  const gameName = wheel ? 'Lucky Wheel' : 'Plinko';
+  const board = wheel || window.EventDeskPlinkoBoard.create(element('plinkoBoard'), {quick});
+  const gameName = quick ? 'Quick Plinko' : wheel ? 'Lucky Wheel' : 'Plinko';
   const api = wheel ? '/api/wheel' : '/api/plinko';
   const storage = window.EventDeskStorage;
-  const commandKey = wheel ? 'eventdesk-wheel-pending-command' : 'eventdesk-plinko-pending-command';
+  const commandKey = quick ? 'eventdesk-quick-plinko-pending-command'
+    : wheel ? 'eventdesk-wheel-pending-command' : 'eventdesk-plinko-pending-command';
+  const autoDrawKey = 'eventdesk-quick-plinko-auto-draw';
   let draw = null, canStart = false, startMessage = '', prizeId = null, selected = false, settled = false;
   let showId = true, working = false, syncing = false, hasPlayed = false, slotKey = '', mutation = 0;
   let pending = readPending();
   let selectedId = null, entranceTimer = null, entered = false, startAttempted = false;
   let fixedAttempt = '', presentingRound = false;
+  let autoPlaying = false, autoDrawId = null;
+  let readySlots = [], eligibleCount = 0;
+  if (quick) {
+    try { autoDrawId = sessionStorage.getItem(autoDrawKey); } catch (_) {}
+  }
+
+  function rememberAutoDraw(id) {
+    autoDrawId = id;
+    try {
+      if (id) sessionStorage.setItem(autoDrawKey, id);
+      else sessionStorage.removeItem(autoDrawKey);
+    } catch (_) { /* The current draw still works without session storage. */ }
+  }
 
   function spinKey() {
     if (!selected || !settled || working || draw?.status !== 'active' ||
         String(prizeId) !== String(selectedId) || !storage || storage.current().offline) return null;
     return draw.id + ':' + draw.round;
+  }
+
+  function canBeginQuick() {
+    return quick && selected && settled && entered && !working && draw?.status !== 'active' &&
+      draw?.status !== 'completed' && String(prizeId) === String(selectedId) &&
+      (canStart || pending?.action === 'start') && storage && !storage.current().offline;
   }
 
   function readPending() {
@@ -75,19 +96,26 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
     stage.hidden = !visible;
     stage.classList.toggle('is-plinko-playing', playing);
     machine.hidden = Boolean(wheel) || !visible || (!playing && !hasPlayed);
-    drop.hidden = !visible || !active;
-    retry.hidden = !visible || working || active || completed || !(startAttempted && (canStart || pending));
+    const quickReady = quick && playing && !completed;
+    drop.hidden = !visible || (!active && !quickReady);
+    retry.hidden = quick || !visible || working || active || completed || !(startAttempted && (canStart || pending));
     drop.disabled = !active || working || !storage;
     const forced = draw?.slots?.length === 1;
     drop.textContent = forced ? `Confirm ${draw.slots[0].digit}` : wheel ? 'SPIN' : 'DROP BALL';
     drop.title = forced ? 'Only one digit is possible in this round' : wheel ? 'Spin wheel (Spacebar)' : 'Drop ball (Spacebar)';
     if (wheel) drop.disabled = spinKey() === null;
-    stats.hidden = !active;
-    if (active) {
-      const round = draw.prefix.length + 1;
-      drawProgress.textContent = `${round} / ${draw.id_length}`;
-      drawProgress.setAttribute('aria-label', `Digit ${round} of ${draw.id_length}`);
-      remaining.textContent = draw.remaining_count.toLocaleString();
+    if (quick) {
+      drop.disabled = autoPlaying || (spinKey() === null && !canBeginQuick());
+      drop.textContent = autoPlaying ? 'Drawing…' : pending ? 'Retry draw' : 'Draw winner';
+      drop.title = 'Reveal all seven digits (Spacebar)';
+    }
+    const length = draw?.id_length || (quickReady ? 7 : 0);
+    stats.hidden = !active && !quickReady;
+    if (active || quickReady) {
+      const round = active ? draw.prefix.length + 1 : 1;
+      drawProgress.textContent = `${round} / ${length}`;
+      drawProgress.setAttribute('aria-label', `Digit ${round} of ${length}`);
+      remaining.textContent = (active ? draw.remaining_count : eligibleCount).toLocaleString();
     }
     if (!working && !active && !completed && !pending) {
       if (!message.textContent || message.dataset.availability === 'true') {
@@ -98,14 +126,15 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
       message.textContent = '';
       delete message.dataset.availability;
     }
-    progress.hidden = !active || !showId;
-    element('plinkoIdLabel').hidden = !active;
-    if (!presentingRound) renderDigits(draw?.prefix || '', draw?.id_length || 0, active);
-    if (active) {
-      const key = JSON.stringify([draw.id, draw.round, draw.slots]);
+    progress.hidden = (!active && !quickReady) || !showId;
+    element('plinkoIdLabel').hidden = progress.hidden;
+    if (!presentingRound) renderDigits(active ? draw.prefix : '', length, active);
+    if (active || quickReady) {
+      const slots = active ? draw.slots : readySlots;
+      const key = JSON.stringify([active ? draw.round : null, slots]);
       if (slotKey !== key) {
         slotKey = key;
-        board.render(draw.slots);
+        board.render(slots);
       }
     } else slotKey = '';
   }
@@ -128,6 +157,10 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
     settled = ready;
     showId = showEmployeeId;
     display();
+    if (quick && draw && [draw.id, 'start:' + draw.prize_id].includes(autoDrawId) &&
+        !pending && spinKey() !== null) {
+      void playQuickDraw();
+    }
     if (wheel && visible && ready && !working && !document.hidden && !pending && !storage?.current().offline &&
         draw?.status === 'active' && draw.slots.length === 1 && fixedAttempt !== slotKey) {
       fixedAttempt = slotKey;
@@ -141,9 +174,9 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
         if (!selected || !settled || document.hidden) return;
         entered = true;
         display();
-        startIfAvailable();
+        if (!quick) startIfAvailable();
       }, reducedMotion.matches ? 0 : 420);
-    } else if (entered) startIfAvailable();
+    } else if (entered && !quick) startIfAvailable();
   }
 
   function startIfAvailable() {
@@ -157,6 +190,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
     prizeId = result.prize_id;
     canStart = result.can_start;
     startMessage = result.start_message || '';
+    eligibleCount = result.eligible_count || 0;
+    readySlots = result.slots || [];
     if (result.draw) {
       if (!draw || result.draw.id !== draw.id || result.draw.round >= draw.round) draw = result.draw;
     } else draw = null;
@@ -212,7 +247,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
       {transform:'translate(-50%, -50%) scale(1)'},
       {transform:`translate(calc(-50% + ${x * .52}px), calc(-50% + ${y * .62 - 22}px)) scale(1.1)`, offset:.56},
       {transform:`translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(.83)`}
-    ], {duration:460, easing:'cubic-bezier(.38,.06,.21,1)'});
+    ], {duration:quick ? 250 : 460, easing:'cubic-bezier(.38,.06,.21,1)'});
     return movement.finished.catch(() => {}).finally(() => {
       digit.remove();
       target.classList.remove('is-receiving');
@@ -241,9 +276,14 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
-        await pause(forced ? 420 : 680);
-        await transfer(slot, before.prefix.length);
-        if (wheel) {
+        await pause(quick ? (forced ? 0 : 155) : (forced ? 420 : 680));
+        if (!quick || !forced) await transfer(slot, before.prefix.length);
+        if (quick) {
+          renderDigits(next.prefix, next.id_length, next.status === 'active');
+          if (next.prefix.length > before.prefix.length + 1) {
+            message.textContent = 'One employee remains. The remaining digits are fixed.';
+          }
+        } else if (wheel) {
           renderDigits(next.prefix.slice(0, before.round + 1), next.id_length, true);
           for (const step of next.rounds.slice(before.round + 1)) {
             message.textContent = step.forced ? 'Only ' + step.selected_digit + ' is possible. Confirming the fixed digit.' : '';
@@ -269,20 +309,24 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
       if (draw?.status === 'active') {
         hasPlayed = true;
         display();
-        await pause(action === 'start' ? 560 : 270);
+        await pause(quick ? 100 : action === 'start' ? 560 : 270);
       } else if (draw?.status === 'completed' && round && selected && !replay) {
         display();
         await pause(680);
       }
       if (draw?.status !== 'completed' || !round || replay) {
         // Allow the metallic lock cue to finish before restoring music.
-        if (round && !replay) await pause(150);
-        audio?.reset();
+        if (!quick) {
+          if (round && !replay) await pause(150);
+          audio?.reset();
+        }
       }
       message.textContent = '';
+      return true;
     } catch (error) {
       audio?.reset();
       message.textContent = error.message || 'Unable to continue the draw.';
+      return false;
     } finally {
       presentingRound = false;
       working = false;
@@ -327,12 +371,36 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel}) {
     const command = pending || {action:'drop', body:{draw_id:draw.id, round:draw.round}};
     void act(command.action, command.body);
   }
-  drop.addEventListener('click', dropBall);
+
+  async function playQuickDraw() {
+    const start = canBeginQuick();
+    if (autoPlaying || (!start && spinKey() === null)) return;
+    autoPlaying = true;
+    rememberAutoDraw(start ? 'start:' + selectedId : draw.id);
+    display();
+    try {
+      if (start && (!await act('start', pending?.body || {prize_id:prizeId}) || draw?.status !== 'active')) return;
+      const id = draw.id;
+      rememberAutoDraw(id);
+      while (draw?.id === id && spinKey() !== null) {
+        const command = pending || {action:'drop', body:{draw_id:id, round:draw.round}};
+        if (!await act(command.action, command.body)) break;
+      }
+    } finally {
+      rememberAutoDraw(null);
+      autoPlaying = false;
+      display();
+      onChange();
+    }
+  }
+
+  const dropInput = quick ? playQuickDraw : dropBall;
+  drop.addEventListener('click', dropInput);
   document.addEventListener('keydown', event => {
-    if (!selected || draw?.status !== 'active' || event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+    if (!selected || (draw?.status !== 'active' && !canBeginQuick()) || event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         || event.target.closest?.('input, select, textarea, [contenteditable], a, button:not(#plinkoDrop)')) return;
     event.preventDefault();
-    if (!event.repeat) dropBall();
+    if (!event.repeat) void dropInput();
   });
   return {show, sync, busy:() => working, draw:() => draw};
 }

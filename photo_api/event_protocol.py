@@ -20,14 +20,14 @@ MAX_HEADER_BYTES = 16384
 GET_PATHS = frozenset('/api/' + name for name in (
     'me', 'stats', 'attendance', 'employees', 'wristbands', 'wristbands/qr',
     'import/history', 'draw/config', 'draw/eligible-ids', 'rewards', 'rewards/image',
-    'projector/state', 'projector/prize-image', 'projector/events', 'winners', 'wheel',
+    'projector/state', 'projector/prize-image', 'projector/events', 'winners', 'plinko',
     'settings', 'users', 'admin/draw-history', 'admin/activity', 'verifications',
     'export/attendance', 'export/winners', 'export/qr', 'export/report',
 ))
 POST_PATHS = frozenset('/api/' + name for name in (
     'staff-session', 'login', 'logout', 'lookup', 'scan/checkin',
     'checkin/wristband-lost', 'scan/verify', 'draw/participants', 'rewards/draft',
-    'rewards/draft/delete', 'rewards/publish', 'draw', 'wheel/start', 'wheel/spin', 'projector/state',
+    'rewards/draft/delete', 'rewards/publish', 'draw', 'plinko/start', 'plinko/drop', 'projector/state',
     'projector/prize-image', 'winners/reroll', 'wristbands/generate', 'wristbands/action',
     'prizes', 'settings', 'users', 'users/update', 'admin/employees',
     'admin/attendance/remove', 'admin/draw-history/remove', 'import/inspect',

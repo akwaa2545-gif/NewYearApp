@@ -568,16 +568,16 @@ test('an awarded prize offers Draw again beyond its quantity', () => {
   assert.equal(f.node('spinButton').textContent, 'Retry same draw');
 });
 
-test('staff can reopen the active MD wheel and select the next reward without interrupting it', async () => {
+test('staff can reopen the active MD Plinko and select the next reward without interrupting it', async () => {
   const f = fixture([]);
   const card = f.node('rewardCard');
   f.context.document.querySelectorAll = () => [card];
   f.node('selectedPrize').scrollIntoView = () => {};
   f.run("rewardData.prizes.push({id:2,name:'Special Gift from MD',drawn:0});");
   f.run("var opened = []; openProjectorWindow = id => opened.push(id); toast = () => {};");
-  const active = {sequence:5, phase:'preparing', wheel_prize_id:2, wheel_active:true, prize:'Special Gift from MD'};
+  const active = {sequence:5, phase:'preparing', plinko_prize_id:2, plinko_active:true, prize:'Special Gift from MD'};
   f.run('renderProjectorState(' + JSON.stringify(active) + ')');
-  assert.equal(f.node('spinButton').textContent, 'Open Lucky Wheel');
+  assert.equal(f.node('spinButton').textContent, 'Open Quick Plinko');
   assert.equal(f.node('spinButton').disabled, false);
   await f.run('drawWinner({preventDefault(){}})');
   assert.deepEqual([...f.run('opened')], [2]);
@@ -591,7 +591,7 @@ test('staff can reopen the active MD wheel and select the next reward without in
   assert.equal(f.calls.length, 0);
   f.run('renderProjectorState(' + JSON.stringify(active) + ')');
   assert.equal(f.run('state.selectedPrizeId'), 1);
-  f.run('renderProjectorState(' + JSON.stringify({...active, sequence:6, phase:'winner_announced',wheel_active:false}) + ')');
+  f.run('renderProjectorState(' + JSON.stringify({...active, sequence:6, phase:'winner_announced',plinko_active:false}) + ')');
   assert.equal(f.run('state.selectedPrizeId'), 1);
   assert.equal(f.node('spinButton').disabled, false);
 });
@@ -602,7 +602,7 @@ test('an interrupted preparing state allows a deliberate repeat and rapid submit
   f.run(`rewardData.prizes[0].drawn = 1; winnerData = [{winner_id:21,prize_id:1,status:'active'}];
     renderSelectedPrizeWinners = () => {}; loadWinnerHistory = loadProjectorState = loadPrizeList = refreshStats = async () => {};
     setProjectorPhase = async () => {};
-    renderProjectorState({phase:'preparing', prize:'Reward', sequence:8, wheel_active:false});`);
+    renderProjectorState({phase:'preparing', prize:'Reward', sequence:8, plinko_active:false});`);
   assert.equal(f.node('spinButton').textContent, 'Draw again');
   assert.equal(f.node('spinButton').disabled, false);
   await f.run('Promise.all([drawWinner({preventDefault(){}}), drawWinner({preventDefault(){}})])');
