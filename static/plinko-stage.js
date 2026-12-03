@@ -126,7 +126,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
     return reducedMotion.matches ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  function renderDigits(prefix, length, active = false) {
+  function renderDigits(prefix, length, active = false, reveal = false) {
     if (progress.children.length !== length) {
       progress.replaceChildren(...Array.from({length}, () => {
         const digit = document.createElement('span');
@@ -137,7 +137,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
     Array.from(progress.children).forEach((digit, index) => {
       const value = prefix[index] ?? '–';
       if (digit.textContent !== value) {
-        if (quick) setScoreboardDigit(digit, value);
+        if (quick) setScoreboardDigit(digit, value, reveal && index < prefix.length);
         else digit.textContent = value;
       }
       digit.classList.toggle('is-filled', index < prefix.length);
@@ -147,18 +147,21 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
     else progress.setAttribute('aria-label', prefix ? `Employee ID ${prefix}` : 'Employee ID');
   }
 
-  function presentStops(next) {
+  function presentStops(next, onDigit) {
     return createLandedReveal({
       onResult:digits => renderLandedResult(resultDigit, digits, !reducedMotion.matches),
       onTransfer:transfer,
-      onId:prefix => renderDigits(prefix, next.id_length, prefix.length < next.id_length),
+      onId:prefix => {
+        renderDigits(prefix, next.id_length, prefix.length < next.id_length, true);
+        onDigit?.(prefix.length - 1);
+      },
       isCurrent:() => selected && draw?.id === next.id
     });
   }
 
   async function revealReelSpin(next, offset) {
     const digits = next.prefix.slice(offset, arcadeTurnEnd(offset));
-    const reveal = presentStops(next);
+    const reveal = presentStops(next, index => audio?.lockDigit(index));
     let lastReveal;
     presentingRound = true;
     audio?.startReels?.();
@@ -171,7 +174,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
     });
     audio?.finishDraw();
     await lastReveal;
-    audio?.lockDigit(offset + digits.length - 1);
   }
 
   function renderBoard(round, digits) {
@@ -412,7 +414,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
           await renderBoard(body.round, window.EventDeskDigitDraw.displayDigits(round.selected_digit));
         }
         if (forced) message.textContent = 'Confirming the saved digit.';
-        if (!forced) audio?.startDraw();
+        if (quick || !forced) audio?.startBoard?.(wheel ? 'wheel' : 'plinko');
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit, round:before.round});
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
@@ -459,7 +461,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
       }
       if (visibleDraw?.status !== 'completed' || !round || replay) {
         if (round && !replay) await pause(quick ? 85 : 150);
-        audio?.reset();
+        // The last Lucky Spin ding can ring out while the controls get ready.
+        if (!reels || !round || replay) audio?.reset();
       }
       if (selected) message.textContent = '';
       return true;

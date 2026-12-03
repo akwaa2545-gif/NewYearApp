@@ -3,27 +3,32 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function fixture(reducedMotion = false, random = () => .5) {
+function fixture(reducedMotion = false, random = () => .5, led = false) {
   const frames = new Map(), events = [], steps = [];
   let clock = 0, ticket = 0;
   function element() {
     const names = new Set();
-    return {children:[], style:{setProperty() {}}, setAttribute() {},
+    let content = '';
+    return {children:[], dataset:{}, attributes:{}, style:{setProperty() {}},
+      get textContent() { return content; },
+      set textContent(value) { content = value; this.replaceChildren(); },
+      setAttribute(name, value) { this.attributes[name] = value; },
       classList:{add:name => names.add(name), remove:(...list) => list.forEach(name => names.delete(name)),
         toggle:(name, active) => active ? names.add(name) : names.delete(name), contains:name => names.has(name)},
       append(item) { this.children.push(item); }, replaceChildren(...items) { this.children = items; }};
   }
   const math = Object.create(Math);
   math.random = random;
-  const ctx = vm.createContext({window:{}, Math:math, document:{createElement:element}, performance:{now:() => clock},
+  const ctx = vm.createContext({window:{}, Math:math, document:{createElement:element, createElementNS:element}, performance:{now:() => clock},
     requestAnimationFrame:cb => { frames.set(++ticket, cb); return ticket; }, cancelAnimationFrame:id => frames.delete(id)});
   vm.runInContext(fs.readFileSync('static/digit-draw.js', 'utf8'), ctx);
   const host = element(), draw = ctx.window.EventDeskDigitDraw.create(host, {
-    reducedMotion, onTick:e => events.push(e), onStep:step => steps.push(step)
+    led, reducedMotion, onTick:e => events.push(e), onStep:step => steps.push(step)
   });
   const strips = host.children.map(cell => cell.children[0].children[0]);
   const centerRow = strip => -parseFloat(strip.style.transform.slice(11)) / 100;
-  return {draw, strips, frames, events, steps, displayDigits:ctx.window.EventDeskDigitDraw.displayDigits,
+  return {draw, strips, frames, events, steps, scoreboard:ctx.window.EventDeskDigitDraw, element,
+    displayDigits:ctx.window.EventDeskDigitDraw.displayDigits,
     positions:() => strips.map(strip => (centerRow(strip) - 2) % 10),
     centerGlyphs:() => strips.map(strip => strip.children[Math.round(centerRow(strip))].textContent).join(''),
     triplet:i => {
@@ -38,6 +43,42 @@ function fixture(reducedMotion = false, random = () => .5) {
 const order = [0, 4, 6, 2, 5, 1, 3];
 const stops = [5000, 7990, 10470, 13110, 15350, 17670, 20880];
 const forwardTravel = (from, to) => (to - from + 10) % 10;
+
+test('LED reels reuse the scoreboard glyphs as they roll from placeholders to the saved ID', () => {
+  const f = fixture(false, () => .5, true);
+  const glyph = (strip, row) => strip.children[row].children[0].children[0].attributes.href;
+  assert.equal(glyph(f.strips[0], 1), '#plinko-led-glyph-question');
+  assert.equal(fixture().strips[0].children[1].children.length, 0);
+
+  f.draw.play('0926809');
+  stops.forEach(time => f.at(time));
+  assert.equal(f.centerGlyphs(), '0926809');
+  f.strips.forEach((strip, index) => {
+    const row = -parseFloat(strip.style.transform.slice(11)) / 100;
+    assert.equal(glyph(strip, row), '#plinko-led-glyph-' + '0926809'[index]);
+  });
+});
+
+test('only newly revealed scoreboard digits are marked for a growth animation', () => {
+  const {scoreboard, element} = fixture();
+  const result = element();
+  const isGrowing = face => face.children[0].attributes.class.includes('is-newly-revealed');
+  const restored = scoreboard.renderLandedResult(result, '2');
+  assert.equal(isGrowing(restored), false);
+
+  const landed = scoreboard.renderLandedResult(result, '24', true);
+  assert.equal(isGrowing(landed), true);
+  assert.equal(result.children[0], restored);
+  assert.equal(isGrowing(restored), false);
+  assert.equal(scoreboard.renderLandedResult(result, '24', true), landed);
+  assert.equal(result.attributes['aria-label'], '2 4');
+
+  const idDigit = element();
+  scoreboard.setScoreboardDigit(idDigit, '4', true);
+  assert.equal(isGrowing(idDigit), true);
+  scoreboard.setScoreboardDigit(idDigit, '4');
+  assert.equal(isGrowing(idDigit), false);
+});
 
 test('decorative digits are unique, shuffled and always include the saved digit', () => {
   let n = 0;

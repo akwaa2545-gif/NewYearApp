@@ -23,7 +23,7 @@ let deferredProjectorState = null, pendingReelState = null;
 const WINNER_HOLD_MS = 5000;
 const REEL_FOCUS_HOLD_MS = 3000;
 let winnerHoldTimer = null;
-let reelFocusTimer = null;
+let reelFocusTimer = null, reelFocusPrizeId = null, activeArcadeReveal = null;
 let boardSignature = '', posterSignature = '', boardCards = [], posterCards = [], lastRenderedSignature = '';
 let posterSelection = null;
 let posterMotion = null;
@@ -35,7 +35,7 @@ let dismissedPrizeSequence = null;
 let projectorActivity = null, projectorReady = false, statePollTimer = null;
 let statePollingEnabled = false, statePollFailures = 0, stateRead = null;
 const projectorDigits = window.EventDeskDigitDraw?.create(byId('projectorDigits'),
-  {reducedMotion:reducedMotion.matches, onTick:projectorAudio?.reelTick});
+  {led:Boolean(byId('plinko-led-glyph-0')), reducedMotion:reducedMotion.matches, onTick:projectorAudio?.reelTick});
 const projectorWinnerDigits = window.EventDeskDigitDraw?.create(byId('projectorWinnerId'), {reducedMotion:true});
 const energy = window.EventDeskEnergy.create({
   audio:projectorAudio, reducedMotion, onChange:() => renderView(),
@@ -264,7 +264,7 @@ function makePrizeBadge(rank, overview = false) {
   if (rank === undefined) {
     badge.classList.add('poster-prize-rank--award');
     badge.setAttribute('role', 'img');
-    badge.setAttribute('aria-label', 'Best Prize');
+    badge.setAttribute('aria-label', 'Secret Prize');
     return badge;
   }
   const suffix = rank % 100 >= 11 && rank % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][rank % 10] || 'th';
@@ -396,7 +396,19 @@ function winnerIdentity(state) {
 function cancelReelFocusReset() {
   if (reelFocusTimer === null) return;
   clearTimeout(reelFocusTimer);
-  reelFocusTimer = null;
+  reelFocusTimer = reelFocusPrizeId = null;
+  byId('drawStage').classList.remove('is-reel-focus');
+}
+
+function focusWinner() {
+  cancelReelFocusReset();
+  reelFocusPrizeId = selectedPrizeId;
+  byId('drawStage').classList.add('is-reel-focus');
+  reelFocusTimer = setTimeout(() => {
+    const arcade = arcadeForPrize(reelFocusPrizeId);
+    cancelReelFocusReset();
+    if (arcade) renderView();
+  }, REEL_FOCUS_HOLD_MS);
 }
 
 function celebrateWinner() {
@@ -411,10 +423,12 @@ function displayWinnerDetails(state) {
   projectorWinnerDigits?.reset();
   text('projectorDrawIdFallback', boxesShown ? '' : id);
   byId('projectorDrawIdFallback').hidden = boxesShown || !id;
-  text('projectorDrawWinnerName', winner.name || 'Winner');
-  byId('projectorDrawWinnerName').hidden = false;
+  const winnerName = byId('projectorDrawWinnerName');
+  const name = winner.name || 'Winner';
+  if (winnerName.textContent !== name) winnerName.textContent = name;
+  winnerName.hidden = false;
   text('winnerPrize', projectorRewardName(winner.prize || state.prize) || 'Prize');
-  text('projectorWinnerName', winner.name || 'Winner');
+  text('projectorWinnerName', name);
   text('projectorWinnerMeta', winner.department || '');
   byId('projectorWinnerMeta').hidden = !winner.department;
   byId('drawStage').classList.add('is-revealed');
@@ -429,16 +443,12 @@ function showWinner(state) {
   if (lastRevealedDraw !== draw) {
     lastRevealedDraw = draw;
     const liveReveal = digitSequence === state.sequence || Number(state.sequence) !== initialSequence;
-    const stage = byId('drawStage');
     cancelReelFocusReset();
-    stage.classList.toggle('is-reel-focus', liveReveal);
+    if (!liveReveal) byId('drawStage').classList.remove('is-reel-focus');
     createConfetti();
     if (liveReveal) {
       projectorAudio?.celebrate();
-      reelFocusTimer = setTimeout(() => {
-        reelFocusTimer = null;
-        stage.classList.remove('is-reel-focus');
-      }, REEL_FOCUS_HOLD_MS);
+      focusWinner();
     }
     if (digitSequence === state.sequence && !reducedMotion.matches) {
       // Give the reveal and the five-second victory cue time before moving on.
@@ -981,7 +991,11 @@ function renderView() {
   const arcade = arcadeForPrize(selected?.id);
   const digitStage = arcade?.stage;
   const plinkoView = Boolean(digitStage);
-  byId('presentation').classList.toggle('is-standard-draw', Boolean(selected && !plinkoView));
+  if (reelFocusTimer !== null && selected?.id !== reelFocusPrizeId) cancelReelFocusReset();
+  if (!plinkoView) activeArcadeReveal = null;
+  const standardDraw = Boolean(selected && !plinkoView);
+  byId('presentation').classList.toggle('is-standard-draw', standardDraw);
+  byId('presentation').classList.toggle('has-led-spinner', standardDraw || ['plinko', 'wheel'].includes(arcade?.key));
   byId('presentation').classList.toggle('is-quick-plinko-view', plinkoView);
   byId('presentation').classList.toggle('is-quick-wheel-view', plinkoView && arcade.key === 'wheel');
   byId('presentation').classList.toggle('is-saikoro-view', plinkoView && arcade.key === 'dice');
@@ -1039,16 +1053,25 @@ function renderView() {
   if (switching) byId('drawStage').hidden = true;
   if (plinkoView) {
     const ready = !switching && !entering && !leavingStage;
+    if (ready) projectorAudio?.prepareArcade?.(arcade.key);
     const result = assignedArcadeDraw(arcade);
-    const busy = !ready || digitStage.busy() || result?.status === 'active';
+    const revealKey = result ? arcade.key + ':' + result.id : null;
+    if (ready && result?.status === 'active') activeArcadeReveal = revealKey;
+    else if (revealKey !== activeArcadeReveal) activeArcadeReveal = null;
+    if (reelFocusTimer === null) byId('drawStage').classList.remove('is-reel-focus');
     byId('drawStage').hidden = byId('winnerStage').hidden = true;
-    byId('showRewards').disabled = byId('prizeNext').disabled = busy;
     byId('showRewards').textContent = 'All Prizes';
     byId('prizeNext').textContent = 'Next Prize';
     digitStage.show({visible:true, ready, selectedId:selected.id, showEmployeeId:latestState.show_employee_id !== false});
     if (ready && result?.status === 'completed' && result.winner && !digitStage.busy()) {
       displayWinnerDetails({...latestState, winner:result.winner, prize:selected.name});
+      if (activeArcadeReveal === revealKey) {
+        activeArcadeReveal = null;
+        focusWinner();
+      }
     }
+    byId('showRewards').disabled = byId('prizeNext').disabled = !ready || digitStage.busy()
+      || result?.status === 'active' || reelFocusTimer !== null;
     return;
   }
   byId('showRewards').textContent = 'Back to All Prizes';

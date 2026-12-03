@@ -50,6 +50,7 @@ To rehearse the seven-digit reels, add a synthetic employee with a numeric ID su
 - For an arcade prize, press Space or use the machine control once per round. The server saves one eligible winner at the start. The three rounds reveal two, two, then three digits of that employee's ID. **Landed Result** shows each digit before it joins the full ID.
 - If a reorder response is lost, choose **Retry prize order** under **Rewards** in the same signed-in browser session. The app resends the saved order with its original request ID.
 - Open **Projector audio** on the Draw page to adjust sound effects for projector windows in the same browser. If playback is blocked, click **Enable sound** on the projector. Press **M** to mute or unmute.
+- The special games use edited CC0 recordings by Brian MacIntosh. Lucky Spin uses `mechanical2.wav` and `lightclunk2.wav`, Lucky Wheel uses `typewriter.wav`, and Quick Plinko uses `lightclunk1.wav`. [Mechanical Sounds on OpenGameArt](https://opengameart.org/content/mechanical-sounds)
 - Camera streaming requires HTTPS or localhost. On LAN HTTP, use the photo picker, handheld scanner, or manual entry. Focus, zoom, and torch controls depend on the browser and camera.
 
 The server listens on all interfaces by default. Set `PARTY_HOST=127.0.0.1` to restrict it to this computer. The default port is `8080`.

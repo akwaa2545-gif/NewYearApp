@@ -438,12 +438,12 @@
 .is-draw-view .prize-set::before { opacity: .85; }
 .presentation:has([data-energy="charging"]) .prize-set::before { opacity: 1; }
 .id-draw-wrap { top: 72.9%; }
-.is-standard-draw .id-draw-label { display: none; }
-.is-standard-draw .id-draw-wrap {
+:is(.is-standard-draw, .is-quick-plinko-view) .id-draw-label { display: none; }
+:is(.is-standard-draw, .is-quick-plinko-view) .id-draw-wrap {
   display: grid;
   grid-template-rows: 0fr auto;
 }
-.is-standard-draw .winner-info {
+:is(.is-standard-draw, .is-quick-plinko-view) .winner-info {
   grid-area: 1 / 1;
   display: block;
   min-height: 0;
@@ -451,23 +451,23 @@
   margin: 0 auto;
   overflow: clip;
 }
-.is-standard-draw .winner-details {
+:is(.is-standard-draw, .is-quick-plinko-view) .winner-details {
   display: grid;
   align-content: center;
   min-height: 10cqh;
   margin-bottom: 1.1cqh;
   padding: .65cqh 1.2cqw;
 }
-.is-standard-draw .winner-heading { display: none; }
+:is(.is-standard-draw, .is-quick-plinko-view) .winner-heading { display: none; }
 .is-standard-draw #projectorDigits { grid-area: 2 / 1; }
-.is-standard-draw .reel-circuits { top: auto; bottom: 0; height: 9.7cqh; }
-.is-standard-draw .is-revealed .id-draw-wrap {
+:is(.is-standard-draw, .is-quick-plinko-view) .reel-circuits { top: auto; bottom: 0; height: 9.7cqh; }
+:is(.is-standard-draw, .is-quick-plinko-view) .is-revealed .id-draw-wrap {
   top: calc(var(--center-foot) + 1.5cqh);
   grid-template-rows: 1fr auto;
   animation: none;
 }
-.is-standard-draw .is-revealed .reel-circuits { height: 8.5cqh; }
-.is-standard-draw:has(#drawStage.is-reel-focus:not([hidden])) :is(.prize-set,.central-podium) {
+:is(.is-standard-draw, .is-quick-plinko-view) .is-revealed .reel-circuits { height: 8.5cqh; }
+.presentation:has(#drawStage.is-reel-focus:not([hidden])) :is(.prize-set,.central-podium) {
   translate: var(--compact-prize-x, 0px) calc(39.5cqh - var(--center-foot));
   scale: .46;
 }
@@ -478,6 +478,12 @@
   transform: translateY(-50%);
   animation: none;
 }
+#drawStage.is-reel-focus.is-revealed .id-draw-wrap {
+  --reel-width: 90%;
+  --reel-height: min(25cqh, 14.7cqw);
+  top: 64%;
+  transform: translateY(-50%);
+}
 .is-reel-focus .slot-cabinet {
   width: var(--reel-width);
   transform: none;
@@ -486,21 +492,23 @@
   height: var(--reel-height);
   transition: none;
 }
-.is-standard-draw .is-reel-focus .reel-circuits { height: var(--reel-height); }
+.is-reel-focus .reel-circuits { height: var(--reel-height); }
 .is-reel-focus .winner-info { transform: none; }
-.is-reel-focus .draw-winner-name { font-size: min(5.8cqh, 5cqw); }
+.is-reel-focus.is-revealed .draw-winner-name { font-size: min(7.4cqh, 6.8cqw); }
+.is-reel-focus.is-revealed .winner-department { font-size: min(3.1cqh, 3.1cqw); }
+.is-reel-focus.is-revealed .draw-id-fallback { font-size: min(5cqh, 5cqw); }
 @media (max-aspect-ratio: 4/3) {
-  .is-standard-draw #drawStage.is-reel-focus.is-revealed .id-draw-wrap { top: 66%; }
+  .is-standard-draw #drawStage:not(.is-revealed, .is-reel-focus) .id-draw-wrap { top: calc(72.9% - 8px); }
+  #drawStage.is-reel-focus.is-revealed .id-draw-wrap { --reel-width: 86%; top: 66%; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .is-standard-draw .is-revealed .id-draw-wrap {
-    transition: grid-template-rows .52s ease-in-out,
-      top .58s cubic-bezier(.22,.61,.36,1), transform .58s cubic-bezier(.22,.61,.36,1);
+  :is(.is-standard-draw, .is-quick-plinko-view) .is-revealed .id-draw-wrap {
+    transition: top .58s cubic-bezier(.22,.61,.36,1), transform .58s cubic-bezier(.22,.61,.36,1);
   }
-  .is-standard-draw .is-revealed :is(.slot-cabinet,.winner-info) {
+  :is(.is-standard-draw, .is-quick-plinko-view) .is-revealed :is(.slot-cabinet,.winner-info) {
     transition: width .58s cubic-bezier(.22,.61,.36,1);
   }
-  .is-standard-draw :is(.prize-set,.central-podium) {
+  :is(.is-standard-draw, .is-quick-plinko-view) :is(.prize-set,.central-podium) {
     transition: translate .58s cubic-bezier(.22,.61,.36,1), scale .58s cubic-bezier(.22,.61,.36,1);
   }
   .is-reel-focus .slot-cabinet {
@@ -512,7 +520,7 @@
   to { scale: 1; translate: 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .is-reel-focus .winner-details { animation: none; }
+  .is-revealed .winner-details { animation: none; }
 }
 .id-draw-label {
   background: #06183ddb; color: #ffedc8;
@@ -521,12 +529,21 @@
 #projectorDigits { gap: .67cqw; }
 #projectorDigits .id-digit { height: 9.7cqh; }
 .energy-controls { top: 85%; }
+.is-standard-draw #drawStage:not(.is-revealed) .energy-controls { top: 88%; }
 .energy-button {
   min-height: 7.6cqh; min-width: 32cqw;
   color: #101e3a; font: italic 800 3.05cqh/1 "Segoe UI",Pridi,sans-serif; letter-spacing: .035em;
   background: linear-gradient(167deg,#ffdd8e,#fff3c5 18%,#eeb552 47%,#d99538 55%,#ffde94 86%,#e3a54d) padding-box,
     linear-gradient(160deg,#fff7d9,#d19737 29%,#f8d387 45%,#a35c1b 65%,#ffedbb) border-box;
   box-shadow: inset 0 .21cqh .32cqh #fff9d8,inset 0 -.3cqh .63cqh #975b26,0 .37cqh 0 #774413,0 .7cqh 1.3cqh #030d29,0 0 1.5cqh #ffd2795f;
+}
+:where(.is-standard-draw) .energy-button {
+  color: #fff0ad;
+  background: radial-gradient(ellipse at 38% 0, #ffb4a370, transparent 63%) padding-box,
+    linear-gradient(#a21a49, #8c112c 45%, #640b21 54%, #901b37) padding-box,
+    linear-gradient(160deg,#fff7d9,#d49727 29%,#ffe798 45%,#a3580f 65%,#ffedbb) border-box;
+  box-shadow: inset 0 .21cqh .32cqh #ffe4a7,inset 0 -.3cqh .63cqh #3c0819,0 .37cqh 0 #774413,0 .7cqh 1.3cqh #1c092b,0 0 1.5cqh #ffd27970;
+  text-shadow: 0 .12cqh .25cqh #4f0a21;
 }
 .energy-button::before { border-color: #fff4c6; }
 .energy-readout { font-size: 1.8cqh; }
@@ -662,16 +679,23 @@
   height: auto;
   z-index: 12;
   pointer-events: none;
-  filter: drop-shadow(0 0 .28cqh #ff5148) drop-shadow(0 0 .82cqh #ff1834bf);
-  animation: draw-ready-pulse 1.7s ease-in-out infinite alternate;
+  filter: drop-shadow(0 .18cqh .14cqh #340618ab)
+          drop-shadow(0 0 .23cqh #ff362fd6)
+          drop-shadow(0 .2cqh .56cqh #ff273b80);
+}
+.draw-arrow-lamps > g {
+  opacity: .25;
+  /* One 150ms step per bank keeps the chase continuous around all 17 banks. */
+  animation: draw-arrow-chase 2550ms ease-in-out infinite;
+  animation-delay: calc(var(--step) * 150ms - 320ms);
 }
 .is-standard-draw:has(#drawStage[data-energy="ready"]:not([hidden], .is-revealed) #energyControls:not([hidden]) #confirmProjectorDraw:enabled:not([hidden])) #drawReadyArrow,
 .is-digit-game-playing:not(.is-saikoro-view):has(.is-plinko-playing:not([hidden]) #plinkoDrop:enabled:not([hidden])) #drawReadyArrow,
 .is-saikoro-view.is-digit-game-playing:has(.is-plinko-playing:not([hidden]) #luckySpinLever:enabled:not([hidden], .is-pulling, .is-dragging)) #drawReadyArrow { display: block; }
-@keyframes draw-ready-pulse {
-  from { opacity: .24; }
-  to { opacity: .95; }
+@keyframes draw-arrow-chase {
+  0%, 36%, 100% { opacity: .25; }
+  11%, 18% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #drawReadyArrow { animation: none; opacity: .8; }
+  .draw-arrow-lamps > g { animation: none; opacity: .88; }
 }

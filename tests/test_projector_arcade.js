@@ -44,7 +44,8 @@ test('the live wheel takes a sustained braking pass before revealing the saved s
     window,document:{createElementNS:surface,getElementById:surface},
     requestAnimationFrame:()=>1, cancelAnimationFrame(){}
   });
-  const wheel=window.EventDeskWeightedWheel.create(dial,{matches:false});
+  const motion = {matches:false};
+  const wheel=window.EventDeskWeightedWheel.create(dial,motion);
   wheel.render(['9','0','2'].map(digit=>({digit})));
   const play=wheel.play('0',{forced:false});
   const [rotor,...labels]=animations;
@@ -57,4 +58,24 @@ test('the live wheel takes a sustained braking pass before revealing the saved s
   rotor.finish();
   assert.strictEqual(await play,target);
   assert.equal(target.dataset.plinkoDigit,'0');
+
+  const forcedStart = animations.length;
+  const confirm = wheel.play('2',{forced:true});
+  const confirmationSpin = animations[forcedStart];
+  assert.ok(confirmationSpin, 'a fixed digit still rotates the displayed wheel');
+  assert.ok(confirmationSpin.timing.duration < rotor.timing.duration);
+  const startAngle = Number(confirmationSpin.frames[0].transform.match(/-?[\d.]+/)[0]);
+  const finalAngle = Number(confirmationSpin.frames.at(-1).transform.match(/-?[\d.]+/)[0]);
+  assert.ok(finalAngle - startAngle >= 360);
+  assert.equal(finalAngle % 360,60,'The saved 2 sector stays the destination');
+  const confirmed = dial.children[1].children[2].children[1];
+  assert.equal(confirmed.dataset.plinkoDigit,undefined);
+  confirmationSpin.finish();
+  assert.strictEqual(await confirm,confirmed);
+  assert.equal(confirmed.dataset.plinkoDigit,'2');
+
+  motion.matches = true;
+  const previousAnimations = animations.length;
+  assert.equal((await wheel.play('9',{forced:true})).dataset.plinkoDigit,'9');
+  assert.equal(animations.length,previousAnimations);
 });

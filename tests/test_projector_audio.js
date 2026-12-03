@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function fixture() {
+function fixture({missing = []} = {}) {
   const sources = [], gains = [], statuses = [], saved = new Map(), requests = [];
   let allowPlayback = false;
   const parameter = () => ({
@@ -42,7 +42,8 @@ function fixture() {
   vm.runInNewContext(fs.readFileSync('static/projector-audio.js', 'utf8'), {
     window, fetch:async url => {
       requests.push(url);
-      return {ok:true, arrayBuffer:async () => url.split('/').pop()};
+      const file = url.split('/').pop();
+      return {ok:!missing.includes(file), arrayBuffer:async () => file};
     }
   });
   const preferences = window.EventDeskProjectorAudio;
@@ -51,6 +52,49 @@ function fixture() {
   return {audio, preferences, sources, gains, statuses, requests, settle, document:window.document,
     async unlock() { allowPlayback = true; audio.unlock(); await settle(); }};
 }
+
+test('special games load only their own recorded effects and keep the winner cue', async () => {
+  const {audio, requests, sources, settle, unlock} = fixture();
+  audio.open();
+  await unlock();
+  const initialRequests = requests.length;
+  audio.prepareArcade('wheel');
+  audio.prepareArcade('wheel');
+  await settle();
+  assert.deepEqual(requests.slice(initialRequests), ['/static/assets/audio/lucky-wheel-tick.wav']);
+
+  audio.startBoard('wheel');
+  audio.pegHit(2);
+  assert.equal(sources.at(-1).buffer, 'lucky-wheel-tick.wav');
+  assert.equal(sources.at(-1).loop, false);
+  audio.finishDraw();
+  audio.celebrate();
+  assert.equal(sources.at(-1).buffer, 'victory.wav');
+
+  audio.prepareArcade('plinko');
+  audio.prepareArcade('dice');
+  await settle();
+  audio.startBoard('plinko');
+  const release = sources.at(-1);
+  assert.equal(release.buffer, 'plinko-peg.wav');
+  assert.ok(release.playbackRate.value < .8, 'the ball release is a lower note than peg hits');
+  audio.pegHit(1);
+  assert.equal(sources.at(-1).buffer, 'plinko-peg.wav');
+  assert.ok(sources.at(-1).playbackRate.value > release.playbackRate.value);
+
+  audio.startReels();
+  assert.equal(sources.at(-1).buffer, 'lucky-spin-lever.wav');
+  audio.reelMechanism('brake');
+  assert.equal(sources.at(-1).buffer, 'lucky-spin-brake.wav');
+  assert.equal(sources.some(source => source.loop), false);
+  assert.equal(new Set(requests).size, requests.length);
+  audio.toggle();
+  const mutedCount = sources.length;
+  audio.reelMechanism('brake');
+  assert.equal(sources.length, mutedCount);
+  audio.close();
+  assert.equal(sources.at(-1).stopped, true);
+});
 
 test('projector preloads locally, waits for autoplay permission and mixes each draw once', async () => {
   const f = fixture(), {audio, gains, sources} = f;
@@ -171,14 +215,30 @@ test('Lucky Spin plays a quiet ratchet, lever and brakes on the effects bus', as
   assert.equal(f.sources.length, count);
 });
 
-test('Plinko peg hits use a short local cue routed through the effects volume', async () => {
-  const f = fixture(), {audio, gains, sources} = f;
+test('starting the next Lucky Spin turn lets the previous digit ding finish', async () => {
+  const {audio, sources, unlock} = fixture();
+  audio.open();
+  await unlock();
+  audio.startReels();
+  audio.finishDraw();
+  audio.lockDigit(1);
+  const ding = sources.at(-1);
+  assert.equal(ding.buffer, 'payout-award-ding.wav');
+  audio.startReels();
+  assert.notEqual(ding.stopped, true);
+  audio.toggle();
+  assert.equal(ding.stopped, true);
+});
+
+test('Plinko peg hits fall back to a short cue when the recording is unavailable', async () => {
+  const f = fixture({missing:['plinko-peg.wav']}), {audio, gains, sources} = f;
   audio.open();
   await f.settle();
   audio.pegHit(0);
   assert.equal(sources.length, 0);
   await f.unlock();
-  audio.startDraw();
+  audio.startBoard('plinko');
+  await f.settle();
   audio.pegHit(0);
   audio.pegHit(1);
   const [first, second] = sources.slice(-2);
@@ -186,7 +246,7 @@ test('Plinko peg hits use a short local cue routed through the effects volume', 
   assert.equal(first.buffer, second.buffer);
   assert.ok(first.buffer.getChannelData(0).some(sample => sample > 0));
   assert.notEqual(first.playbackRate.value, second.playbackRate.value);
-  assert.equal(f.requests.length, 3);
+  assert.equal(f.requests.length, 4);
   audio.reset();
   assert.equal(second.stopped, true);
 });

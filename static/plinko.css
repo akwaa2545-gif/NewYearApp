@@ -152,6 +152,11 @@
   stroke-width: 2.5;
 }
 
+.plinko-cabinet--quick .plinko-slot-digit {
+  fill: #fffbe0;
+  filter: drop-shadow(0 0 4px #ffdc6ab8);
+}
+
 .plinko-result-slot.is-landed .plinko-slot-flash {
   opacity: .98;
   animation: plinko-result-shine .82s ease-out;

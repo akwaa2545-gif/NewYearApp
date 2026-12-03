@@ -370,6 +370,35 @@
   height: 100%;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .plinko-result-face .is-newly-revealed {
+    animation: plinko-result-grow .52s ease-out backwards;
+  }
+
+  .plinko-result-face:not(:first-child) .is-newly-revealed {
+    /* Give the existing digits time to slide left before showing the next one. */
+    animation-delay: .23s;
+  }
+
+  .plinko-id-digit .is-newly-revealed {
+    translate: -50% -50%;
+    transform: none;
+    animation: plinko-id-grow .38s ease-out;
+  }
+}
+
+@keyframes plinko-result-grow {
+  from { opacity: 0; scale: .76; translate: 0 .35cqh; }
+  45% { opacity: 1; scale: 1.2; translate: 0; }
+  to { opacity: 1; scale: 1; translate: 0; }
+}
+
+@keyframes plinko-id-grow {
+  from { scale: .9; }
+  42% { scale: 1.13; }
+  to { scale: 1; }
+}
+
 .is-quick-plinko-view .plinko-progress .plinko-id-label {
   display: flex;
   align-items: center;
@@ -419,6 +448,10 @@
 
 .is-quick-plinko-view .plinko-id-digit .plinko-led-glyph {
   filter: brightness(1.16) drop-shadow(0 0 .15cqh #ffc35a9c);
+}
+
+.is-quick-plinko-view:where(:not(.is-quick-wheel-view, .is-saikoro-view)) :is(.plinko-id-digit.is-filled .plinko-led-glyph, .plinko-led-digit) {
+  filter: brightness(1.32) drop-shadow(0 0 .24cqh #ffedb5e6) drop-shadow(0 0 .5cqh #ffaf36bd);
 }
 
 .is-quick-plinko-view .plinko-progress .plinko-id-digit.is-current,

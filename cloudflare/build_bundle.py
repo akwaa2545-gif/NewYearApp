@@ -49,6 +49,10 @@ PROJECTOR_ASSETS = (
     'assets/audio/slot-machine-random-wheel.wav',
     'assets/audio/payout-award-ding.wav',
     'assets/audio/victory.wav',
+    'assets/audio/lucky-spin-lever.wav',
+    'assets/audio/lucky-spin-brake.wav',
+    'assets/audio/lucky-wheel-tick.wav',
+    'assets/audio/plinko-peg.wav',
 )
 ASSET_MIME_TYPES = {
     '.js': 'text/javascript; charset=utf-8',

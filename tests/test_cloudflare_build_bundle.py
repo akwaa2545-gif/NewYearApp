@@ -155,6 +155,10 @@ class BuildBundleTests(unittest.TestCase):
             'assets/audio/slot-machine-random-wheel.wav': 'audio/wav',
             'assets/audio/payout-award-ding.wav': 'audio/wav',
             'assets/audio/victory.wav': 'audio/wav',
+            'assets/audio/lucky-spin-lever.wav': 'audio/wav',
+            'assets/audio/lucky-spin-brake.wav': 'audio/wav',
+            'assets/audio/lucky-wheel-tick.wav': 'audio/wav',
+            'assets/audio/plinko-peg.wav': 'audio/wav',
         }
         for key in expected:
             path = static / key

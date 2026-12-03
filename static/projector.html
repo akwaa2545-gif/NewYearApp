@@ -23,6 +23,86 @@
 </head>
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="plinko-led-bulb-face" cx=".43" cy=".39" r=".63">
+          <stop offset=".14" stop-color="#fffbd6"/>
+          <stop offset=".63" stop-color="#ffe594"/>
+          <stop offset=".86" stop-color="#ffca51"/>
+          <stop offset="1" stop-color="#ffb139"/>
+        </radialGradient>
+        <pattern id="plinko-led-gold-dot" width="1" height="1" patternUnits="userSpaceOnUse">
+          <circle cx=".5" cy=".5" r=".42" fill="url(#plinko-led-bulb-face)"/>
+        </pattern>
+        <symbol id="plinko-led-glyph-0" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M6 3h6v1h-6z M4 4h10v1h-10z M3 5h12v1h-12z M3 6h5v1h-5z M10 6h5v1h-5z M2 7h5v10h-5z M11
+             7h5v10h-5z M3 17h5v1h-5z M9 17h6v1h-6z M3 18h12v1h-12z M4 19h10v1h-10z M6 20h6v1h-6z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-1" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M9 3h4v1h-4z M8 4h5v1h-5z M7 5h6v1h-6z M5 6h8v1h-8z M3 7h10v3h-10z M3 10h3v1h-3z M8
+             10h5v11h-5z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-2" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M5 3h8v1h-8z M4 4h10v1h-10z M3 5h12v1h-12z M2 6h6v1h-6z M10 6h6v1h-6z M2 7h5v2h-5z M11
+             7h5v3h-5z M10 10h5v1h-5z M8 11h7v1h-7z M7 12h7v1h-7z M6 13h7v1h-7z M5 14h6v1h-6z M4
+             15h6v1h-6z M3 16h6v1h-6z M2 17h14v4h-14z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-3" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M5 3h7v1h-7z M4 4h10v1h-10z M3 5h12v1h-12z M2 6h5v2h-5z M10 6h5v3h-5z M9 9h6v1h-6z M7
+             10h7v2h-7z M7 12h8v1h-8z M10 13h6v1h-6z M11 14h5v3h-5z M2 16h5v1h-5z M2 17h6v1h-6z M10
+             17h6v1h-6z M3 18h12v1h-12z M4 19h10v1h-10z M6 20h6v1h-6z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-4" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M10 3h4v1h-4z M9 4h5v1h-5z M8 5h6v1h-6z M7 6h7v1h-7z M6 7h8v1h-8z M5 8h9v1h-9z M5
+             9h4v1h-4z M10 9h4v4h-4z M4 10h4v1h-4z M3 11h4v1h-4z M2 12h5v1h-5z M1 13h15v1h-15z M1
+             14h16v3h-16z M10 17h5v1h-5z M10 18h4v3h-4z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-5" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M4 3h11v2h-11z M3 5h12v2h-12z M3 7h5v1h-5z M3 8h4v1h-4z M3 9h10v1h-10z M3 10h11v1h-11z M3
+             11h12v1h-12z M3 12h4v1h-4z M10 12h6v1h-6z M11 13h5v4h-5z M2 16h5v1h-5z M2 17h6v1h-6z M10
+             17h5v1h-5z M3 18h12v1h-12z M4 19h10v1h-10z M6 20h6v1h-6z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-6" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M6 3h7v1h-7z M5 4h9v1h-9z M4 5h11v1h-11z M3 6h5v1h-5z M10 6h6v1h-6z M3 7h4v1h-4z M11
+             7h2v1h-2z M2 8h5v2h-5z M8 9h5v1h-5z M2 10h12v1h-12z M2 11h13v1h-13z M2 12h6v1h-6z M11
+             12h5v2h-5z M2 13h5v3h-5z M12 14h4v2h-4z M3 16h4v1h-4z M11 16h5v1h-5z M3 17h5v1h-5z M10
+             17h6v1h-6z M4 18h11v1h-11z M5 19h9v1h-9z M6 20h7v1h-7z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-7" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M2 3h14v4h-14z M10 7h5v1h-5z M10 8h4v1h-4z M9 9h4v1h-4z M8 10h5v1h-5z M8 11h4v1h-4z M7
+             12h5v1h-5z M7 13h4v1h-4z M6 14h5v2h-5z M6 16h4v1h-4z M5 17h5v4h-5z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-8" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M5 3h7v1h-7z M4 4h10v1h-10z M3 5h12v1h-12z M3 6h5v1h-5z M10 6h5v1h-5z M2 7h5v1h-5z M11
+             7h5v1h-5z M3 8h4v1h-4z M11 8h4v1h-4z M3 9h5v1h-5z M10 9h5v1h-5z M4 10h10v2h-10z M3
+             12h12v1h-12z M2 13h6v1h-6z M10 13h6v1h-6z M2 14h5v3h-5z M11 14h5v3h-5z M2 17h6v1h-6z M10
+             17h6v1h-6z M3 18h12v1h-12z M4 19h10v1h-10z M5 20h8v1h-8z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-9" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M5 3h7v1h-7z M4 4h10v1h-10z M3 5h11v1h-11z M2 6h5v2h-5z M10 6h5v1h-5z M11 7h4v1h-4z M2
+             8h4v2h-4z M11 8h5v3h-5z M2 10h5v1h-5z M2 11h6v1h-6z M10 11h6v1h-6z M3 12h13v1h-13z M4
+             13h12v1h-12z M5 14h5v1h-5z M11 14h5v2h-5z M3 16h4v1h-4z M11 16h4v1h-4z M2 17h6v1h-6z M10
+             17h5v1h-5z M3 18h11v1h-11z M4 19h9v1h-9z M5 20h7v1h-7z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-dash" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)" d="M3 11h12v2H3z"/>
+        </symbol>
+        <symbol id="plinko-led-glyph-question" viewBox="0 0 18 24">
+          <path fill="url(#plinko-led-gold-dot)"
+                d="M5 3h8v1H5z M3 4h12v2H3z M2 6h5v3H2z M11 6h5v4h-5z M9 10h6v2H9z M7 12h6v2H7z M6 14h5v2H6z M6 18h5v3H6z"/>
+        </symbol>
+      </defs>
+    </svg>
     <img class="scene-art" src="/static/assets/ceremony-hall.webp" width="1672" height="941" fetchpriority="high" alt="">
     <!-- Fireworks by Telar Clips, licensed for event use. https://clips.telarlabs.net/clip/gold-fireworks-black-overlay-loop/ -->
     <video id="projectorFireworksVideo" class="scene-art projector-fireworks-video" muted loop playsinline preload="none" aria-hidden="true"></video>
@@ -401,78 +481,6 @@
               <stop offset=".54" stop-color="#080f32"/><stop offset=".85" stop-color="#0a1746"/>
               <stop offset="1" stop-color="#092b62"/>
             </radialGradient>
-            <radialGradient id="plinko-led-bulb-face" cx=".43" cy=".39" r=".63">
-              <stop offset=".14" stop-color="#fffbd6"/>
-              <stop offset=".63" stop-color="#ffe594"/>
-              <stop offset=".86" stop-color="#ffca51"/>
-              <stop offset="1" stop-color="#ffb139"/>
-            </radialGradient>
-            <pattern id="plinko-led-gold-dot" width="1" height="1" patternUnits="userSpaceOnUse">
-              <circle cx=".5" cy=".5" r=".42" fill="url(#plinko-led-bulb-face)"/>
-            </pattern>
-            <symbol id="plinko-led-glyph-0" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M6 3h6v1h-6z M4 4h10v1h-10z M3 5h12v1h-12z M3 6h5v1h-5z M10 6h5v1h-5z M2 7h5v10h-5z M11
-                 7h5v10h-5z M3 17h5v1h-5z M9 17h6v1h-6z M3 18h12v1h-12z M4 19h10v1h-10z M6 20h6v1h-6z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-1" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M9 3h4v1h-4z M8 4h5v1h-5z M7 5h6v1h-6z M5 6h8v1h-8z M3 7h10v3h-10z M3 10h3v1h-3z M8
-                 10h5v11h-5z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-2" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M5 3h8v1h-8z M4 4h10v1h-10z M3 5h12v1h-12z M2 6h6v1h-6z M10 6h6v1h-6z M2 7h5v2h-5z M11
-                 7h5v3h-5z M10 10h5v1h-5z M8 11h7v1h-7z M7 12h7v1h-7z M6 13h7v1h-7z M5 14h6v1h-6z M4
-                 15h6v1h-6z M3 16h6v1h-6z M2 17h14v4h-14z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-3" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M5 3h7v1h-7z M4 4h10v1h-10z M3 5h12v1h-12z M2 6h5v2h-5z M10 6h5v3h-5z M9 9h6v1h-6z M7
-                 10h7v2h-7z M7 12h8v1h-8z M10 13h6v1h-6z M11 14h5v3h-5z M2 16h5v1h-5z M2 17h6v1h-6z M10
-                 17h6v1h-6z M3 18h12v1h-12z M4 19h10v1h-10z M6 20h6v1h-6z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-4" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M10 3h4v1h-4z M9 4h5v1h-5z M8 5h6v1h-6z M7 6h7v1h-7z M6 7h8v1h-8z M5 8h9v1h-9z M5
-                 9h4v1h-4z M10 9h4v4h-4z M4 10h4v1h-4z M3 11h4v1h-4z M2 12h5v1h-5z M1 13h15v1h-15z M1
-                 14h16v3h-16z M10 17h5v1h-5z M10 18h4v3h-4z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-5" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M4 3h11v2h-11z M3 5h12v2h-12z M3 7h5v1h-5z M3 8h4v1h-4z M3 9h10v1h-10z M3 10h11v1h-11z M3
-                 11h12v1h-12z M3 12h4v1h-4z M10 12h6v1h-6z M11 13h5v4h-5z M2 16h5v1h-5z M2 17h6v1h-6z M10
-                 17h5v1h-5z M3 18h12v1h-12z M4 19h10v1h-10z M6 20h6v1h-6z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-6" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M6 3h7v1h-7z M5 4h9v1h-9z M4 5h11v1h-11z M3 6h5v1h-5z M10 6h6v1h-6z M3 7h4v1h-4z M11
-                 7h2v1h-2z M2 8h5v2h-5z M8 9h5v1h-5z M2 10h12v1h-12z M2 11h13v1h-13z M2 12h6v1h-6z M11
-                 12h5v2h-5z M2 13h5v3h-5z M12 14h4v2h-4z M3 16h4v1h-4z M11 16h5v1h-5z M3 17h5v1h-5z M10
-                 17h6v1h-6z M4 18h11v1h-11z M5 19h9v1h-9z M6 20h7v1h-7z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-7" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M2 3h14v4h-14z M10 7h5v1h-5z M10 8h4v1h-4z M9 9h4v1h-4z M8 10h5v1h-5z M8 11h4v1h-4z M7
-                 12h5v1h-5z M7 13h4v1h-4z M6 14h5v2h-5z M6 16h4v1h-4z M5 17h5v4h-5z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-8" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M5 3h7v1h-7z M4 4h10v1h-10z M3 5h12v1h-12z M3 6h5v1h-5z M10 6h5v1h-5z M2 7h5v1h-5z M11
-                 7h5v1h-5z M3 8h4v1h-4z M11 8h4v1h-4z M3 9h5v1h-5z M10 9h5v1h-5z M4 10h10v2h-10z M3
-                 12h12v1h-12z M2 13h6v1h-6z M10 13h6v1h-6z M2 14h5v3h-5z M11 14h5v3h-5z M2 17h6v1h-6z M10
-                 17h6v1h-6z M3 18h12v1h-12z M4 19h10v1h-10z M5 20h8v1h-8z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-9" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)"
-                    d="M5 3h7v1h-7z M4 4h10v1h-10z M3 5h11v1h-11z M2 6h5v2h-5z M10 6h5v1h-5z M11 7h4v1h-4z M2
-                 8h4v2h-4z M11 8h5v3h-5z M2 10h5v1h-5z M2 11h6v1h-6z M10 11h6v1h-6z M3 12h13v1h-13z M4
-                 13h12v1h-12z M5 14h5v1h-5z M11 14h5v2h-5z M3 16h4v1h-4z M11 16h4v1h-4z M2 17h6v1h-6z M10
-                 17h5v1h-5z M3 18h11v1h-11z M4 19h9v1h-9z M5 20h7v1h-7z"/>
-            </symbol>
-            <symbol id="plinko-led-glyph-dash" viewBox="0 0 18 24">
-              <path fill="url(#plinko-led-gold-dot)" d="M3 11h12v2H3z"/>
-            </symbol>
             <radialGradient id="plinko-panel-bloom">
               <stop stop-color="#fff6c4"/><stop offset=".43" stop-color="#ffbf39" stop-opacity=".72"/>
               <stop offset="1" stop-color="#ff8000" stop-opacity="0"/>
@@ -621,12 +629,63 @@
 
     <svg id="drawReadyArrow" viewBox="0 0 165 68" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="drawArrowLight" gradientUnits="userSpaceOnUse" x1="5" y1="11" x2="160" y2="61">
-          <stop stop-color="#ffafa1"/><stop offset=".18" stop-color="#ff453e"/>
-          <stop offset=".59" stop-color="#ff172f" stop-opacity=".88"/><stop offset="1" stop-color="#ff123a" stop-opacity="0"/>
+        <linearGradient id="drawArrowEnamel" x2=".12" y2="1">
+          <stop stop-color="#ff7061"/><stop offset=".22" stop-color="#f73528"/>
+          <stop offset=".55" stop-color="#db171c"/><stop offset=".83" stop-color="#bd0816"/>
+          <stop offset="1" stop-color="#eb2825"/>
         </linearGradient>
+        <linearGradient id="drawArrowRim" x2=".08" y2="1">
+          <stop stop-color="#ffb791"/><stop offset=".35" stop-color="#ff5440"/>
+          <stop offset=".77" stop-color="#ff8170"/><stop offset="1" stop-color="#ff3431"/>
+        </linearGradient>
+        <radialGradient id="drawArrowLens" cx=".43" cy=".37" r=".65">
+          <stop stop-color="#fffefa"/><stop offset=".59" stop-color="#fffbe9"/>
+          <stop offset=".81" stop-color="#ffe2af"/><stop offset="1" stop-color="#ff755a"/>
+        </radialGradient>
+        <radialGradient id="drawArrowBulbGlow">
+          <stop offset=".48" stop-color="#ff4a3b" stop-opacity=".96"/>
+          <stop offset=".76" stop-color="#ff2437" stop-opacity=".58"/><stop offset="1" stop-color="#ff1532" stop-opacity="0"/>
+        </radialGradient>
+        <path id="drawArrowSign" d="M2 -2.4 44.5 -22.4 Q49.5 -24.6 48.5 -18.6 L47.1 -11.2
+          Q46.7 -9.4 49 -9.4 L152 -10.7 A9.5 9.5 0 0 1 152 8.3 L49 9.4
+          Q46.7 9.4 47.1 11.4 L48.5 19.1 Q49.5 25 44.5 22.7 L2 2.4 Q-2.3 0 2 -2.4 Z"/>
+        <g id="drawArrowBulb">
+          <circle r="4.3" fill="url(#drawArrowBulbGlow)"/>
+          <circle r="2.65" fill="url(#drawArrowLens)" stroke="#ff6554" stroke-width=".55"/>
+        </g>
+        <g id="drawArrowBulbPair">
+          <use href="#drawArrowBulb" y="-5.4"/><use href="#drawArrowBulb" y="4.5"/>
+        </g>
       </defs>
-      <path fill="url(#drawArrowLight)" d="M5 12 Q3 10 6 10 L60 5 Q64 5 61 8 L44 17 Q42 18 45 19 L162 59 L160 64 L39 29 Q36 28 37 31 L44 48 Q45 52 42 49 Z"/>
+      <g transform="translate(5 10) rotate(18)" stroke-linejoin="round">
+        <use href="#drawArrowSign" transform="translate(.8 2)" fill="#870b1b" stroke="#76101b" stroke-width="2.2"/>
+        <use href="#drawArrowSign" fill="url(#drawArrowEnamel)" stroke="#ff2d32" stroke-width="3"/>
+        <use href="#drawArrowSign" fill="none" stroke="url(#drawArrowRim)" stroke-width="1.15"/>
+        <path d="M5 -1.4 44.8 -20.5 M51 -8 150.5 -9" fill="none" stroke="#ffd3ae" stroke-opacity=".53" stroke-width=".75" stroke-linecap="round"/>
+        <!-- Only the lamps chase. The enamel face and raised rim stay illuminated. -->
+        <g class="draw-arrow-lamps">
+          <g style="--step:0"><use href="#drawArrowBulb" x="157.8" y="-1.2"/></g>
+          <g style="--step:1"><use href="#drawArrowBulbPair" x="151"/></g>
+          <g style="--step:2"><use href="#drawArrowBulbPair" x="141"/></g>
+          <g style="--step:3"><use href="#drawArrowBulbPair" x="131"/></g>
+          <g style="--step:4"><use href="#drawArrowBulbPair" x="121"/></g>
+          <g style="--step:5"><use href="#drawArrowBulbPair" x="111"/></g>
+          <g style="--step:6"><use href="#drawArrowBulbPair" x="101"/></g>
+          <g style="--step:7"><use href="#drawArrowBulbPair" x="91"/></g>
+          <g style="--step:8"><use href="#drawArrowBulbPair" x="81"/></g>
+          <g style="--step:9"><use href="#drawArrowBulbPair" x="71"/></g>
+          <g style="--step:10"><use href="#drawArrowBulbPair" x="61"/></g>
+          <g style="--step:11"><use href="#drawArrowBulbPair" x="51"/></g>
+          <g style="--step:12">
+            <use href="#drawArrowBulb" x="43.2" y="-16.8"/><use href="#drawArrowBulb" x="42.8" y="-8.6"/>
+            <use href="#drawArrowBulb" x="42.8" y="8.6"/><use href="#drawArrowBulb" x="43.2" y="17"/>
+          </g>
+          <g style="--step:13"><use href="#drawArrowBulb" x="34" y="-13.4"/><use href="#drawArrowBulb" x="34" y="13.6"/></g>
+          <g style="--step:14"><use href="#drawArrowBulb" x="25.4" y="-9.4"/><use href="#drawArrowBulb" x="25.4" y="9.6"/></g>
+          <g style="--step:15"><use href="#drawArrowBulb" x="17" y="-5.3"/><use href="#drawArrowBulb" x="17" y="5.5"/></g>
+          <g style="--step:16"><use href="#drawArrowBulb" x="8.5"/></g>
+        </g>
+      </g>
     </svg>
     <div id="celebration" class="celebration" aria-hidden="true"></div>
     <button id="soundToggle" class="projector-sound-toggle" type="button" hidden>Enable sound</button>

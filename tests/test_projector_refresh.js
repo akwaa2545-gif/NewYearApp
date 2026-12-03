@@ -502,6 +502,7 @@ test('each assigned special prize uses its own machine while other prizes use th
     f.run('openPrize(' + prize.id + ')');
     const stage = f.node('presentation');
     assert.equal(stage.classList.contains('is-standard-draw'), prize.id === 11, prize.name);
+    assert.equal(stage.classList.contains('has-led-spinner'), prize.id !== 2, prize.name);
     assert.equal(stage.classList.contains('is-quick-plinko-view'), prize.id !== 11, prize.name);
     assert.equal(stage.classList.contains('is-saikoro-view'), prize.id === 2, prize.name);
     assert.equal(stage.classList.contains('is-quick-wheel-view'), prize.id === 3, prize.name);
@@ -509,6 +510,48 @@ test('each assigned special prize uses its own machine while other prizes use th
     if (prize.id === 11) assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge', prize.name);
     f.run('returnToPrizeBoard()');
   }
+});
+
+test('a live arcade winner gets the three-second focus only after its last digit finishes', () => {
+  const winner = {employee_id:'0023456', name:'Sample Winner', department:'Fixture'};
+  let draw = {id:'wheel-18', prize_id:7, status:'active'}, busy = false;
+  const stage = {show() {}, sync() {}, draw:() => draw, busy:() => busy};
+  const f = fixture({createPlinkoStage:() => stage});
+  f.run('arcadeGames[1].stage = arcadeGames[0].stage;');
+  const prizes = [{id:7,name:'iPhone 18 Pro Max',quantity:1,winners:[],has_image:false}];
+  const state = f.state({prizes,prize:prizes[0].name,phase:'ready_for_next',wheel_prize_id:7});
+  const holds = [];
+  f.context.setTimeout = (expire, duration) => { holds.push({expire,duration}); return holds.length; };
+  f.render(state);
+  const drawStage = f.node('drawStage');
+  assert.equal(drawStage.classList.contains('is-reel-focus'), false);
+
+  draw = {...draw, status:'completed', winner};
+  busy = true;
+  f.run('renderView()');
+  assert.equal(drawStage.hidden, true);
+  assert.equal(holds.length, 0);
+  busy = false;
+  f.run('renderView()');
+  assert.equal(drawStage.classList.contains('is-reel-focus'), true);
+  assert.equal(f.node('projectorDrawWinnerName').textContent, winner.name);
+  assert.equal(f.node('projectorDigits').children.map(visibleDigit).join(''), winner.employee_id);
+  assert.equal(f.node('showRewards').disabled, true);
+  assert.deepEqual(holds.map(hold => hold.duration), [3000]);
+
+  f.run('renderView()');
+  holds[0].expire();
+  f.run('renderView()');
+  assert.equal(holds.length, 1);
+  assert.equal(drawStage.classList.contains('is-reel-focus'), false);
+  assert.equal(drawStage.classList.contains('is-revealed'), true);
+  assert.equal(f.node('showRewards').disabled, false);
+
+  const restored = fixture({createPlinkoStage:() => stage});
+  restored.run('arcadeGames[1].stage = arcadeGames[0].stage;');
+  restored.render(state);
+  assert.equal(restored.node('drawStage').classList.contains('is-reel-focus'), false);
+  assert.equal(restored.node('projectorDrawWinnerName').textContent, winner.name);
 });
 
 test('an explicit dice prize opens ahead of an older completed game while a live game retains priority', () => {
@@ -774,7 +817,7 @@ for (const gameName of ['Quick Plinko', 'Lucky Wheel']) {
 test('Lucky Spin accepts click, drag and Space once per turn and restores each saved reel result', async () => {
   const f = fixture();
   f.context.setTimeout = callback => { queueMicrotask(callback); return 1; };
-  const id = '9800012', requests = [], rolls = [], readyCounts = [];
+  const id = '9800012', requests = [], rolls = [], readyCounts = [], revealCues = [];
   let end = 0, finishRoll, celebrations = 0, keyHandler;
   f.context.sessionStorage = f.context.localStorage;
   f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
@@ -810,7 +853,11 @@ test('Lucky Spin accepts click, drag and Space once per turn and restores each s
   let game;
   f.context.rerender = () => game.show(selection);
   f.context.celebrate = () => celebrations++;
-  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,reels,reducedMotion:{matches:true},canDraw:() => true,getCsrf:() => 'csrf',onChange:rerender,onWinner:celebrate})");
+  f.context.revealAudio = {
+    finishDraw() {}, reset() {},
+    lockDigit(index) { revealCues.push([index, f.node('plinkoId').children[index].textContent]); }
+  };
+  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,reels,audio:revealAudio,reducedMotion:{matches:true},canDraw:() => true,getCsrf:() => 'csrf',onChange:rerender,onWinner:celebrate})");
   game = create();
   await game.sync();
   game.show(selection);
@@ -852,6 +899,8 @@ test('Lucky Spin accepts click, drag and Space once per turn and restores each s
       finishRoll(index);
       await f.settle();
       assert.equal(f.node('plinkoResultDigit').dataset.landed, expected.slice(0, index + 1));
+      assert.deepEqual(revealCues.at(-1), [i * 2 + index, expected[index]]);
+      assert.equal(revealCues.length, i * 2 + index + 1);
     }
     if (i < 2) {
       assert.equal(game.draw().prefix, id.slice(0, (i+1)*2));
@@ -864,6 +913,7 @@ test('Lucky Spin accepts click, drag and Space once per turn and restores each s
   assert.deepEqual(requests, [0,2,4]);
   assert.equal(game.draw().winner.employee_id, id);
   assert.equal(celebrations, 1);
+  assert.deepEqual(revealCues.map(cue => cue[1]).join(''), id);
 });
 
 test('a read-only projector sees the saved Lucky Spin but cannot dispatch or replay a turn', async () => {
@@ -966,7 +1016,7 @@ test('projector shows the published prizes until staff selects one, then returns
   assert.deepEqual(cards.map(card => card.children.find(child => child.className === 'poster-prize-rank')?.textContent),
     [undefined, '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']);
   assert.equal(cards[0].children.find(child => child.classList.contains('poster-prize-rank--award'))
-    ?.getAttribute('aria-label'), 'Best Prize');
+    ?.getAttribute('aria-label'), 'Secret Prize');
   f.render(f.state({sequence:2, phase:'ready_for_next', prizes}));
   assert.equal(f.node('drawStage').hidden, true);
   assert.equal(f.node('prizeBoard').hidden, false);
@@ -1271,7 +1321,7 @@ test('the draw nameplate carries the matching separate showcase rank badge', () 
   f.node('showRewards').listeners.click();
   cards[0].listeners.click();
   const medal = f.node('prizeTrack').children[0].children.find(child => child.classList.contains('poster-prize-rank--award'));
-  assert.equal(medal?.getAttribute('aria-label'), 'Best Prize');
+  assert.equal(medal?.getAttribute('aria-label'), 'Secret Prize');
   assert.equal(f.node('projectorPrize').textContent, 'Special Gift from MD');
 });
 

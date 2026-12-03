@@ -94,9 +94,11 @@ window.EventDeskWeightedWheel = (() => {
       const sector = segments.find(s => s.digit === digit);
       if (!sector) throw new Error('The wheel has changed. Refresh to recover the recorded result.');
       const targetAngle = sector.end - sector.start === 360 ? 0 : 360 - sector.middle;
-      const next = angle + (forced ? 0 : 1080) + normalize(targetAngle - angle);
-      if (!forced && !reducedMotion.matches) {
-        const timing = {duration:3650, easing:'cubic-bezier(.31,0,.25,1)'};
+      const animate = segments.length > 1 && !reducedMotion.matches;
+      const turns = animate ? (forced ? 2 : 3) : 0;
+      const next = angle + 360 * turns + normalize(targetAngle - angle);
+      if (animate) {
+        const timing = {duration:forced ? 1950 : 3650, easing:'cubic-bezier(.31,0,.25,1)'};
         rotor.classList.add('is-spinning');
         const spin = rotor.animate([{transform:'rotate(' + angle + 'deg)'}, {transform:'rotate(' + next + 'deg)'}], timing);
         movement = spin;

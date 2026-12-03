@@ -28,16 +28,17 @@ window.EventDeskDigitDraw = (() => {
     };
   }
 
-  function setScoreboardDigit(element, value) {
+  function setScoreboardDigit(element, value, animate = false) {
     element.textContent = value;
     if (!value) return;
     const svgNamespace = 'http://www.w3.org/2000/svg';
     const glyph = document.createElementNS(svgNamespace, 'svg');
     glyph.setAttribute('viewBox', '0 0 6 8');
-    glyph.setAttribute('class', 'plinko-led-glyph');
+    glyph.setAttribute('class', animate ? 'plinko-led-glyph is-newly-revealed' : 'plinko-led-glyph');
     glyph.setAttribute('aria-hidden', 'true');
+    const symbol = {'–':'dash', '?':'question'}[value] ?? value;
     const pixels = document.createElementNS(svgNamespace, 'use');
-    pixels.setAttribute('href', `#plinko-led-glyph-${value === '–' ? 'dash' : value}`);
+    pixels.setAttribute('href', `#plinko-led-glyph-${symbol}`);
     glyph.append(pixels);
     element.append(glyph);
   }
@@ -56,18 +57,14 @@ window.EventDeskDigitDraw = (() => {
       const face = document.createElement('span');
       face.className = 'plinko-result-face plinko-scoreboard-digit';
       face.dataset.plinkoDigit = digit;
-      setScoreboardDigit(face, digit);
+      setScoreboardDigit(face, digit, animate);
       host.append(face);
     }
     if (motion && digits !== previous) {
       const timing = {duration:230, easing:'ease-out'};
-      Array.from(host.children).forEach((face, index) => {
-        if (index < start) {
-          const dx = lefts[index] - face.getBoundingClientRect().left;
-          face.animate([{transform:`translateX(${dx}px)`}, {transform:'none'}], timing);
-        } else {
-          face.animate([{opacity:.3, transform:'translateY(.35cqh)'}, {opacity:1, transform:'none'}], timing);
-        }
+      Array.from(host.children).slice(0, start).forEach((face, index) => {
+        const dx = lefts[index] - face.getBoundingClientRect().left;
+        face.animate([{transform:`translateX(${dx}px)`}, {transform:'none'}], timing);
       });
     }
     host.dataset.landed = digits;
@@ -162,6 +159,7 @@ window.EventDeskDigitDraw = (() => {
 
   function create(host, options = {}) {
     if (!host) return null;
+    const setRow = options.led ? setScoreboardDigit : (row, digit) => { row.textContent = digit; };
     const reels = Array.from({length:WIDTH}, (_, index) => {
       const cell = document.createElement('span');
       cell.className = 'id-digit';
@@ -174,13 +172,13 @@ window.EventDeskDigitDraw = (() => {
       strip.append(document.createElement('span'));
       const placeholder = document.createElement('span');
       placeholder.className = 'digit-placeholder';
-      placeholder.textContent = '?';
+      setRow(placeholder, '?');
       strip.append(placeholder);
       // The first turn rolls in below the placeholder. Subsequent turns wrap
       // between matching numeric rows with matching neighbours.
       for (let i = 0; i <= 2 * ROWS_PER_TURN + 1; i++) {
         const row = document.createElement('span');
-        row.textContent = String(i % ROWS_PER_TURN);
+        setRow(row, String(i % ROWS_PER_TURN));
         strip.append(row);
       }
       viewport.append(strip);

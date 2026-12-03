@@ -3715,6 +3715,8 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/audio/festival-loop.wav', 'assets/audio/drum-roll.wav',
                                     'assets/audio/digit-lock.wav', 'assets/audio/victory.wav',
                                     'assets/audio/slot-machine-random-wheel.wav', 'assets/audio/payout-award-ding.wav',
+                                    'assets/audio/lucky-spin-lever.wav', 'assets/audio/lucky-spin-brake.wav',
+                                    'assets/audio/lucky-wheel-tick.wav', 'assets/audio/plinko-peg.wav',
                                     'assets/audio/checkin-success.mp3',
                                     'vendor/html5-qrcode.min.js', 'vendor/jsQR.js',
                                     'camera-controls.js', 'qr-detail-scanner.js', 'qr-detail-worker.js',

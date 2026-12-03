@@ -595,12 +595,22 @@ body {
   --reel-shadow: inset 0 .27cqh .5cqh #a5f2ff4d, inset 0 -.55cqh .85cqh #030f35bf,
     0 .35cqh .18cqh #75400e, 0 .8cqh 1.2cqh #09255078;
   --reel-lit-shadow: inset 0 0 0 15cqw #00876e66, var(--reel-shadow);
+  --reel-locked-edge: #ffd675;
+  --reel-stop-edge: #9cffe7;
   --reel-highlight: rgb(230 249 255 / .43);
   position: absolute;
   top: 70.65%;
   left: 0;
   width: 100%;
   margin: 0;
+}
+.has-led-spinner .id-draw-wrap {
+  --reel-shadow: inset 0 0 0 1px #fff3b8, inset 0 .45cqh .95cqh #ff74368a,
+    0 0 0 1px #4c1e0e, 0 .34cqh 0 #704012, 0 0 .75cqh #ffb93682;
+  --reel-lit-shadow: inset 0 0 1.7cqh #ff772aba, 0 0 1.35cqh #ffc958, var(--reel-shadow);
+  --reel-locked-edge: transparent;
+  --reel-stop-edge: #fff5bc;
+  --reel-highlight: rgb(255 172 86 / .28);
 }
 .reel-circuits {
   position: absolute;
@@ -646,12 +656,51 @@ body {
   box-shadow: inset 0 .35cqh .5cqh #fff6c9b0, inset 0 -.3cqh .5cqh #81400a70,
     0 .45cqh .8cqh #64360f7a;
 }
+.has-led-spinner .slot-cabinet {
+  --marquee-step: clamp(14px, 1.65cqw, 30px);
+  --marquee-size: clamp(5px, 1.28cqh, 16px);
+  --marquee-bulb: radial-gradient(circle closest-side, #fffef0 32%, #ffefae 49%, #ffa82f 64%, #ffc13e43 84%, transparent);
+  padding-block: calc(var(--marquee-size) + .22cqh);
+  border: clamp(1px, .19cqw, 4px) solid transparent;
+  border-radius: clamp(12px, 1.85cqw, 38px);
+  background:
+    var(--marquee-bulb) center top .1cqh / var(--marquee-step) var(--marquee-size) repeat-x padding-box,
+    var(--marquee-bulb) center bottom .1cqh / var(--marquee-step) var(--marquee-size) repeat-x padding-box,
+    linear-gradient(112deg, #ffe6a135, transparent 20%, #fff1a924 47%, transparent 72%, #fff3b666) padding-box,
+    linear-gradient(#a76b1b, #58300f 50%, #6e430f) padding-box,
+    linear-gradient(145deg, #fff9d0 2%, #e7a638 14%, #744105 28%, #ffde78 43%,
+      #fff9cf 49%, #d49322 66%, #82460b 79%, #ffe99a 97%) border-box;
+  box-shadow: inset 0 0 0 1px #ffe599a8, inset 0 .26cqh .55cqh #fff1be66,
+    inset 0 -.26cqh .48cqh #43200791, 0 .52cqh 0 #633509, 0 .75cqh 1.4cqh #0d0825, 0 0 1.55cqh #ffc55770;
+}
+.has-led-spinner .slot-cabinet::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: clamp(12px, 1.25cqw, 27px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: max(1px, .14cqw) solid #ffdc79;
+  border-radius: 14%;
+  background: conic-gradient(from 35deg, #792dff, #321579, #632bff, #da9aff, #792dff);
+  box-shadow: inset 0 0 .28cqh #f4c2ff, 0 0 .6cqh #6a37ffad, 0 0 0 1px #a46313;
+  pointer-events: none;
+}
 .slot-reel-bed {
   padding: .35cqh .32cqw;
   border: max(1px, .1cqw) solid #9a611e;
   border-radius: 1.05cqw;
   background: #041d48;
   box-shadow: inset 0 .4cqh .7cqh #021230, 0 .1cqh #ffedb9;
+}
+.has-led-spinner .slot-reel-bed {
+  border: max(1px, .13cqw) solid transparent;
+  border-radius: clamp(8px, 1.35cqw, 26px);
+  background: linear-gradient(#184886, #070e2c 54%, #193971) padding-box,
+    linear-gradient(155deg, #fff3b7, #c4821d 25%, #fff0b6 58%, #8e500c 80%, #ffe497) border-box;
+  box-shadow: inset 0 0 0 1px #8bc3ff80, inset 0 .4cqh .7cqh #06091c, 0 .18cqh .36cqh #311707;
 }
 .slot-lever {
   position: absolute;
@@ -689,6 +738,11 @@ body {
   background: radial-gradient(circle at 34% 28%, #c5e4ff, #176abc 28%, #083972 62%, #041d48);
   box-shadow: 0 .22cqh .42cqh #041d4888;
 }
+.has-led-spinner .slot-lever-arm::before {
+  border: 1px solid #ecb94c;
+  background: radial-gradient(circle at 31% 23%, #fff4df, #ff6352 23%, #c51620 51%, #4c060e 78%);
+  box-shadow: 0 .22cqh .42cqh #250513aa, 0 0 .55cqh #fc482b80;
+}
 @media (max-aspect-ratio: 4/3) {
   .slot-lever { width: 13px; height: 20px; }
   .slot-lever-arm { height: min(7cqh, 9vw, 2rem); }
@@ -708,6 +762,19 @@ body {
   box-shadow: var(--reel-shadow);
   color: #ffd675;
 }
+.has-led-spinner #projectorDigits .id-digit {
+  border-width: clamp(2px, .31cqw, 6px);
+  border-radius: clamp(7px, 1.14cqw, 23px);
+  background:
+    radial-gradient(circle, #ff4127b8 0 .07cqh, transparent .1cqh) center / .34cqh .34cqh padding-box,
+    linear-gradient(#3b0809, #1b0105 43%, #710d09) padding-box,
+    linear-gradient(149deg, #fffae1 4%, #ffc14a 13%, #a5540c 30%, #ffe884 44%,
+      #fffbdc 51%, #d39329 68%, #98500d 78%, #ffde76 94%, #fff9bd) border-box;
+}
+.has-led-spinner .winner-details {
+  background: linear-gradient(#163d7c, #061235 57%, #091c46) padding-box,
+    linear-gradient(152deg, #fff8da, #ffda71 18%, #a46819 35%, #ffedaa 54%, #d08217 75%, #ffe69b) border-box;
+}
 #projectorDigits .id-digit {
   flex: 1;
   width: 0;
@@ -717,9 +784,9 @@ body {
   font-style: normal;
   font-weight: 400;
 }
-#projectorDigits .id-digit.is-locked { border-color: #ffd675; }
+#projectorDigits .id-digit.is-locked { border-color: var(--reel-locked-edge); }
 #drawStage.is-reel-focus #projectorDigits .id-digit.is-just-locked {
-  border-color: #9cffe7;
+  border-color: var(--reel-stop-edge);
   box-shadow: var(--reel-lit-shadow);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -733,23 +800,23 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   #drawStage.is-reel-focus.is-revealed #projectorDigits .id-digit.is-locked {
-    border-color: #9cffe7;
+    border-color: var(--reel-stop-edge);
     box-shadow: var(--reel-lit-shadow);
   }
 }
 @keyframes reel-stop-blink {
   50%, 100% {
-    border-color: #ffd675;
+    border-color: var(--reel-locked-edge);
     box-shadow: var(--reel-shadow);
   }
 }
 @keyframes reveal-reels-blink {
   0% {
-    border-color: #9cffe7;
+    border-color: var(--reel-stop-edge);
     box-shadow: var(--reel-lit-shadow);
   }
   50%, 100% {
-    border-color: #ffd675;
+    border-color: var(--reel-locked-edge);
     box-shadow: var(--reel-shadow);
   }
 }
@@ -786,6 +853,16 @@ body {
   justify-content: center;
   font-size: 82cqh;
   line-height: 1;
+}
+.digit-strip .plinko-led-glyph { display: none; }
+.has-led-spinner #projectorDigits .digit-window { filter: drop-shadow(0 0 .23cqh #ffa42dcf); }
+.has-led-spinner #projectorDigits .digit-strip > span:has(> .plinko-led-glyph) { font-size: 0; }
+.has-led-spinner #projectorDigits .digit-strip .plinko-led-glyph {
+  display: block;
+  position: static;
+  width: 92%;
+  height: 100%;
+  transform: none;
 }
 #projectorDigits .id-digit::after {
   content: "";
