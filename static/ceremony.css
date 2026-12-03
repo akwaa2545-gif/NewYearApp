@@ -490,3 +490,30 @@
 @media (prefers-reduced-motion: reduce) {
   .event-header,.is-overview .poster-prize,.energy-controls::after { animation: none; }
 }
+
+/* One light cue follows the enabled control on the shared projector stage. */
+.is-standard-draw #confirmProjectorDraw,
+.is-digit-game-playing #plinkoDrop { anchor-name: --ready-draw-button; }
+#drawReadyArrow {
+  display: none;
+  position: absolute;
+  position-anchor: --ready-draw-button;
+  position-visibility: no-overflow;
+  left: calc(anchor(right) - .7cqh);
+  top: calc(anchor(bottom) - .65cqh);
+  width: min(6.3cqw, 10.2cqh);
+  height: auto;
+  z-index: 12;
+  pointer-events: none;
+  filter: drop-shadow(0 0 .22cqh #ff4a42) drop-shadow(0 0 .65cqh #ff1834b0);
+  animation: draw-ready-pulse 1.7s ease-in-out infinite alternate;
+}
+.is-standard-draw:has(#drawStage[data-energy="ready"]:not([hidden], .is-revealed) #energyControls:not([hidden]) #confirmProjectorDraw:enabled:not([hidden])) #drawReadyArrow,
+.is-digit-game-playing:has(.is-plinko-playing:not([hidden]) #plinkoDrop:enabled:not([hidden])) #drawReadyArrow { display: block; }
+@keyframes draw-ready-pulse {
+  from { opacity: .24; }
+  to { opacity: .95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #drawReadyArrow { animation: none; opacity: .8; }
+}

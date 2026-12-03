@@ -493,6 +493,15 @@
       <span id="projectorMessage" role="status"></span>
     </nav>
 
+    <svg id="drawReadyArrow" viewBox="0 0 108 76" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="drawArrowLight" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="102" y2="69">
+          <stop stop-color="#ffafa1"/><stop offset=".18" stop-color="#ff453e"/>
+          <stop offset=".5" stop-color="#ff172f" stop-opacity=".85"/><stop offset="1" stop-color="#ff123a" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#drawArrowLight)" d="M7 7 Q6 5 9 6 L39 13 Q42 14 39 16 L30 19 Q28 20 30 22 L105 71 L101 75 L24 31 Q22 30 22 32 L21 40 Q20 43 18 40 Z"/>
+    </svg>
     <div id="celebration" class="celebration" aria-hidden="true"></div>
     <button id="soundToggle" class="projector-sound-toggle" type="button" hidden>Enable sound</button>
   </main>
