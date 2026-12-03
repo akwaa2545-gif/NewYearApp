@@ -4,6 +4,8 @@
 window.EventDeskLuckySpinBoard = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const STEP = Math.PI / 5;
+  const FIRST_STOP_MS = 4100;
+  const STOP_STAGGER_MS = 400;
   const RADIUS = 98;
   const EYE = 2.8; // Camera distance in drum radii.
   const FOCAL = Math.sqrt(EYE * EYE - 1);
@@ -213,8 +215,8 @@ window.EventDeskLuckySpinBoard = (() => {
         delete reel.group.dataset.centerDigit;
         const target=reel.order.indexOf(digit);
         const distance=20+(target-start+10)%10;
-        // Start together, then leave a readable beat between successive landings.
-        return {reel,start,distance,duration:2450+i*1150,lastRow:Math.floor(start),stopped:false};
+        // Every drum starts on the same frame; only its braking and stop time differ.
+        return {reel,start,distance,duration:FIRST_STOP_MS+i*STOP_STAGGER_MS,lastRow:Math.floor(start),stopped:false};
       });
       if (reducedMotion?.matches) {
         digits.forEach((digit,i)=>{settle(reels[i],digit); onStop?.(i);});
@@ -239,7 +241,7 @@ window.EventDeskLuckySpinBoard = (() => {
             onStop?.(i);
             continue;
           }
-          const row=drive.start+drive.distance*reelTravel(t,.14,.70);
+          const row=drive.start+drive.distance*reelTravel(t,.10,.76);
           position(drive.reel,row,t>.09 && t<.60);
           if (Math.floor(row)!==drive.lastRow && now-lastClick>=56) { onTick?.(i); lastClick=now; }
           drive.lastRow=Math.floor(row);

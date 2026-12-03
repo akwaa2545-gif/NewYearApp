@@ -84,28 +84,46 @@ test('all three drums accelerate together, brake onto their saved faces and reje
     assert.equal(f.host.dataset.spinning,'true');
     if(ms===820) assert.ok(f.visible().every(r=>f.band(r).attrs.filter.includes('blur')));
   }
-  f.at(2700);
-  assert.deepEqual(stops,[],'All drums are still in motion before the first landing');
-  f.at(2750);
+  // This spin started at 300ms. All three move for 4.1s before the first detent.
+  f.at(4399);
+  assert.deepEqual(stops,[]);
+  f.at(4400);
   assert.deepEqual(stops,[0]);
-  f.at(3899);
-  assert.deepEqual(stops,[0],'The first digit has its own readable interval');
-  f.at(3900);
+  f.at(4799);
+  assert.deepEqual(stops,[0]);
+  f.at(4800);
   assert.deepEqual(stops,[0,1]);
   const last=f.visible()[2];
-  f.at(4810);
+  f.at(4960);
   const near=f.coordinates(f.center(last))[0];
-  f.at(4880);
+  f.at(5030);
   const nearer=f.coordinates(f.center(last))[0];
-  f.at(4950);
+  f.at(5100);
   const nearest=f.coordinates(f.center(last))[0];
   assert.ok(Math.abs(nearest-nearer)<Math.abs(nearer-near),'The last reel decelerates into its detent');
-  f.at(5050);
+  f.at(5199);
+  assert.deepEqual(stops,[0,1]);
+  f.at(5200);
   assert.equal(await spin,true);
   assert.deepEqual(stops,[0,1,2]);
   assert.ok(ticks.length>=5 && ticks.length<36);
   assert.deepEqual(f.visible().map(f.read),['9','0','7']);
   assert.ok(f.visible().every(r=>f.band(r).attrs.filter==='none'));
+});
+
+test('a two-reel round takes 4.5 seconds and lands on both saved digits', async()=>{
+  const f=fixture(), stops=[];
+  const spin=f.board.play(['0','9'],{onStop:i=>stops.push(i)});
+  f.at(4099);
+  assert.deepEqual(stops,[]);
+  f.at(4100);
+  assert.deepEqual(stops,[0]);
+  f.at(4499);
+  assert.equal(f.host.dataset.spinning,'true');
+  f.at(4500);
+  assert.equal(await spin,true);
+  assert.deepEqual(stops,[0,1]);
+  assert.deepEqual(f.visible().map(f.read),['0','9']);
 });
 
 test('restoring saved rolls plays no animation, preserves leading zeroes and supports the old one-digit remainder',async()=>{

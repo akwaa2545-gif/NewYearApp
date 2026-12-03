@@ -71,14 +71,16 @@ class BusinessRulesTests(unittest.TestCase):
         app.scan_action(token, 'checkin', 'test')
         app.update_settings({'arcade_game_assignments': {'plinko': gift}}, 'test')
         previous = app.start_plinko_draw(gift, 'test')['draw']
-        arcade_disabled = patch.object(app, 'ENABLED_ARCADE_GAMES', frozenset())
-        arcade_disabled.start()
-        self.addCleanup(arcade_disabled.stop)
+        with self.assertRaisesRegex(ValueError, 'active draw'):
+            app.update_settings({'arcade_game_assignments': {}}, 'test')
+        # Reproduce a restored draw whose prize no longer has its Plinko assignment.
+        with app.db_connection() as db:
+            app.set_setting(db, 'md_plinko_prize_id', 0, 'test')
         state = app.get_projector_state()
         self.assertEqual(state['arcade_game_assignments'], {})
         self.assertIsNone(state['plinko_prize_id'])
         self.assertFalse(state['plinko_active'])
-        for game in ('plinko', 'lucky_doors', 'lucky_wheel'):
+        for game in ('lucky_dice', 'lucky_doors', 'lucky_wheel'):
             with self.assertRaises(ValueError):
                 app.update_settings({'arcade_game_assignments': {game: gift}}, 'test')
         with self.assertRaises(app.PlinkoDrawError):

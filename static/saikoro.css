@@ -36,10 +36,12 @@
 }
 .is-saikoro-view .plinko-machine #plinkoDrop { display: none !important; }
 .is-saikoro-view #drawReadyArrow {
-  position-anchor: auto;
-  inset: auto 3% 7% auto;
+  position-anchor: --lucky-spin-lever;
+  left: anchor(right);
+  top: anchor(90%);
 }
 .saikoro-cabinet #luckySpinLever {
+  anchor-name: --lucky-spin-lever;
   --lever-pull: 0;
   position: absolute;
   left: 70.5%;
