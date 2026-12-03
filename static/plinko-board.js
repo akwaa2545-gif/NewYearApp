@@ -386,7 +386,116 @@ window.EventDeskPlinkoBoard = (() => {
         fill:'currentColor', filter:ref('glow'), class:'plinko-slot-floor'}),
       numeral
     );
-    return {element:group, x:binEdge(center, BIN_LANDING), entryX:mouthCenter};
+    return {element:group, x:binEdge(center, BIN_LANDING), entryX:mouthCenter, mouthWidth:mouthRadius * 2};
+  }
+
+  function quickDropPath(startY, pegRows, entryX, landingX, mouthWidth) {
+    const radius = BALL_RADIUS + PEG_RADIUS;
+    const gravity = 1520;
+    const pegs = pegRows.flat();
+    const start = {x:CENTER, y:startY, vx:0, vy:0, score:0};
+
+    function arc(from, target, seconds, fall = gravity * seconds ** 2 / 2) {
+      const dx = target.x - from.x;
+      const dy = target.y - from.y;
+      return {...target, from, duration:seconds * 1000, dx, dy, fall,
+        vx:dx / seconds, vy:(dy + fall) / seconds, launchY:(dy - fall) / seconds};
+    }
+
+    function clear(segment) {
+      const {from, fall} = segment;
+      const nearby = pegs.filter(peg => peg.x >= Math.min(from.x, segment.x) - radius &&
+        peg.x <= Math.max(from.x, segment.x) + radius && peg.y >= from.y - radius - fall / 4 &&
+        peg.y <= segment.y + radius);
+      for (let sample = 1; sample < 32; sample++) {
+        const {x, y} = quickBallPosition(segment, sample / 32);
+        if (nearby.some(peg => (peg.x - x) ** 2 + (peg.y - y) ** 2 < (radius - .04) ** 2)) return false;
+      }
+      return true;
+    }
+
+    // Trace to the supplied compartment using only arcs that clear the visible pegs.
+    // Keep the best route into each contact based on the preceding rebound velocity.
+    let previous = [start], penultimate;
+    for (const [rowIndex, row] of pegRows.entries()) {
+      const ideal = CENTER + (entryX - CENTER) * ((rowIndex + 1) / (pegRows.length + 1)) ** 1.12;
+      const next = [];
+      for (const peg of row) {
+        for (const nx of [-.72, -.52, -.32, .32, .52, .72]) {
+          const ny = -Math.sqrt(1 - nx * nx);
+          const contact = {x:peg.x + radius * nx, y:peg.y + radius * ny, nx, ny, peg:peg.element, rowIndex};
+          let best = null;
+          for (const from of previous) {
+            const initial = !from.peg;
+            if (Math.abs(contact.x - from.x) > (initial ? 21 : 88)) continue;
+            const impact = initial ? 0 : from.vx * from.nx + from.vy * from.ny;
+            const lateral = initial ? 0 : from.vx * .83 - 1.36 * impact * from.nx;
+            const upward = initial ? 0 : from.vy * .75 - 1.36 * impact * from.ny;
+            const times = initial ? [Math.sqrt(2 * (contact.y - from.y) / gravity)] : [.275, .31, .345, .38];
+            for (const seconds of times) {
+              const segment = arc(from, contact, seconds);
+              if (segment.vx * nx + segment.vy * ny >= 0) continue;
+              if (!initial && segment.vx * from.nx + segment.launchY * from.ny <= 0) continue;
+              segment.score = from.score + ((segment.vx - lateral) ** 2 + (segment.launchY - upward) ** 2) / 1400 +
+                ((contact.x - ideal) / 24) ** 2 + (initial ? 0 : ((seconds - .347) / .04) ** 2);
+              if ((!best || segment.score < best.score) && clear(segment)) best = segment;
+            }
+          }
+          if (best) next.push(best);
+        }
+      }
+      penultimate = previous;
+      previous = next;
+    }
+
+    let entry = null;
+    const entryY = BIN_TOP + 8;
+    const widthScale = 1 + (entryY - BIN_TOP) * .19 / 263;
+    const entryCenter = CENTER + (entryX - CENTER) * widthScale;
+    const room = mouthWidth * widthScale / 2 - BALL_RADIUS - .7;
+    const clearance = Math.min(40, room);
+    for (const from of [...previous, ...penultimate]) {
+      const lastRow = from.rowIndex === pegRows.length - 1;
+      const times = lastRow ? [.19, .235, .28, .325, .37, .42, .47, .52, .57] : [.37, .42, .47, .52];
+      for (const offset of [0, -.5, .5, -1, 1]) {
+        const x = entryCenter + clearance * offset;
+        if (Math.abs(x - from.x) > 110) continue;
+        for (const seconds of times) {
+          const segment = arc(from, {x, y:entryY}, seconds);
+          for (const bias of [1, .6, .25, .08]) {
+            if (segment.vx * bias * from.nx + segment.launchY * from.ny <= 0) continue;
+            const vx = segment.vx * (3 - 2 * bias);
+            const score = from.score + (vx / 60) ** 2 + offset ** 2 + (lastRow ? 0 : 20);
+            segment.bias = bias;
+            if ((!entry || score < entry.score) && clear(segment)) entry = {...segment, score, vx};
+          }
+        }
+      }
+    }
+    if (!entry) return null;
+
+    const floor = BIN_BOTTOM - BALL_RADIUS - 7;
+    const travel = floor - entry.y;
+    const fallSeconds = (Math.sqrt(entry.vy ** 2 + 2 * gravity * travel) - entry.vy) / gravity;
+    const path = [];
+    for (let segment = entry; segment.from; segment = segment.from) path.unshift(segment);
+    const entryOffset = entry.x - entryCenter;
+    const drift = Math.max(-4 * (room + entryOffset), Math.min(4 * (room - entryOffset), entry.vx * fallSeconds));
+    path.push({from:entry, x:landingX, y:floor, duration:fallSeconds * 1000,
+      dx:landingX - entry.x, dy:travel, fall:gravity * fallSeconds ** 2 / 2,
+      drift});
+    for (const [height, duration] of [[6, 168], [1.6, 91]]) {
+      path.push({from:path.at(-1), x:landingX, y:floor, duration, dx:0, dy:0, fall:height * 4});
+    }
+    return path;
+  }
+
+  function quickBallPosition(segment, t) {
+    const {from, dx, dy, fall, drift, bias = 1} = segment;
+    const x = drift === undefined
+      ? dx * (bias * t + (1 - bias) * t ** 3)
+      : dx * t * t * (3 - 2 * t) + drift * t * (1 - t) ** 2;
+    return {x:from.x + x, y:from.y + (dy - fall) * t + fall * t * t};
   }
 
   function ballPosition(from, to, t) {
@@ -448,9 +557,10 @@ window.EventDeskPlinkoBoard = (() => {
     let settle = null;
     let highlightedPeg = null;
 
-    function moveBall(x, y) {
+    function moveBall(x, y, rotation = 0) {
       ball.setAttribute('cx', x);
       ball.setAttribute('cy', y);
+      if (quick) ball.setAttribute('transform', `rotate(${rotation} ${x} ${y})`);
     }
 
     function parkBall() {
@@ -498,7 +608,7 @@ window.EventDeskPlinkoBoard = (() => {
       reset();
       const selected = slotElements.get(String(digit));
       if (!selected) return Promise.resolve(null);
-      const {element, x, entryX} = selected;
+      const {element, x, entryX, mouthWidth} = selected;
       parkBall();
       if ((forced && !quick) || reducedMotion.matches) {
         if (!forced || quick) moveBall(x, BIN_LANDING);
@@ -507,46 +617,49 @@ window.EventDeskPlinkoBoard = (() => {
       }
 
       const path = [{x:CENTER, y:startY, duration:0}];
-      for (const [index, row] of pegRows.entries()) {
-        const from = path.at(-1);
-        const progress = (index + 1) / pegRows.length;
-        const drift = (index % 2 ? 25 : -25) * (1 - progress);
-        const target = CENTER + (entryX - CENTER) * progress + drift;
-        const peg = row.reduce((best, candidate) =>
-          Math.abs(candidate.x - target) < Math.abs(best.x - target) ? candidate : best);
-        const direction = peg.x >= (from.escapeX ?? from.x) ? -1 : 1;
-        const contact = BALL_RADIUS + PEG_RADIUS;
-        const touchX = contact * direction * .51;
-        const touchY = Math.sqrt(contact ** 2 - touchX ** 2);
-        const duration = quick ? (index === 0 ? 138 : 110) : (index === 0 ? 268 : 193 - 3 * index);
-        path.push({x:peg.x + touchX, y:peg.y - touchY, duration,
-          peg:peg.element, pegY:peg.y, escapeX:peg.x + direction * (contact + .9)});
+      const gravityPath = quick ? quickDropPath(startY, pegRows, entryX, x, mouthWidth) : null;
+      if (gravityPath) path.push(...gravityPath);
+      else {
+        for (const [index, row] of pegRows.entries()) {
+          const from = path.at(-1);
+          const progress = (index + 1) / pegRows.length;
+          const drift = (index % 2 ? 25 : -25) * (1 - progress);
+          const target = CENTER + (entryX - CENTER) * progress + drift;
+          const peg = row.reduce((best, candidate) =>
+            Math.abs(candidate.x - target) < Math.abs(best.x - target) ? candidate : best);
+          const direction = peg.x >= (from.escapeX ?? from.x) ? -1 : 1;
+          const contact = BALL_RADIUS + PEG_RADIUS;
+          const touchX = contact * direction * .51;
+          const touchY = Math.sqrt(contact ** 2 - touchX ** 2);
+          const duration = quick ? (index === 0 ? 138 : 110) : (index === 0 ? 268 : 193 - 3 * index);
+          path.push({x:peg.x + touchX, y:peg.y - touchY, duration,
+            peg:peg.element, pegY:peg.y, escapeX:peg.x + direction * (contact + .9)});
+        }
+        path.push({x:entryX, y:BIN_TOP + 1, duration:quick ? 100 : 178});
+        path.push({x, y:BIN_LANDING, duration:quick ? 90 : 160});
+        path.push({x, y:BIN_LANDING, duration:quick ? 65 : 200, settling:true});
       }
-      path.push({x:entryX, y:BIN_TOP + 1, duration:quick ? 100 : 178});
-      path.push({x, y:BIN_LANDING, duration:quick ? 90 : 160});
-      path.push({x, y:BIN_LANDING, duration:quick ? 65 : 200, settling:true});
 
       const started = performance.now();
       const trailPoints = [];
       let segment = 1;
       let elapsed = 0;
+      let lastX = CENTER, rotation = 0;
       trail.classList.add('is-moving');
       return new Promise(resolve => {
         settle = resolve;
         function step(stamp) {
-          const position = (stamp - started) * (quick && forced ? 1.34 : 1);
-          let contactIndex = null;
+          const position = (stamp - started) * (quick && !gravityPath ? .38 : 1);
           while (segment < path.length && position >= elapsed + path[segment].duration) {
             elapsed += path[segment].duration;
             highlightedPeg?.classList.remove('is-hit');
             highlightedPeg = path[segment].peg;
             highlightedPeg?.classList.add('is-hit');
-            if (highlightedPeg) contactIndex = segment - 1;
+            if (highlightedPeg && !document.hidden) onPegHit?.(path[segment].rowIndex ?? segment - 1);
             segment++;
           }
-          if (contactIndex !== null && !document.hidden) onPegHit?.(contactIndex);
           if (segment === path.length) {
-            moveBall(x, BIN_LANDING);
+            moveBall(x, path.at(-1).y, rotation);
             trail.classList.remove('is-moving');
             element.classList.add('is-landed');
             settle = null;
@@ -557,8 +670,10 @@ window.EventDeskPlinkoBoard = (() => {
           const from = path[segment - 1];
           const to = path[segment];
           const t = Math.max(0, (position - elapsed) / to.duration);
-          const point = ballPosition(from, to, t);
-          moveBall(point.x, point.y);
+          const point = gravityPath ? quickBallPosition(to, t) : ballPosition(from, to, t);
+          rotation += (point.x - lastX) * 18 / BALL_RADIUS;
+          lastX = point.x;
+          moveBall(point.x, point.y, rotation);
           trailPoints.push({position, x:point.x.toFixed(1), y:point.y.toFixed(1)});
           while (trailPoints[0].position < position - 76) trailPoints.shift();
           trail.setAttribute('points', trailPoints.map(sample => `${sample.x},${sample.y}`).join(' '));

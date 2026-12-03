@@ -290,7 +290,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         if (quick) board.showResult?.(round.selected_digit);
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
-        await pause(quick ? (forced ? 140 : 210) : (forced ? 420 : 680));
+        await pause(quick ? 320 : (forced ? 420 : 680));
         await transfer(slot, before.prefix.length);
         if (quick) {
           const count = before.round + 1;
