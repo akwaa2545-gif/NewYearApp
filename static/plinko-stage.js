@@ -24,6 +24,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   let fixedAttempt = '', presentingRound = false;
   let submittingDrop = false, savedReveal = null;
   let readySlots = [], eligibleCount = 0;
+  let boardReady;
   if (quick) {
     try { savedReveal = JSON.parse(sessionStorage.getItem(revealKey)); } catch (_) {}
     machine.append(drop);
@@ -148,7 +149,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       const key = JSON.stringify([active ? draw.round : null, slots]);
       if (slotKey !== key) {
         slotKey = key;
-        board.render(slots);
+        boardReady = board.render(slots);
       }
     } else slotKey = '';
   }
@@ -276,7 +277,10 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     onChange();
     try {
       if (quick && action === 'drop' && !replay) rememberReveal({id:body.draw_id, round:body.round});
-      if (quick && action !== 'start' && !replay) board.showResult?.();
+      if (quick && action !== 'start' && !replay) {
+        await boardReady;
+        board.showResult?.();
+      }
       const result = action === 'reveal' ? null : await request(action, body);
       const next = result?.draw ?? draw;
       const round = action !== 'start' && before?.id === next.id && before.round === body.round && next.round > body.round

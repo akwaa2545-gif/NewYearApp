@@ -564,6 +564,17 @@ window.EventDeskPlinkoBoard = (() => {
     let settle = null;
     let highlightedPeg = null;
     const previousPegs = new Set();
+    const availableDigits = new Set();
+    if (quick) {
+      slots.setAttribute('aria-label', 'Number compartments');
+      COLORS.forEach((_, index) => {
+        const digit = String(index);
+        const slot = makeCompartment(digit, index, COLORS.length, ref);
+        slot.element.setAttribute('aria-disabled', 'true');
+        slotElements.set(digit, slot);
+        slots.append(slot.element);
+      });
+    }
 
     function moveBall(x, y, rotation = 0) {
       ball.setAttribute('cx', x);
@@ -593,6 +604,17 @@ window.EventDeskPlinkoBoard = (() => {
       reset();
       const digitOrder = options.map(({digit}) => String(digit));
       if (digitOrder.length) parkBall();
+      if (quick) {
+        availableDigits.clear();
+        digitOrder.forEach(digit => availableDigits.add(digit));
+        const elements = Array.from(slotElements.values(), ({element}) => element);
+        elements.forEach(element => {
+          const disabled = String(!availableDigits.has(element.dataset.plinkoDigit));
+          if (element.getAttribute('aria-disabled') !== disabled) element.setAttribute('aria-disabled', disabled);
+        });
+        if (reducedMotion.matches) return;
+        return Promise.allSettled(elements.flatMap(element => element.getAnimations().map(fade => fade.finished)));
+      }
       if (digitOrder.join('') === [...slotElements.keys()].join('')) return;
 
       const before = new Map([...slotElements].map(([digit, {element}]) => [digit, element.getBBox()]));
@@ -613,9 +635,10 @@ window.EventDeskPlinkoBoard = (() => {
     }
 
     function play(digit, {forced = false, onPegHit} = {}) {
+      const label = String(digit);
+      const selected = slotElements.get(label);
+      if (!selected || (quick && !availableDigits.has(label))) return Promise.resolve(null);
       reset();
-      const selected = slotElements.get(String(digit));
-      if (!selected) return Promise.resolve(null);
       const {element, x, entryX, mouthWidth} = selected;
       if ((forced && !quick) || reducedMotion.matches) {
         if (!quick || !forced) parkBall();
