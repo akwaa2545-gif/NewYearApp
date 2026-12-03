@@ -502,13 +502,14 @@ test('each assigned special prize uses its own machine while other prizes use th
     f.run('openPrize(' + prize.id + ')');
     const stage = f.node('presentation');
     assert.equal(stage.classList.contains('is-standard-draw'), prize.id === 11, prize.name);
-    assert.equal(stage.classList.contains('has-led-spinner'), prize.id !== 2, prize.name);
+    assert.equal(stage.classList.contains('has-led-spinner'), true, prize.name);
     assert.equal(stage.classList.contains('is-quick-plinko-view'), prize.id !== 11, prize.name);
     assert.equal(stage.classList.contains('is-saikoro-view'), prize.id === 2, prize.name);
     assert.equal(stage.classList.contains('is-quick-wheel-view'), prize.id === 3, prize.name);
     assert.equal(f.node('confirmProjectorDraw').hidden, prize.id !== 11, prize.name);
     if (prize.id === 11) assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge', prize.name);
     f.run('returnToPrizeBoard()');
+    assert.equal(stage.classList.contains('has-led-spinner'), false);
   }
 });
 

@@ -1052,8 +1052,6 @@ body {
   letter-spacing: .19em;
   text-transform: uppercase;
 }
-.prize-visual img { transition: scale .55s ease-out; }
-.is-standard-draw .prize-visual img { scale: 1.46; }
 .is-revealed .energy-controls { inset: auto 2% 2% auto; }
 @keyframes winner-seat { from { translate: 0 .65cqh; } }
 @media (prefers-reduced-motion: reduce) {
@@ -1063,5 +1061,5 @@ body {
     transform: translate(var(--from-x), var(--from-y));
   }
   .circuit-current { display: none; }
-  .prize-visual img, .is-revealed #projectorDigits .id-digit { transition: none; }
+  .is-revealed #projectorDigits .id-digit { transition: none; }
 }

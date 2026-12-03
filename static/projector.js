@@ -995,7 +995,7 @@ function renderView() {
   if (!plinkoView) activeArcadeReveal = null;
   const standardDraw = Boolean(selected && !plinkoView);
   byId('presentation').classList.toggle('is-standard-draw', standardDraw);
-  byId('presentation').classList.toggle('has-led-spinner', standardDraw || ['plinko', 'wheel'].includes(arcade?.key));
+  byId('presentation').classList.toggle('has-led-spinner', Boolean(selected));
   byId('presentation').classList.toggle('is-quick-plinko-view', plinkoView);
   byId('presentation').classList.toggle('is-quick-wheel-view', plinkoView && arcade.key === 'wheel');
   byId('presentation').classList.toggle('is-saikoro-view', plinkoView && arcade.key === 'dice');
