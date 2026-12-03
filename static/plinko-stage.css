@@ -341,7 +341,7 @@
   height: min(100%, 17cqh);
   aspect-ratio: 3 / 4;
   --plinko-led-width: 100%;
-  filter: drop-shadow(0 0 .34cqh #ffc83e) drop-shadow(0 0 1.1cqh #ff7325);
+  filter: drop-shadow(0 0 .19cqh #ffcb58d9) drop-shadow(0 0 .65cqh #ff7c28a3);
 }
 
 .is-quick-plinko-view .plinko-progress .plinko-id-label {
@@ -389,6 +389,10 @@
     0 .32cqh 0 #8e440b, 0 0 .57cqh #ffb6237a;
   color: transparent;
   filter: drop-shadow(0 0 .43cqh #ff951e80);
+}
+
+.is-quick-plinko-view .plinko-id-digit .plinko-led-glyph {
+  filter: brightness(1.16) drop-shadow(0 0 .15cqh #ffc35a9c);
 }
 
 .is-quick-plinko-view .plinko-progress .plinko-id-digit.is-current,
