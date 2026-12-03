@@ -59,6 +59,28 @@ test('bounded contrast enhancement recovers a dark low-contrast QR', async () =>
   assert.equal(frame.data[0], 48, 'enhancement must not mutate the transferred source array');
 });
 
+test('the first pass enhances a dim QR but skips enhancement on a bright miss', async () => {
+  const dim = worker();
+  await dim.send({id:8, ...qrFrame({dark:30, light:48}), enhance:'dark'});
+  assert.equal(dim.messages[0].code, fixture.code);
+  assert.equal(dim.calls.length, 2);
+
+  const bright = worker(() => null);
+  await bright.send({id:9, ...qrFrame({dark:144, light:166}), enhance:'dark'});
+  assert.equal(bright.calls.length, 1);
+});
+
+test('dim-frame sampling covers the crop instead of reading only its bright edge', async () => {
+  const frame = qrFrame({width:1024, height:1024, dark:30, light:48});
+  for (let y = 0; y < frame.height; y += 1) {
+    const index = y * frame.width * 4;
+    frame.data[index] = frame.data[index + 1] = frame.data[index + 2] = 255;
+  }
+  const w = worker(() => null);
+  await w.send({id:10, ...frame, enhance:'dark'});
+  assert.equal(w.calls.length, 2);
+});
+
 test('uniform or already-high-contrast misses avoid unnecessary extra decoding', async () => {
   const w = worker(() => null);
   const uniform = new Uint8ClampedArray(20 * 20 * 4).fill(24);

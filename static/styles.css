@@ -487,6 +487,11 @@ input,select,textarea{width:100%;border:1px solid #d8dee9;border-radius:0;backgr
 #checkinWorkspace .employee-popup .portrait-fallback{position:relative;display:flex;min-height:138px;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;color:#59636c;text-align:center}
 #checkinWorkspace .employee-popup .portrait-initials{font-size:30px;line-height:1.15;font-weight:800}
 #checkinWorkspace .employee-popup .portrait-label{max-width:100%;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#checkinWorkspace .checkin-modal.checked .employee-portrait[data-state="loading"] .portrait-initials{display:none}
+#checkinWorkspace .checkin-modal.checked .employee-portrait[data-state="loading"] .portrait-fallback::before{content:"";width:22px;height:22px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+  #checkinWorkspace .checkin-modal.checked .employee-portrait[data-state="loading"] .portrait-fallback::before{animation:reward-photo-spin .85s linear infinite}
+}
 #checkinWorkspace .employee-popup .modal-status{position:static;display:inline-block;margin:0 0 12px;padding:6px 10px;font-size:11px;line-height:1.3}
 #checkinWorkspace .employee-popup .modal-name{margin:0 0 16px;font-size:clamp(25px,5vw,30px);line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
 #checkinWorkspace .employee-popup .employee-detail-meta{display:grid;grid-template-columns:1fr;min-height:0;gap:8px;margin:0;padding:0;border:0}

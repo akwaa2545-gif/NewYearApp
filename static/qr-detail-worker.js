@@ -2,9 +2,26 @@
 
 importScripts('/static/vendor/jsQR.js');
 
+function luminance(data, index) {
+  return (77 * data[index] + 150 * data[index + 1] + 29 * data[index + 2]) >>> 8;
+}
+
+function isDarkFrame(data, width, height) {
+  const columns = Math.min(width, 16), rows = Math.min(height, 16);
+  let brightness = 0;
+  for (let y = 0; y < rows; y += 1) {
+    const row = Math.floor((y + .5) * height / rows) * width;
+    for (let x = 0; x < columns; x += 1) {
+      const column = Math.floor((x + .5) * width / columns);
+      brightness += luminance(data, (row + column) * 4);
+    }
+  }
+  return brightness < rows * columns * 96;
+}
+
 function decodeFrame(data, width, height, enhance) {
   let result = jsQR(data, width, height, {inversionAttempts:'dontInvert'});
-  if (!result && enhance) {
+  if (!result && (enhance === true || (enhance === 'dark' && isDarkFrame(data, width, height)))) {
     const adjusted = contrastFrame(data, width * height);
     if (adjusted) result = jsQR(adjusted, width, height, {inversionAttempts:'attemptBoth'});
   }
@@ -14,7 +31,7 @@ function decodeFrame(data, width, height, enhance) {
 function contrastFrame(data, pixels) {
   const histogram = new Uint32Array(256);
   for (let i = 0; i < data.length; i += 4) {
-    histogram[(77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >>> 8] += 1;
+    histogram[luminance(data, i)] += 1;
   }
   // Ignore sparse sensor-noise outliers, but retain small QR modules in a full frame.
   const tail = Math.max(1, Math.floor(pixels * 0.001));
@@ -28,8 +45,7 @@ function contrastFrame(data, pixels) {
   const midpoint = (low + high) / 2;
   const output = new Uint8ClampedArray(data.length);
   for (let i = 0; i < data.length; i += 4) {
-    const luminance = (77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >>> 8;
-    const adjusted = Math.round(128 + (luminance - midpoint) * gain);
+    const adjusted = Math.round(128 + (luminance(data, i) - midpoint) * gain);
     output[i] = output[i + 1] = output[i + 2] = adjusted;
     output[i + 3] = 255;
   }
@@ -47,7 +63,7 @@ self.onmessage = event => {
         data.length !== pixels * 4) {
       throw new Error('Invalid frame.');
     }
-    const result = decodeFrame(data, width, height, enhance === true);
+    const result = decodeFrame(data, width, height, enhance);
     const code = typeof result === 'string' && result.trim() && result.length <= 4096 ? result : null;
     self.postMessage({id, code});
   } catch (_) {

@@ -109,6 +109,19 @@ test('small-QR detail pass uses native center pixels instead of the preview reso
   stop();
 });
 
+test('first attempt maps the visible guide onto the camera pixels without shrinking it', async () => {
+  const f = detailScanner({decode: () => null});
+  f.video.getBoundingClientRect = () => ({left:60, top:40, width:320, height:270});
+  f.workspace.reader.parentElement = {querySelector: selector => selector === '.qr-guide'
+    ? {getBoundingClientRect: () => ({left:90, top:80, width:160, height:160})} : null};
+  const stop = f.start();
+  assert.equal(f.nextDelay(), 0, 'first detail pass starts as soon as the camera has a frame');
+  await f.next();
+  assert.deepEqual(f.calls.draws[0].slice(1), [408, 128, 704, 704, 0, 0, 704, 704]);
+  assert.equal(f.calls.frames[0].enhance, 'dark');
+  stop();
+});
+
 test('detail pass cycles native 640 and 1024 center crops then a bounded full-frame overview', async () => {
   const f = detailScanner({width: 3840, height: 2160, decode: () => null});
   const stop = f.start();
@@ -119,7 +132,7 @@ test('detail pass cycles native 640 and 1024 center crops then a bounded full-fr
   assert.deepEqual(f.calls.draws[0].slice(1), [1600, 760, 640, 640, 0, 0, 640, 640]);
   assert.deepEqual(f.calls.draws[1].slice(1), [1408, 568, 1024, 1024, 0, 0, 1024, 1024]);
   assert.deepEqual(f.calls.draws[2].slice(1), [0, 0, 3840, 2160, 0, 0, 1280, 720]);
-  assert.deepEqual(f.calls.frames.map(frame => frame.enhance), [false, true, false]);
+  assert.deepEqual(f.calls.frames.map(frame => frame.enhance), ['dark', true, false]);
   assert.equal(f.calls.codes.length, 0);
   assert.equal(f.calls.network, 0, 'failed image attempts do not call the event API');
   stop();
@@ -210,19 +223,19 @@ test('odd video dimensions keep the native crop origin on whole source pixels', 
   stop();
 });
 
-test('fast detail decoding uses a 250ms gap, then backs off for a slower worker', async () => {
+test('fast detail decoding uses a 125ms gap, then backs off for a slower worker', async () => {
   let finish;
   const f = detailScanner({decode:() => new Promise(resolve => {finish = resolve;})});
   const stop = f.start();
-  assert.equal(f.nextDelay(), 250);
+  assert.equal(f.nextDelay(), 0);
   await f.next(); await f.advance(40); finish(null); await f.flush();
-  assert.equal(f.nextDelay(), 250);
+  assert.equal(f.nextDelay(), 125);
   await f.next(); await f.advance(400); finish(null); await f.flush();
   assert.equal(f.nextDelay(), 600);
   await f.next(); await f.advance(1800); finish(null); await f.flush();
   assert.equal(f.nextDelay(), 1000);
   await f.next(); await f.advance(30); finish(null); await f.flush();
-  assert.equal(f.nextDelay(), 250, 'cadence recovers when the worker is fast again');
+  assert.equal(f.nextDelay(), 125, 'cadence recovers when the worker is fast again');
   assert.equal(f.calls.frames.length, 4, 'no queued or overlapping frames');
   stop();
 });
