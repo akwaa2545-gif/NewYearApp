@@ -66,8 +66,7 @@ body {
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
-  scale: 1.28;
-  transform-origin: center var(--prize-zoom-anchor, 100%);
+  transform-origin: center bottom;
   filter: drop-shadow(0 .7cqh .65cqh rgb(32 47 65 / .24));
 }
 .id-draw-wrap { margin: 1.6cqh auto 0; }
@@ -212,7 +211,6 @@ body {
   cursor: pointer;
 }
 .access-screen { padding: 2em; text-align: center; background: white; }
-@keyframes prize-float { to { transform: translateY(-.55cqh); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
   .is-revealed .id-digit::before { opacity: 0; }
@@ -457,7 +455,6 @@ body {
   overflow: visible;
   pointer-events: none;
 }
-.is-entering-prize .prize-visual { animation-play-state: paused; }
 .has-poster-entry #drawStage .id-draw-wrap {
   animation: poster-reels-entry .165s ease-out both;
 }
@@ -501,26 +498,19 @@ body {
   inset: 0;
   pointer-events: none;
   transition: translate .68s cubic-bezier(.45,0,.2,1);
+  transition-property: translate, --platform-width, --platform-foot, --photo-height-limit;
 }
 .draw-platform {
-  --platform-width: min(65cqw, 114cqh);
   position: absolute;
   left: 50%;
-  top: calc(59.45% - var(--platform-width) * .04);
-  width: var(--platform-width);
   height: auto;
   translate: -50% 0;
   filter: drop-shadow(0 .5cqh .55cqh #2213337d);
   visibility: hidden;
-  transition: width .68s cubic-bezier(.45,0,.2,1), top .68s cubic-bezier(.45,0,.2,1);
 }
 .is-draw-view .draw-platform { visibility: visible; }
 .is-draw-view .prize-set { translate: 0 5.4%; }
 :is(.is-arcade-playing,.is-digit-game-playing) .prize-set { translate: -34.7% 14.5%; }
-:is(.is-arcade-playing,.is-digit-game-playing) .draw-platform {
-  --platform-width: min(25.7cqw, 47cqh);
-  top: calc(60.65% - var(--platform-width) * .04);
-}
 :is(.is-arcade-playing,.is-digit-game-playing) .prize-block > .poster-prize-rank--award {
   --rank-badge-size: min(9.6cqh, 6cqw);
 }
@@ -535,7 +525,7 @@ body {
 .prize-viewport {
   --prize-image-headroom: 8.1cqh;
   position: absolute;
-  inset: calc(35.1% - var(--prize-image-headroom)) 0 29.1%;
+  inset: calc(35.1% - var(--prize-image-headroom)) 0 var(--viewport-bottom,29.1cqh);
   overflow: hidden;
 }
 .prize-track { position: absolute; inset: 0; }
@@ -543,7 +533,7 @@ body {
   position: absolute;
   --plate-width: 22.5cqw;
   /* Expand the slide viewport upward while keeping the podium and plaque fixed. */
-  inset: calc(.65cqh + var(--prize-image-headroom)) 0 1.15cqh;
+  inset: calc(.65cqh + var(--prize-image-headroom)) 0 var(--block-bottom,1.15cqh);
   display: grid;
   grid-template-rows: minmax(0, 1fr) 9.75cqh;
   justify-items: center;
@@ -552,27 +542,6 @@ body {
 .prize-block.is-incoming { transform: translateX(-100%); }
 .is-draw-view .prize-viewport { --prize-image-headroom: 12.8cqh; }
 .is-draw-view .prize-block { --plate-width: min(25cqw, 47cqh); }
-.prize-track.is-sliding .prize-visual { animation-play-state: paused; }
-.prize-visual {
-  grid-area: 1 / 1;
-  min-height: 0;
-  width: 66cqw;
-  /* Give the prize room to grow while seating its base above the plaque. */
-  height: calc(100% + var(--prize-height-extension, 4.2cqh));
-  translate: 0 var(--prize-y-offset, 1.35cqh);
-  animation: prize-float 6s ease-in-out infinite alternate;
-}
-/* These prize photos include transparent padding below the tires and TV feet. */
-.prize-visual--motorcycle {
-  --prize-height-extension: 6.7cqh;
-  --prize-y-offset: 1.1cqh;
-  --prize-zoom-anchor: 91.2%;
-}
-.prize-visual--tv {
-  --prize-height-extension: 7.2cqh;
-  --prize-y-offset: 4.05cqh;
-  --prize-zoom-anchor: 97%;
-}
 .prize-plaque, .prize-nameplate {
   grid-area: 2 / 1;
   /* The artwork's podium face ends just above the printed digit frames. */
@@ -905,15 +874,11 @@ body {
   letter-spacing: .19em;
   text-transform: uppercase;
 }
-.prize-visual img { transition: scale .55s ease-out; }
-.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-visual img { scale: 1.18; }
-.is-draw-view .prize-visual img { scale: 1.46; }
-.is-draw-view:not(.is-standard-draw):has(.is-revealed:not([hidden])) .prize-visual img { scale: 1.5; }
 .is-revealed .energy-controls { inset: auto 2% 2% auto; }
 @keyframes winner-seat { from { translate: 0 .65cqh; } }
 @media (prefers-reduced-motion: reduce) {
   .energy-particles, .circuit-current, .id-draw-wrap::after { display: none; }
-  .prize-visual img, .is-revealed #projectorDigits .id-digit { transition: none; }
+  .is-revealed #projectorDigits .id-digit { transition: none; }
 }
 
 /* Wheel and Doors use the configured prize's existing reel draw and controls. */

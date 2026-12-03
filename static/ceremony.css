@@ -292,30 +292,55 @@
 .poster-prizes.is-selecting .poster-prize:not(.is-selected) { scale: .95; translate: 0 .8cqh; }
 @keyframes event-arrive { from { opacity: 0; transform: translateY(.9cqh); } }
 
-.is-draw-view .prize-set { translate: 0 -3.4%; }
-.draw-platform {
+/* The podium and every photo share one moving coordinate system, even when
+   a refreshed winner photo is decoded halfway through the return to center. */
+@property --platform-width { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --platform-foot { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --photo-height-limit { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.prize-set {
+  --photo-height-limit: 43cqh;
+  --viewport-bottom: 29.1cqh;
+  --block-bottom: 1.15cqh;
   --platform-width: min(55.2cqw,98cqh);
-  top: calc(72.25% - var(--platform-width) * 316 / 1440);
+  --platform-foot: 72.25cqh;
+  /* The center of the gold top is 42px down the 1440 × 316 podium artwork. */
+  --photo-seat: calc(var(--platform-foot) - var(--platform-width) * 274 / 1440);
+  --photo-max-width: calc(var(--platform-width) * .83);
+  --photo-max-height: min(var(--photo-height-limit), calc(var(--photo-seat) - 18cqh));
 }
-.prize-viewport { overflow: clip; }
+.is-draw-view .prize-set { translate: 0 -3.4%; }
+.is-draw-view .draw-platform {
+  width: var(--platform-width);
+  top: calc(var(--platform-foot) - var(--platform-width) * 316 / 1440);
+}
+.prize-viewport { overflow: clip visible; }
 .is-draw-view .prize-block { --plate-width: min(31cqw,55cqh); }
 .prize-block .prize-nameplate { font-family: Georgia,Pridi,serif; font-style: italic; }
 .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
   --rank-badge-size: 13.8cqh;
   inset: -7cqh auto auto calc(50% - min(22cqw,38cqh)); scale: 1;
 }
-.is-draw-view .prize-visual img { scale: 1.64; }
-.is-draw-view:not(.is-arcade-playing,.is-digit-game-playing) .prize-visual { margin-top: -2.7cqh; }
 .is-standard-draw .draw-platform { display: none; }
-.is-standard-draw .prize-set { z-index: 1; translate: none; transition: none; }
-.is-standard-draw .prize-viewport { inset: 12.5cqh 0 calc(100% - var(--center-foot)); }
-.is-standard-draw .prize-block { inset: 0; grid-template-rows: minmax(0,1fr) var(--center-deck-height); row-gap: 0; }
-.is-standard-draw .prize-block .prize-visual {
-  align-self: end; width: min(46cqw,calc(43cqh * var(--photo-ratio,1)));
-  height: auto; aspect-ratio: var(--photo-ratio,1); margin: 0; animation: none;
-  translate: 0 calc(var(--photo-bottom-gap,0%) + .6cqh);
+.is-standard-draw .prize-set {
+  --viewport-bottom: calc(100cqh - var(--center-foot));
+  --block-bottom: 0cqh;
+  /* The shared central podium has its top ellipse at y=5 in a 100-unit viewBox. */
+  --photo-seat: calc(var(--center-foot) - var(--center-deck-height) * .95);
+  --photo-max-width: 32cqw;
+  --photo-max-height: min(43cqh, calc(var(--photo-seat) - 14cqh));
+  z-index: 1; translate: none; transition: none;
 }
-.is-standard-draw .prize-visual img { scale: 1; transition: none; }
+.is-standard-draw .prize-viewport { inset: 12.5cqh 0 var(--viewport-bottom); }
+.is-standard-draw .prize-block { inset: 0; grid-template-rows: minmax(0,1fr) var(--center-deck-height); row-gap: 0; }
+.prize-block .prize-visual {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100cqh - var(--viewport-bottom) - var(--block-bottom) - var(--photo-seat));
+  width: min(calc(var(--photo-max-width) / var(--ink-width,1)),
+             calc(var(--photo-max-height) * var(--photo-ratio,1) / var(--ink-height,1)));
+  aspect-ratio: var(--photo-ratio,1);
+  translate: calc(-50% + var(--photo-center-shift,0%)) var(--photo-bottom-gap,0%);
+}
 .is-standard-draw .prize-block > :is(.prize-nameplate,.prize-plaque) { align-self: center; translate: 0 .65cqh; }
 .is-standard-draw .prize-block > .poster-prize-rank { top: 13%; }
 .is-standard-draw .poster-prizes.is-selecting .poster-prize.is-selected {
@@ -404,12 +429,12 @@
   box-shadow: inset 0 .12em .18em #fff2ce,0 .15em 0 #7c4a1e,0 .24em .55em #06153388;
   color: #142348; font: 700 clamp(1rem,2.5vmin,2rem)/1.15 "Segoe UI",Pridi,sans-serif;
 }
-.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-set { translate: -33.8% 12.5%; }
-:is(.is-arcade-playing,.is-digit-game-playing) .draw-platform {
+.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-set {
   --platform-width: min(28.5cqw,52cqh);
-  top: calc(69.3% - var(--platform-width) * 316 / 1440);
+  --platform-foot: 69.3cqh;
+  --photo-height-limit: 34cqh;
+  translate: -33.8% 12.5%;
 }
-.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-visual img { scale: 1.36; }
 :is(.is-arcade-playing,.is-digit-game-playing) .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
   --rank-badge-size: 9.8cqh; inset: -14cqh auto auto 37.3%;
 }

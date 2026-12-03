@@ -391,22 +391,34 @@ function fitPrizeNameplate(label) {
   label.style.setProperty('--letter-scale', small);
 }
 
-// Seat the visible product on the deck even when an uploaded PNG has clear space below it.
-function alignStandardPhoto(visual, image) {
-  if (!image.naturalHeight) return;
-  visual.style.setProperty('--photo-ratio', String(image.naturalWidth / image.naturalHeight));
+// Fit the visible product; the original image, including soft shadows, stays intact.
+function alignPrizePhoto(visual, image) {
+  const {naturalWidth:width, naturalHeight:height} = image;
+  if (!width || !height) return;
+  visual.style.setProperty('--photo-ratio', String(width / height));
   const sample = document.createElement('canvas');
-  sample.width = sample.height = 64;
+  const scale = Math.min(1, 256 / Math.max(width, height));
+  sample.width = Math.max(1, Math.round(width * scale));
+  sample.height = Math.max(1, Math.round(height * scale));
   const context = sample.getContext('2d');
   if (!context) return;
   context.drawImage(image, 0, 0, sample.width, sample.height);
   const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
-  for (let i = pixels.length - 1; i >= 0; i -= 4) {
-    if (pixels[i] < 48) continue;
-    const bottom = Math.floor(i / (4 * sample.width)) + 1;
-    visual.style.setProperty('--photo-bottom-gap', (100 * (1 - bottom / sample.height)) + '%');
-    return;
+  let left = sample.width, top = sample.height, right = 0, bottom = 0;
+  for (let y = 0; y < sample.height; y++) {
+    for (let x = 0; x < sample.width; x++) {
+      if (pixels[(y * sample.width + x) * 4 + 3] < 96) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = y + 1;
+    }
   }
+  if (right <= left) return;
+  visual.style.setProperty('--ink-width', String((right - left) / sample.width));
+  visual.style.setProperty('--ink-height', String((bottom - top) / sample.height));
+  visual.style.setProperty('--photo-center-shift', (50 - 50 * (left + right) / sample.width) + '%');
+  visual.style.setProperty('--photo-bottom-gap', (100 * (1 - bottom / sample.height)) + '%');
 }
 
 function makePrizeGroup(request) {
@@ -423,9 +435,7 @@ function makePrizeGroup(request) {
   const round = document.createElement('small');
   const image = request.image || document.createElement('img');
   visual.className = 'prize-visual';
-  if (request.image && byId('presentation').classList.contains('is-standard-draw')) alignStandardPhoto(visual, image);
-  if (/^(?:Grand Filano 2026|Motorcycle)$/i.test(request.label)) visual.classList.add('prize-visual--motorcycle');
-  if (/^(?:Samsung (?:Mini LED )?55-inch TV|TV)$/i.test(request.label)) visual.classList.add('prize-visual--tv');
+  if (request.image) alignPrizePhoto(visual, image);
   visual.hidden = !request.image;
   label.className = 'prize-nameplate';
   label.lang = /[\u0e00-\u0e7f]/u.test(request.label) ? 'th' : 'en';

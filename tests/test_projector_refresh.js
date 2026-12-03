@@ -1011,19 +1011,52 @@ test('each prize includes the gold plaque without a second image request', () =>
   assert.ok(block.children.some(child => child.id === 'svg'));
 });
 
-test('standard prizes rest on their visible bottom edge while preserving the full image', () => {
+test('draw prizes use the visible bounds of the complete source image for podium placement', () => {
   const f = fixture();
-  const pixels = new Uint8ClampedArray(64 * 64 * 4);
-  pixels[(48 * 64 - 1) * 4 + 3] = 255;
-  pixels[pixels.length - 1] = 8; // Ignore a faint shadow below the product.
   const visual = f.node('samplePhoto');
   const properties = new Map();
   visual.style.setProperty = (name, value) => properties.set(name, value);
-  const canvas = {getContext: () => ({drawImage() {}, getImageData: () => ({data:pixels})})};
-  f.context.document.createElement = () => canvas;
-  f.run("alignStandardPhoto(byId('samplePhoto'), {naturalWidth:900, naturalHeight:600})");
-  assert.equal(properties.get('--photo-ratio'), '1.5');
-  assert.equal(properties.get('--photo-bottom-gap'), '25%');
+  const cases = [
+    {width:800, height:400, bounds:[.125,.25,.625,.875], expected:[.5,.625,12.5,12.5]},
+    {width:300, height:900, bounds:[0,0,1,1], expected:[1,1,0,0]},
+    {width:452, height:694, bounds:null, expected:[1,1,0,0]}
+  ];
+  for (const {width,height,bounds,expected} of cases) {
+    properties.clear();
+    const image = {naturalWidth:width, naturalHeight:height};
+    const canvas = {getContext:() => ({
+      drawImage(source, ...args) {
+        assert.equal(source, image);
+        // Sample the entire uploaded photo, including its transparent margins.
+        const destination = [0,0,canvas.width,canvas.height];
+        assert.deepEqual(args, args.length === 8 ? [0,0,width,height,...destination] : destination);
+      },
+      getImageData(x,y,w,h) {
+        assert.deepEqual([x,y,w,h], [0,0,canvas.width,canvas.height]);
+        assert(Math.max(w,h) <= 256 && Math.abs(w - h * width / height) <= 1);
+        const data = new Uint8ClampedArray(w * h * 4);
+        if (bounds) {
+          const [left,top,right,bottom] = bounds.map((value,i) => Math.round(value * (i % 2 ? h : w)));
+          for (let row = top; row < bottom; row++) {
+            for (let col = left; col < right; col++) data[(row*w+col)*4+3] = 255;
+          }
+          if (bottom < h) data[data.length-1] = 95; // A faint shadow outside the product.
+        }
+        return {data};
+      }
+    })};
+    f.context.document.createElement = () => canvas;
+    f.context.sourcePhoto = image;
+    f.run("alignPrizePhoto(byId('samplePhoto'), sourcePhoto)");
+    assert.equal(Number(properties.get('--photo-ratio')), width/height);
+    const names = ['--ink-width','--ink-height','--photo-center-shift','--photo-bottom-gap'];
+    for (const [i, name] of names.entries()) {
+      const fallback = i < 2 ? 1 : '0%';
+      const raw = properties.get(name) ?? fallback;
+      if (i >= 2 && expected[i]) assert(String(raw).endsWith('%'));
+      assert(Math.abs(parseFloat(raw) - expected[i]) < .005, name);
+    }
+  }
 });
 
 test('winner label rotation preserves the reward card and image elements', () => {
