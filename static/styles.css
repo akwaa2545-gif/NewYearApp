@@ -168,6 +168,18 @@ input,select,textarea{width:100%;border:1px solid #d8dee9;border-radius:0;backgr
 @media(max-width:640px){.draw-view{margin:0 auto;padding:32px 16px 54px}.draw-view .wheel-stage{min-height:360px}}
 
 /* Compact scan screens for phones. */
+/* html5-qrcode sets the reader's inline position to relative on startup. */
+.camera-frame > .camera-reader {
+  position: absolute !important;
+  overflow: hidden;
+}
+.camera-frame > .camera-reader > video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  object-position: center;
+}
+.camera-frame.camera-active .camera-copy { visibility: hidden; }
 .camera-frame.camera-active .camera-corners,.camera-frame.camera-active .scan-line{display:none}
 .mobile-checkin-actions{display:none}
 .toast.checkin-complete{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;right:auto;bottom:auto;transform:translateX(-50%);width:min(360px,calc(100vw - 28px));max-width:none;text-align:center;font-size:16px;font-weight:800;pointer-events:none}
