@@ -27,7 +27,7 @@ from cloudflare.event_runtime import HostedSQLRuntime, request_envelope, sql_tra
 from cloudflare.event_policy import preflight_mutation
 from cloudflare.read_proxy import OnlineReadProxy, eligible_read
 from cloudflare.direct_api import (DirectAPIProxy, eligible_operation, MAX_POST_BYTES,
-    FALLBACK_STAMP, FALLBACK_PROOF, sign_fallback_stamp, apply_fallback_stamp)
+    EMERGENCY_CONTACT_PATH, FALLBACK_STAMP, FALLBACK_PROOF, sign_fallback_stamp, apply_fallback_stamp)
 
 install_crypto()
 import app
@@ -122,6 +122,10 @@ class Default(WorkerEntrypoint):
                       and getattr(self.env, 'EVENT_DIRECT_API', '1') == '1'
                       and getattr(self.env, 'PHOTO_PILOT', None) is not None
                       and getattr(self.env, 'APP_CONFIG', None) is not None)
+            if path == EMERGENCY_CONTACT_PATH and not direct:
+                if request.method != 'GET':
+                    return response(status=405, headers=[('Allow', 'GET')])
+                return json_response({'error': 'Emergency contact unavailable.'}, 503)
             if direct:
                 if request.method == 'GET' and path.startswith('/api/employee-photo/'):
                     return await self._direct_employee_photo(request)
@@ -433,12 +437,15 @@ class EventDesk(DurableObject):
 
     async def fetch(self, request):
         try:
+            path = request_path(request)
+            if path.split('?', 1)[0] == EMERGENCY_CONTACT_PATH:
+                return json_response({'error': 'Emergency contact unavailable.'}, 503)
             if (getattr(self.env, 'EVENT_MAINTENANCE', '0') == '1'
-                    and request_path(request).split('?', 1)[0].startswith('/api/')):
+                    and path.startswith('/api/')):
                 return response('{"error":"Moving event data. Please try again shortly."}', 503,
                     [('Content-Type', 'application/json; charset=utf-8'), ('Retry-After', '10')])
             mode = storage_mode(self.env)
-            if mode == 'sqlite' or request_path(request).startswith('/__deployment/'):
+            if mode == 'sqlite' or path.startswith('/__deployment/'):
                 return await self._fetch_sqlite(request)
             envelope = request_envelope(request, b'')
             denied = preflight_mutation(envelope, self.config, self.env.PUBLIC_ORIGIN, app.parse_session)

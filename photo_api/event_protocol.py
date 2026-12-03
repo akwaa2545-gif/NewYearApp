@@ -22,6 +22,7 @@ GET_PATHS = frozenset('/api/' + name for name in (
     'import/history', 'draw/config', 'draw/eligible-ids', 'rewards', 'rewards/image',
     'projector/state', 'projector/prize-image', 'projector/events', 'winners',
     'settings', 'users', 'admin/draw-history', 'admin/activity', 'verifications',
+    'admin/attendance/history', 'employees/emergency-contact',
     'export/attendance', 'export/winners', 'export/qr', 'export/report',
 ))
 POST_PATHS = frozenset('/api/' + name for name in (
@@ -30,8 +31,9 @@ POST_PATHS = frozenset('/api/' + name for name in (
     'rewards/draft/delete', 'rewards/publish', 'rewards/reorder', 'draw', 'projector/state',
     'projector/prize-image', 'winners/reroll', 'winners/remove', 'winners/history/clear',
     'wristbands/generate', 'wristbands/action',
-    'prizes', 'settings', 'users', 'users/update', 'admin/employees',
+    'prizes', 'settings', 'users', 'users/update', 'admin/employees', 'admin/employees/event-details',
     'admin/attendance/checkin-all', 'admin/attendance/remove', 'admin/draw-history/remove', 'import/inspect',
+    'admin/attendance/restore',
     'import/preview', 'import/commit', 'import',
 ))
 REQUEST_HEADERS = frozenset(('accept', 'cookie', 'origin', 'x-csrf-token', 'content-type',

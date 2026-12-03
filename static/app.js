@@ -11,7 +11,7 @@ let staffPreviewDuringPrize = null;
 let rewardData = {drafts:[], prizes:[]};
 let winnerData = [];
 let projectorPopup = null, projectorPopupTimer = null;
-let adminLoginDestination = 'admin';
+let loginDestination = 'admin';
 
 function appBackgroundAllowed() { return appActivity?.isActive() === true; }
 
@@ -107,6 +107,7 @@ function renderStorageStatus(status) {
 window.EventDeskStorage?.subscribe(renderStorageStatus);
 
 const bulkCheckinPath = '/api/admin/attendance/checkin-all';
+const attendanceRestorePath = '/api/admin/attendance/restore';
 
 async function api(path, options={}) {
   const method = options.method || 'GET';
@@ -166,6 +167,10 @@ async function api(path, options={}) {
     if (mutation && path === bulkCheckinPath && response.ok && (!Number.isSafeInteger(payload?.added) || payload.added < 0)) {
       throw new Error('Invalid bulk check-in reply');
     }
+    if (mutation && path === attendanceRestorePath && response.ok &&
+        ![payload?.restored, payload?.skipped].every(count => Number.isSafeInteger(count) && count >= 0)) {
+      throw new Error('Invalid check-in restore reply');
+    }
   } catch (_) {
     uncertain();
     throw new Error('Cannot read the server reply. Retry the same action.');
@@ -207,7 +212,7 @@ function toast(message, type='', {checkinComplete=false}={}) {
 }
 
 function showLogin(message='', preserveStaff=false, destination=state.view === 'draw' ? 'draw' : 'admin') {
-  adminLoginDestination = destination;
+  loginDestination = destination;
   resetAdminDialogs();
   if (state.view === 'wristband') resetWristbandSupport();
   Object.values(state.workspaces).forEach(workspace => {
@@ -228,7 +233,9 @@ function showApp(profile, destination) {
   $('loginView').hidden = true; $('appView').hidden = false;
   $('eventName').textContent = profile.event_name || 'Company Party';
   $('adminLoginButton').hidden = profile.role === 'admin';
-  $('logoutButton').hidden = profile.role !== 'admin';
+  const logout = $('logoutButton');
+  logout.hidden = profile.role === 'staff';
+  logout.textContent = profile.role === 'admin' ? 'Leave admin' : 'Sign out';
   $('staffName').textContent = profile.display_name || 'Event Staff';
   document.querySelectorAll('[data-roles]').forEach(card => {
     card.hidden = !card.dataset.roles.split(' ').includes(profile.role);
@@ -249,19 +256,24 @@ function showApp(profile, destination) {
 async function login(event) {
   event.preventDefault();
   const button = $('loginButton');
+  const cancel = $('loginCancel');
+  const destination = loginDestination;
   button.disabled = true; button.textContent = 'Signing in…'; $('loginError').textContent = '';
+  cancel.disabled = true;
   try {
-    const profile = await api('/api/login', {method:'POST', data:{password:$('loginPassword').value, admin_only:true}});
+    const password = $('loginPassword').value;
+    const profile = await api('/api/login', {method:'POST', data:{password, admin_only:true}});
     const me = await api('/api/me');
     if (!me.authenticated || me.role !== profile.role || me.csrf !== profile.csrf) {
       throw new Error('Your browser did not keep your login. Allow cookies and try again.');
     }
-    showApp({...me, ...profile}, adminLoginDestination);
+    showApp({...me, ...profile}, destination);
     $('loginForm').reset();
   } catch (error) {
     $('loginError').textContent = error.message;
   } finally {
     button.disabled = false; button.textContent = 'Sign in';
+    cancel.disabled = false;
   }
 }
 
@@ -375,6 +387,7 @@ const adminDialogFields = {
   adminActivityDialog:[null, null],
   adminBulkCheckinDialog:['adminBulkCheckinDialogTitle', 'adminBulkCheckinOperation'],
   adminAttendanceDialog:['adminAttendanceScope', 'adminAttendanceOperation'],
+  adminAttendanceHistoryDialog:['adminAttendanceHistoryTitle', 'adminAttendanceRestoreOperation'],
   adminDrawDialog:['adminDrawReason', 'adminDrawOperation'],
 };
 
@@ -446,6 +459,7 @@ function openAdminDialog(id, opener=document.activeElement) {
     current.excluded = excludeAdminBackground(dialog);
   }
   focusAdminDialog(dialog);
+  if (id === 'adminAttendanceHistoryDialog') void loadAttendanceResetHistory(current, 1);
   return true;
 }
 
@@ -479,6 +493,14 @@ function initializeAdminDialogs() {
       if (state.adminDialog?.dialog === dialog && !dialog.open && !dialog.hasAttribute('open')) closeAdminDialog(true);
     });
   });
+  for (const [id, delta] of [['adminAttendanceHistoryNewer', -1], ['adminAttendanceHistoryOlder', 1]]) {
+    $(id).addEventListener('click', () => {
+      const current = state.adminDialog;
+      if (current?.dialog.id === 'adminAttendanceHistoryDialog' && !state.adminAttendanceRestoreOperation) {
+        void loadAttendanceResetHistory(current, current.historyPage + delta);
+      }
+    });
+  }
   document.addEventListener('keydown', handleAdminDialogKey, true);
   document.addEventListener('focusin', event => {
     const dialog = state.adminDialog?.dialog;
@@ -495,6 +517,8 @@ function initializeAdminDialogs() {
 function resetAdminDialogs() {
   closeAdminDialog(true, false);
   resetAdminEmployeePending();
+  state.adminAttendanceRestoreOperation = null;
+  setAdminDialogBusy('adminAttendanceHistoryDialog', false);
   if (state.adminBulkCheckinOperation) {
     state.adminBulkCheckinOperation = null;
     setAdminBulkCheckinBusy(false);
@@ -514,6 +538,78 @@ function adminRow(title, detail, button) {
   text.append(name, meta); row.append(text);
   if (button) row.append(button);
   return row;
+}
+
+async function loadAttendanceResetHistory(current, page, notice='') {
+  const request = {};
+  current.historyRequest = request;
+  const isCurrent = () => state.adminDialog === current && current.historyRequest === request;
+  const list = $('adminAttendanceBackups');
+  const pages = $('adminAttendanceHistoryPages');
+  const message = 'adminAttendanceHistoryMessage';
+  list.replaceChildren(); pages.hidden = true;
+  adminMessage(message, 'Loading check-in history…');
+  try {
+    const response = await api(`/api/admin/attendance/history?page=${page}`);
+    if (!isCurrent()) return;
+    const storage = window.EventDeskStorage;
+    const pending = storage?.current().uncertain && storage.findPendingOperation
+      ? await storage.findPendingOperation(response.items.map(item =>
+        JSON.stringify([attendanceRestorePath, 'POST', JSON.stringify({batch_id:item.batch_id}), state.csrf])))
+      : -1;
+    if (!isCurrent()) return;
+    current.historyPage = response.page;
+    for (const [index, item] of response.items.entries()) {
+      const removed = new Date(item.removed_at).toLocaleString();
+      const retry = index === pending;
+      let button = null;
+      if (!item.restored_at || retry) {
+        button = document.createElement('button');
+        button.type = 'button'; button.className = 'button secondary';
+        button.textContent = retry ? 'Retry restore' : 'Restore';
+        button.setAttribute('aria-label', `${button.textContent} ${item.count} check-ins from ${removed}`);
+        button.addEventListener('click', () => restoreAttendanceBackup(current, item.batch_id, button, retry));
+      }
+      const status = item.restored_at ? ' · Restored' : '';
+      list.append(adminRow(`${item.count} saved check-in${item.count === 1 ? '' : 's'}${status}`,
+                           `${removed} · ${item.reason}`, button));
+    }
+    $('adminAttendanceHistoryNewer').disabled = response.page <= 1;
+    $('adminAttendanceHistoryOlder').disabled = !response.has_more;
+    pages.hidden = response.page <= 1 && !response.has_more;
+    adminMessage(message, notice || (response.items.length ? '' : 'No saved check-ins.'), notice ? 'success' : '');
+  } catch (error) {
+    if (isCurrent()) adminMessage(message, error.message, 'error');
+  }
+}
+
+async function restoreAttendanceBackup(current, batchId, button, retryOnly) {
+  if (state.adminDialog !== current || state.profile?.role !== 'admin' || state.adminAttendanceRestoreOperation) return;
+  const operation = {};
+  const message = 'adminAttendanceHistoryMessage';
+  state.adminAttendanceRestoreOperation = operation;
+  setAdminDialogBusy(current.dialog.id, true);
+  button.disabled = true;
+  adminMessage(message, 'Restoring check-ins…');
+  try {
+    const result = await api(attendanceRestorePath, {method:'POST', data:{batch_id:batchId}, retryOnly});
+    if (state.adminDialog !== current || state.adminAttendanceRestoreOperation !== operation) return;
+    const notice = `Restored ${result.restored} check-in${result.restored === 1 ? '' : 's'}.`
+      + (result.skipped ? ` Skipped ${result.skipped}.` : '');
+    focusAdminDialog(current.dialog);
+    await loadAttendanceResetHistory(current, current.historyPage, notice);
+    refreshAdmin().catch(() => {}); refreshStats().catch(() => {});
+  } catch (error) {
+    if (state.adminDialog === current && state.adminAttendanceRestoreOperation === operation) {
+      adminMessage(message, error.message, 'error');
+      button.disabled = false; button.focus();
+    }
+  } finally {
+    if (state.adminAttendanceRestoreOperation === operation) {
+      state.adminAttendanceRestoreOperation = null;
+      setAdminDialogBusy(current.dialog.id, false);
+    }
+  }
 }
 
 async function refreshAdmin() {
@@ -713,7 +809,8 @@ async function removeAdminRecords(event, kind) {
     form.reset();
     if (attendance) updateAttendanceScope();
     const noun = attendance ? 'check-in' : 'winner record';
-    adminMessage(messageId, `${result.removed} ${noun}${result.removed === 1 ? '' : 's'} removed.`, 'success');
+    const saved = attendance && data.scope === 'all' && result.batch_id ? ' Backup saved in Check-in history.' : '';
+    adminMessage(messageId, `${result.removed} ${noun}${result.removed === 1 ? '' : 's'} removed.${saved}`, 'success');
     refreshAdmin().catch(() => {}); refreshStats().catch(() => {});
   } catch (error) { if (current()) adminMessage(messageId, error.message, 'error'); }
   finally {
@@ -1209,6 +1306,57 @@ function showCheckinFeedback(workspace) {
   }, 900);
 }
 
+const emergencyContactFields = ['name', 'relationship', 'phone'];
+
+function canViewEmergencyContact() {
+  return ['admin', 'staff', 'checkin_staff'].includes(state.profile?.role);
+}
+
+function clearEmergencyContact(workspace) {
+  workspace.emergencyContactRequest?.abort?.();
+  workspace.emergencyContactRequest = null;
+  const section = workspace.modal?.querySelector('.modal-emergency-contact');
+  if (!section) return;
+  section.hidden = true;
+  section.querySelector('dl').hidden = true;
+  section.querySelector('.modal-emergency-status').textContent = '';
+  for (const field of emergencyContactFields) {
+    section.querySelector(`.modal-emergency-${field}`).textContent = '';
+  }
+  return section;
+}
+
+async function showEmergencyContact(workspace, person) {
+  const section = clearEmergencyContact(workspace);
+  if (!section || !canViewEmergencyContact() || !/^[0-9]{7}$/.test(person?.employee_id || '')) return;
+  const request = typeof AbortController === 'function' ? new AbortController() : {};
+  workspace.emergencyContactRequest = request;
+  const status = section.querySelector('.modal-emergency-status');
+  status.textContent = 'Loading emergency contact…';
+  section.hidden = false;
+  try {
+    const response = await fetch(`/api/employees/emergency-contact?employee_id=${person.employee_id}`, {
+      cache:'no-store', credentials:'same-origin', signal:request.signal,
+    });
+    if (!response.ok) throw new Error('Emergency contact request failed.');
+    const {contact} = await response.json();
+    if (workspace.emergencyContactRequest !== request || !canViewEmergencyContact()) return;
+    if (!contact) {
+      status.textContent = 'No emergency contact on file.';
+      return;
+    }
+    for (const field of emergencyContactFields) {
+      section.querySelector(`.modal-emergency-${field}`).textContent = contact[field] || 'N/A';
+    }
+    section.querySelector('dl').hidden = false;
+    status.textContent = '';
+  } catch (_) {
+    if (workspace.emergencyContactRequest === request) status.textContent = 'Emergency contact unavailable.';
+  } finally {
+    if (workspace.emergencyContactRequest === request) workspace.emergencyContactRequest = null;
+  }
+}
+
 function showCheckinDialog(workspace, kind, person=null, note='', title='') {
   clearCheckinFeedback(workspace);
   const modal = workspace.modal;
@@ -1226,6 +1374,19 @@ function showCheckinDialog(workspace, kind, person=null, note='', title='') {
   const department = modal.querySelector('.modal-department');
   department.textContent = person?.department || 'No department';
   department.hidden = !person;
+  const eventDetails = person?.extra?.event_details;
+  const savedShift = person?.extra?.shift || person?.extra?.mapped?.shift;
+  const fields = {
+    shift:eventDetails?.shift ?? savedShift,
+    'car-route':eventDetails?.car_route,
+    'vehicle-registration':eventDetails?.vehicle_registration,
+    'pickup-point':eventDetails?.pickup_point,
+  };
+  for (const [field, raw] of Object.entries(fields)) {
+    const value = typeof raw === 'string' ? raw.trim() : '';
+    modal.querySelector(`.modal-${field}-value`).textContent = value && value !== '#N/A' ? value : 'N/A';
+  }
+  modal.querySelector('.modal-event-details').hidden = !person;
   modal.querySelector('.employee-detail-meta').hidden = !person;
   const noteField = modal.querySelector('.modal-note');
   noteField.textContent = note;
@@ -1269,10 +1430,12 @@ function showCheckinDialog(workspace, kind, person=null, note='', title='') {
   workspace.popupEntrance = workspace.popupEntrance === 'a' ? 'b' : 'a';
   workspace.popup?.setAttribute?.('data-entrance', workspace.popupEntrance);
   workspace.popupScrim?.setAttribute?.('data-entrance', workspace.popupEntrance);
+  void showEmergencyContact(workspace, kind === 'found' || kind === 'checked' ? person : null);
   (kind === 'found' ? workspace.modalSubmit : workspace.modalCancel).focus();
 }
 
 function resetWorkspace(workspace, focus=true) {
+  clearEmergencyContact(workspace);
   clearCheckinFeedback(workspace);
   window.clearTimeout(workspace.nextScanTimer);
   workspace.nextScanTimer = null;

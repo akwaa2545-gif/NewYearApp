@@ -108,6 +108,102 @@ class BusinessRulesTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT COUNT(*) FROM event_checkins').fetchone()[0], 0)
             self.assertEqual(db.execute('SELECT COUNT(checked_in_at) FROM employees').fetchone()[0], 0)
 
+    def test_full_reset_history_restores_original_checkins_and_keeps_newer_attendance(self):
+        app.import_employees([('RST1', 'First Employee', 'IT'), ('RST2', 'Second Employee', 'IT'),
+                              ('RST3', 'Legacy Employee', 'IT')], 'test')
+        original = '2026-12-03T01:00:00+00:00'
+        lost_at = '2026-12-03T01:10:00+00:00'
+        later = '2026-12-03T02:00:00+00:00'
+        with app.db_connection() as db:
+            tokens = {row['employee_id']: row['qr_token'] for row in db.execute(
+                'SELECT employee_id,qr_token FROM employees')}
+            db.execute('UPDATE employees SET checked_in_at=? WHERE employee_id=?', (original, 'RST3'))
+            db.commit()
+        with patch.object(app, 'now', return_value=original):
+            app.scan_action(tokens['RST1'], 'checkin', 'initial-staff')
+            app.scan_action(tokens['RST2'], 'checkin', 'initial-staff')
+        with patch.object(app, 'now', return_value=lost_at):
+            app.mark_checked_in_wristband_lost('RST1', 'correction-staff')
+        reset = app.remove_attendance({'scope':'all', 'confirmation':'RESET ALL',
+                                       'reason':'Test reset', 'expected_count':3}, 'admin')
+        history = app.attendance_reset_history(1)
+        self.assertEqual(history['items'][0]['batch_id'], reset['batch_id'])
+        self.assertEqual(history['items'][0]['count'], 3)
+        self.assertEqual(history['items'][0]['reason'], 'Test reset')
+        self.assertIsNone(history['items'][0]['restored_at'])
+        with patch.object(app, 'now', return_value=later):
+            app.scan_action(tokens['RST2'], 'checkin', 'new-staff', 'unreadable')
+        data = {'batch_id':reset['batch_id']}
+        self.assertEqual(app.restore_attendance(data, 'admin'), {'restored':2, 'skipped':1})
+        self.assertEqual(app.restore_attendance(data, 'admin'), {'restored':2, 'skipped':1, 'already_restored':True})
+        self.assertIsNotNone(app.attendance_reset_history(1)['items'][0]['restored_at'])
+        with app.db_connection() as db:
+            rows = db.execute('''SELECT e.employee_id,e.checked_in_at,c.staff_username,x.reason,
+                                     x.recorded_by,x.recorded_at
+                FROM employees e LEFT JOIN event_checkins c ON c.employee_id=e.id
+                LEFT JOIN checkin_wristband_exceptions x ON x.employee_id=e.id ORDER BY e.employee_id''')
+            self.assertEqual([tuple(row) for row in rows], [
+                ('RST1', original, 'initial-staff', 'lost', 'correction-staff', lost_at),
+                ('RST2', later, 'new-staff', 'unreadable', 'new-staff', later),
+                ('RST3', original, 'admin', None, None, None),
+            ])
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM attendance_removals').fetchone()[0], 3)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM event_log WHERE action='checkin'").fetchone()[0], 3)
+
+    def test_restore_rolls_back_and_keeps_a_newer_single_removal(self):
+        app.import_employees([('RS11', 'First Employee', 'IT'), ('RS12', 'Second Employee', 'IT')], 'test')
+        with app.db_connection() as db:
+            tokens = [row['qr_token'] for row in db.execute('SELECT qr_token FROM employees ORDER BY employee_id')]
+        for token in tokens:
+            app.scan_action(token, 'checkin', 'staff')
+        saved = app.remove_attendance({'scope':'all', 'confirmation':'RESET ALL',
+                                       'reason':'Test reset', 'expected_count':2}, 'admin')
+        app.scan_action(tokens[0], 'checkin', 'staff')
+        single = app.remove_attendance({'scope':'one', 'confirmation':'REMOVE', 'employee_id':'RS11',
+                                         'reason':'Later correction', 'expected_count':1}, 'admin')
+        self.assertEqual([item['batch_id'] for item in app.attendance_reset_history(1)['items']],
+                         [saved['batch_id']])
+        with self.assertRaisesRegex(ValueError, 'backup not found'):
+            app.restore_attendance({'batch_id':single['batch_id']}, 'admin')
+        data = {'batch_id':saved['batch_id']}
+        with patch.object(app, 'audit', side_effect=RuntimeError('test audit failure')):
+            with self.assertRaisesRegex(RuntimeError, 'test audit failure'):
+                app.restore_attendance(data, 'admin')
+        with app.db_connection() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM event_checkins').fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT COUNT(checked_in_at) FROM employees').fetchone()[0], 0)
+        self.assertIsNone(app.attendance_reset_history(1)['items'][0]['restored_at'])
+        self.assertEqual(app.restore_attendance(data, 'admin'), {'restored':1, 'skipped':1})
+        with app.db_connection() as db:
+            restored = db.execute('SELECT employee_id FROM employees WHERE checked_in_at IS NOT NULL').fetchone()
+            self.assertEqual(restored[0], 'RS12')
+
+    def test_restore_chunks_reinsertions_on_hosted_sqlite(self):
+        from contextlib import contextmanager
+        import sqlite3
+        from cloudflare.sqlite_adapter import SQLiteConnection, TransactionState
+        from tests.test_cloudflare_sqlite_adapter import FakeSQL
+
+        sql = FakeSQL()
+        self.addCleanup(sql.database.close)
+        state = TransactionState()
+
+        @contextmanager
+        def connection():
+            db = SQLiteConnection(sql, transaction_state=state)
+            db.row_factory = sqlite3.Row
+            yield db
+
+        with patch.object(app, 'db_connection', connection):
+            app.init_db()
+            app.import_employees([(f'RS{i:02d}', f'Test Person {i}', 'IT') for i in range(17)], 'test')
+            app.checkin_all_employees({}, 'admin')
+            saved = app.remove_attendance({'scope':'all', 'confirmation':'RESET ALL',
+                                           'reason':'Test hosted restore', 'expected_count':17}, 'admin')
+            self.assertEqual(app.restore_attendance({'batch_id':saved['batch_id']}, 'admin'),
+                             {'restored':17, 'skipped':0})
+            self.assertLessEqual(max(sql.parameter_counts), 100)
+
     def test_attendance_removal_requires_confirmation_and_preserves_history(self):
         app.import_employees([('E901', 'Test One', 'IT'), ('E902', 'Test Two', 'IT')], 'test')
         with app.db_connection() as db:
@@ -1105,6 +1201,10 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 403)
         status, _, _ = self.request(admin, '/api/admin/attendance/remove', payload)
         self.assertEqual(status, 403)
+        self.assertEqual(self.request(self.session(), '/api/admin/attendance/history')[0], 401)
+        self.assertEqual(self.request(staff, '/api/admin/attendance/history')[0], 403)
+        self.assertEqual(self.request(staff, '/api/admin/attendance/restore', {'batch_id':'missing'}, staff_login['csrf'])[0], 403)
+        self.assertEqual(self.request(admin, '/api/admin/attendance/restore', {'batch_id':'missing'})[0], 403)
         status, _, _ = self.request(staff, '/api/logout', {}, staff_login['csrf'])
         self.assertEqual(status, 200)
         status, activity, _ = self.request(admin, '/api/admin/activity')

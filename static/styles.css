@@ -196,6 +196,9 @@ input,select,textarea{width:100%;border:1px solid #d8dee9;border-radius:0;backgr
 .admin-dialog .form-message{margin:16px 0 0;overflow-wrap:anywhere}
 .admin-dialog .form-message:empty{display:none}
 .admin-dialog-count{margin:0 0 20px;color:var(--muted)}
+.attendance-backup-list .admin-row > div{min-width:0;overflow-wrap:anywhere}
+.attendance-backup-list .admin-row > button{flex:none}
+.attendance-backup-pages{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .admin-dialog [aria-disabled="true"]{cursor:progress}
 .admin-dialog.popup-fallback{position:fixed;top:50%;left:50%;z-index:10010;margin:0;transform:translate(-50%,-50%)}
 .admin-dialog-scrim{position:fixed;inset:0;z-index:10000;background:rgba(20,24,29,.65)}
@@ -503,6 +506,15 @@ input,select,textarea{width:100%;border:1px solid #d8dee9;border-radius:0;backgr
 #checkinWorkspace .employee-popup .employee-detail-meta{display:grid;grid-template-columns:1fr;min-height:0;gap:8px;margin:0;padding:0;border:0}
 #checkinWorkspace .employee-popup .employee-detail-meta .modal-id{margin:0;color:var(--ink);font-size:22px;line-height:1.35;font-weight:800;font-variant-numeric:tabular-nums}
 #checkinWorkspace .employee-popup .employee-detail-meta .modal-department{margin:0;color:var(--muted);font-size:16px;line-height:1.4}
+.modal-event-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:16px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+:is(.modal-event-details,.modal-emergency-details) dt{color:var(--muted);font-size:13px;line-height:1.35}
+:is(.modal-event-details,.modal-emergency-details) dd{margin:2px 0 0;color:var(--ink);font-size:15px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+.modal-emergency-contact{margin:16px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+.modal-emergency-contact h3{margin:0 0 8px;font-size:15px}
+.modal-emergency-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
+.modal-emergency-details div:first-child{grid-column:1/-1}
+.modal-emergency-status{margin:0;color:var(--muted);font-size:14px}
+.modal-emergency-status:empty{display:none}
 #checkinWorkspace .employee-popup .modal-note{margin:14px 0 0;padding:12px;border-radius:0;font-size:14px;line-height:1.45}
 #checkinWorkspace .employee-popup .checkin-controls{display:block;min-height:0;margin-top:20px;padding:0}
 #checkinWorkspace .employee-popup .checkin-controls-live{display:block;min-height:0}

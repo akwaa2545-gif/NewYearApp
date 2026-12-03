@@ -3,6 +3,7 @@ import http.cookiejar
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import secrets
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
@@ -219,6 +220,128 @@ class ManualEmployeeAPITests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(result['person']['name'], 'Test Employee')
         self.assertIsNone(result['person']['checked_in_at'])
+
+    def test_event_details_update_is_admin_only_and_visible_during_staff_lookup(self):
+        path = '/api/admin/employees/event-details'
+        payload = {'employees': [
+            {'employee_id': '7654321', 'shift': ' B ', 'car_route': '????',
+             'vehicle_registration': '30-1234', 'pickup_point': '#N/A'},
+            {'employee_id': '7654322', 'shift': 'Day'},
+        ]}
+        staff, admin = self.session(), self.session()
+        _, staff_profile = self.request(staff, '/api/login', {'password': 'test-staff'})
+        _, admin_profile = self.request(admin, '/api/login', {'password': 'test-admin'})
+        self.assertEqual(self.request(staff, path, payload, staff_profile['csrf'])[0], 403)
+        self.assertEqual(self.request(admin, path, payload)[0], 403)
+        self.assertEqual(self.request(admin, '/api/admin/employees', new_employee(employee_id='7654321'),
+                                      admin_profile['csrf'])[0], 201)
+        status, result = self.request(admin, path, payload, admin_profile['csrf'])
+        self.assertEqual(status, 200)
+        self.assertEqual(result, {'updated': 1, 'unchanged': 0, 'missing': 1})
+        self.assertEqual(self.request(admin, path, payload, admin_profile['csrf'])[1],
+                         {'updated': 0, 'unchanged': 1, 'missing': 1})
+        _, found = self.request(staff, '/api/lookup', {'employee_id': '7654321'}, staff_profile['csrf'])
+        self.assertEqual(found['person']['name'], 'Test Employee')
+        self.assertEqual(found['person']['department'], 'IT')
+        self.assertEqual(found['person']['extra']['position'], 'ENGINEER')
+        self.assertIsNone(found['person']['checked_in_at'])
+        self.assertEqual(found['person']['extra']['event_details'], {
+            'shift': 'B', 'car_route': 'N/A', 'vehicle_registration': '30-1234', 'pickup_point': 'N/A',
+        })
+        self.assertEqual(self.request(staff, '/api/lookup', {'employee_id': '7654322'}, staff_profile['csrf'])[0], 404)
+        payload['employees'][0]['emergency_phone'] = '0000000000'
+        self.assertEqual(self.request(admin, path, payload, admin_profile['csrf'])[0], 400)
+
+    def test_emergency_contact_is_available_to_scanners_with_an_automatic_session(self):
+        route = '/api/employees/emergency-contact'
+        path = route + '?employee_id=7654323'
+        contact = {'name': 'Sample Contact', 'relationship': 'Parent', 'phone': '0800000000'}
+        admin, staff, public_staff = self.session(), self.session(), self.session()
+        _, admin_profile = self.request(admin, '/api/login', {'password': 'test-admin'})
+        _, staff_profile = self.request(staff, '/api/login', {'password': 'test-staff'})
+        with patch.dict('os.environ', {'PARTY_OPEN_STAFF': '1'}):
+            status, public_profile = self.request(public_staff, '/api/staff-session', {})
+        self.assertEqual(status, 200)
+        accounts = {}
+        for role in ('checkin_staff', 'verification_staff', 'lucky_draw_operator'):
+            username = 'contact-' + role.replace('_', '-')
+            password = secrets.token_urlsafe(24)
+            app.create_user({'username': username, 'display_name': 'Sample Account',
+                             'role': role, 'password': password}, 'test.admin')
+            client = self.session()
+            status, profile = self.request(client, '/api/login', {'username': username, 'password': password})
+            self.assertEqual(status, 200)
+            accounts[role] = (client, profile)
+
+        def get(client, relative_path):
+            try:
+                response = client.open(self.base + relative_path, timeout=5)
+            except HTTPError as error:
+                response = error
+            with response:
+                return response.code, json.loads(response.read()), response.headers.get('Cache-Control')
+
+        self.assertEqual(get(admin, path)[:2], (200, {'contact': None}))
+        self.assertEqual(self.request(admin, '/api/admin/employees', new_employee(employee_id='7654323'),
+                                      admin_profile['csrf'])[0], 201)
+        with app.db_connection() as db:
+            db.execute('''CREATE TABLE employee_emergency_contacts (
+                employee_id TEXT PRIMARY KEY, name TEXT, relationship TEXT, phone TEXT)''')
+            db.execute('INSERT INTO employee_emergency_contacts VALUES (?,?,?,?)',
+                       ('7654323', *contact.values()))
+            db.execute('INSERT INTO employee_emergency_contacts VALUES (?,?,?,?)',
+                       ('7654324', *contact.values()))
+
+        for client, expected in ((self.session(), 401), (accounts['verification_staff'][0], 403),
+                                 (accounts['lucky_draw_operator'][0], 403)):
+            code, result, cache = get(client, path)
+            self.assertEqual(code, expected)
+            self.assertNotIn('contact', result)
+            self.assertEqual(cache, 'no-store')
+        checkin, checkin_profile = accounts['checkin_staff']
+        for client in (admin, checkin, staff, public_staff):
+            self.assertEqual(get(client, path), (200, {'contact': contact}, 'no-store'))
+        self.assertEqual(get(public_staff, route + '?employee_id=7654324')[:2], (200, {'contact': None}))
+        invalid_queries = ('', '?employee_id=123', '?employee_id=7654323&employee_id=7654324',
+                           '?employee_id=%D9%A7765432', '?employee_id=7654323&other=')
+        for query in invalid_queries:
+            with self.subTest(query=query):
+                self.assertEqual(get(public_staff, route + query)[0], 400)
+        for client, profile in ((staff, staff_profile), (admin, admin_profile), (checkin, checkin_profile),
+                                (public_staff, public_profile)):
+            code, result = self.request(client, '/api/lookup', {'employee_id': '7654323'}, profile['csrf'])
+            self.assertEqual(code, 200)
+            self.assertNotIn('contact', result['person'])
+            self.assertNotIn(contact['phone'], json.dumps(result))
+        self.assertEqual(self.request(checkin, '/api/logout', {}, checkin_profile['csrf'])[0], 200)
+        self.assertEqual(get(checkin, path)[0], 401)
+
+    def test_open_staff_contact_session_ends_on_logout(self):
+        path = '/api/employees/emergency-contact?employee_id=0000001'
+        jar = http.cookiejar.CookieJar()
+        client = build_opener(HTTPCookieProcessor(jar))
+
+        def get(relative_path, headers=None):
+            request = Request(self.base + relative_path, headers=headers or {})
+            try:
+                response = client.open(request, timeout=5)
+            except HTTPError as error:
+                response = error
+            with response:
+                return response.code, json.loads(response.read())
+
+        with patch.dict('os.environ', {'PARTY_OPEN_STAFF': '1'}):
+            status, public = self.request(client, '/api/staff-session', {})
+        self.assertEqual(status, 200)
+        self.assertEqual(public['role'], 'staff')
+        self.assertEqual(get('/api/me')[1]['role'], 'staff')
+        self.assertEqual(get(path), (200, {'contact': None}))
+
+        cookie = next(item for item in jar if item.name == 'party_session')
+        self.assertEqual(self.request(client, '/api/logout', {}, public['csrf'])[0], 200)
+        previous_cookie = {'Cookie': f'{cookie.name}={cookie.value}'}
+        self.assertFalse(get('/api/me', previous_cookie)[1]['authenticated'])
+        self.assertEqual(get(path, previous_cookie)[0], 401)
 
 
 if __name__ == '__main__':

@@ -127,7 +127,9 @@ test('employee popups show portraits for found/manual checked employees and rese
   for (const key of ['modal','modalMessage','modalReasonLabel','modalReasonSelect','modalDetail',
     'modalDetailLabel','modalSubmit','modalCancel','controlLive','empty','result','codeInput',
     'idInput','mobileActions','mobileClear','mobileSubmit','confirm','message','outcome']) workspace[key] = node();
-  const person = {employee_id:'1001519', name:'Alice Example'};
+  const person = {employee_id:'1001519', name:'Alice Example', extra:{event_details:{
+    shift:'A', car_route:'Route 2', vehicle_registration:'30-1234', pickup_point:'Main gate',
+  }}};
   const context = vm.createContext({workspace, person, window:{clearTimeout() {}, EventDeskPortrait:{
     show:(root, employee) => calls.push({action:'show', root, employee}),
     reset:root => calls.push({action:'reset', root}),
@@ -135,12 +137,73 @@ test('employee popups show portraits for found/manual checked employees and rese
   const app = fs.readFileSync('static/app.js', 'utf8').replace(/\ninitialize\(\);\s*$/, '\n');
   vm.runInContext(app, context);
   vm.runInContext("showCheckinDialog(workspace, 'found', person);", context);
+  assert.equal(fields.get('.modal-shift-value')?.textContent, 'A');
+  assert.equal(fields.get('.modal-car-route-value')?.textContent, 'Route 2');
+  assert.equal(fields.get('.modal-vehicle-registration-value')?.textContent, '30-1234');
+  assert.equal(fields.get('.modal-pickup-point-value')?.textContent, 'Main gate');
+  assert.equal(fields.get('.modal-event-details')?.hidden, false);
+  context.person = {...person, extra:{mapped:{shift:'Day'}}};
   vm.runInContext("showCheckinDialog(workspace, 'checked', person);", context);
+  assert.equal(fields.get('.modal-shift-value')?.textContent, 'Day');
+  context.person = {...person, extra:{}};
+  vm.runInContext("showCheckinDialog(workspace, 'checked', person);", context);
+  assert.equal(fields.get('.modal-shift-value')?.textContent, 'N/A');
   vm.runInContext("showCheckinDialog(workspace, 'notfound');", context);
+  assert.equal(fields.get('.modal-event-details')?.hidden, true);
   vm.runInContext('resetWorkspace(workspace, false);', context);
   assert.equal(calls[0].employee, person);
-  assert.equal(calls[1].employee, person);
-  assert.equal(calls[2].employee, null);
-  assert.equal(calls[3].action, 'reset');
-  assert.equal(calls[3].root, calls[0].root);
+  assert.equal(calls[1].employee.extra.mapped.shift, 'Day');
+  assert.equal(calls[2].employee.employee_id, person.employee_id);
+  assert.equal(calls[3].employee, null);
+  assert.equal(calls[4].action, 'reset');
+  assert.equal(calls[4].root, calls[0].root);
+});
+
+test('emergency contacts load for automatic scanner sessions and clear when scanning another employee', async () => {
+  const fields = new Map();
+  const section = {hidden:true, querySelector(selector) {
+    if (!fields.has(selector)) fields.set(selector, {hidden:false,textContent:''});
+    return fields.get(selector);
+  }};
+  const requests = [];
+  const workspace = {modal:{querySelector:() => section}};
+  const context = vm.createContext({workspace, window:{}, AbortController,
+    fetch:(url, options) => new Promise(resolve => requests.push({url, options, resolve})),
+  });
+  const app = fs.readFileSync('static/app.js', 'utf8').replace(/\ninitialize\(\);\s*$/, '\n');
+  vm.runInContext(app, context);
+  const load = (role, employeeId) => vm.runInContext(
+    `state.profile = {role:${JSON.stringify(role)}}; showEmergencyContact(workspace, {employee_id:${JSON.stringify(employeeId)}});`, context);
+  const respond = (index, contact, ok=true) => requests[index].resolve({ok,json:async () => ({contact})});
+  const data = {name:'<b>Sample contact</b>',relationship:'Parent',phone:'0812345678'};
+
+  await load('verification_staff', '1000001');
+  assert.equal(requests.length, 0);
+  assert.equal(section.hidden, true);
+  const first = load('staff', '1000001');
+  assert.equal(requests.length, 1);
+  const second = load('staff', '1000002');
+  assert.equal(requests[0].options.signal.aborted, true);
+  assert.equal(requests[1].url, '/api/employees/emergency-contact?employee_id=1000002');
+  assert.equal(requests[1].options.cache, 'no-store');
+  respond(1, data);
+  await second;
+  respond(0, {name:'Old employee contact'});
+  await first;
+  assert.equal(section.hidden, false);
+  assert.equal(fields.get('dl').hidden, false);
+  assert.equal(fields.get('.modal-emergency-name').textContent, data.name);
+  assert.equal(fields.get('.modal-emergency-phone').textContent, data.phone);
+  vm.runInContext('clearEmergencyContact(workspace);', context);
+  assert.equal(section.hidden, true);
+  assert.equal(fields.get('.modal-emergency-phone').textContent, '');
+  const third = load('checkin_staff', '1000003');
+  respond(2, null);
+  await third;
+  assert.equal(fields.get('.modal-emergency-status').textContent, 'No emergency contact on file.');
+  const fourth = load('admin', '1000004');
+  respond(3, null, false);
+  await fourth;
+  assert.equal(fields.get('.modal-emergency-status').textContent, 'Emergency contact unavailable.');
+  assert.equal(fields.get('dl').hidden, true);
 });

@@ -1,6 +1,7 @@
 """Portable compiler checks; real SQL behavior is covered in the native suite."""
 import sqlite3
 import unittest
+from unittest.mock import Mock
 
 try:
     from eventdesk_storage.compiler import compile_sql
@@ -9,6 +10,12 @@ except ModuleNotFoundError as error:
         raise
     compile_sql = None
 from eventdesk_storage.schema import TABLES, validate_schema
+try:
+    from eventdesk_storage.connection import SqlServerConnection
+except ModuleNotFoundError as error:
+    if error.name not in ('pyodbc', 'sqlglot'):
+        raise
+    SqlServerConnection = None
 
 
 @unittest.skipUnless(compile_sql, 'Install the optional SQL Server backend dependencies.')
@@ -153,6 +160,34 @@ class SqlServerCompilerTests(unittest.TestCase):
         self.assertIn('_eventdesk_projector_images', TABLES)
         self.assertEqual(TABLES['employees']['primary_key'], ('id',))
         self.assertNotIn('EventOperationReceipt', TABLES)
+        self.assertNotIn('employee_emergency_contacts', TABLES)
+
+
+@unittest.skipUnless(SqlServerConnection, 'Install the optional SQL Server backend dependencies.')
+class SqlServerPrivateContactTests(unittest.TestCase):
+    def setUp(self):
+        raw = Mock(autocommit=True)
+        self.cursor = raw.cursor.return_value
+        self.cursor.execute.return_value = self.cursor
+        self.connection = SqlServerConnection(schema='event_test', raw_connection=raw)
+
+    def test_private_contact_read_checks_optional_table_and_binds_exact_employee_id(self):
+        contact = ('Sample Contact', 'Parent', '0800000000')
+        self.cursor.fetchone.side_effect = [(42,), contact]
+        self.assertEqual(self.connection.read_employee_emergency_contact('0000123'), contact)
+        discovered, selected = self.cursor.execute.call_args_list
+        self.assertEqual(discovered.args, ("SELECT OBJECT_ID(?, N'U')", ('[event_test].[employee_emergency_contacts]',)))
+        query, arguments = selected.args
+        self.assertIn('JOIN [event_test].[employees]', query)
+        self.assertIn('WHERE c.[employee_id]=?', query)
+        self.assertEqual(arguments, ('0000123',))
+        self.cursor.close.assert_called_once()
+
+    def test_unprovisioned_contact_table_returns_no_data(self):
+        self.cursor.fetchone.return_value = (None,)
+        self.assertIsNone(self.connection.read_employee_emergency_contact('0000123'))
+        self.cursor.execute.assert_called_once()
+        self.cursor.close.assert_called_once()
 
 
 if __name__ == '__main__':

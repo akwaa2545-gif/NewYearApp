@@ -79,6 +79,24 @@ class SqlServerConnection:
     def _cursor(self, rows=(), columns=(), **kwargs):
         return Cursor(rows, columns, row_factory=self.row_factory, **kwargs)
 
+    def read_employee_emergency_contact(self, employee_id):
+        """Read separately provisioned contact data outside the replica catalog."""
+        contact_table = f'[{self.schema}].[employee_emergency_contacts]'
+        employee_table = f'[{self.schema}].[employees]'
+        cursor = self.raw.cursor()
+        try:
+            present = cursor.execute("SELECT OBJECT_ID(?, N'U')", (contact_table,)).fetchone()
+            if not present or present[0] is None:
+                return None
+            row = cursor.execute(f'''SELECT c.[name],c.[relationship],c.[phone]
+                FROM {contact_table} c JOIN {employee_table} e ON e.[employee_id]=c.[employee_id]
+                WHERE c.[employee_id]=?''', (employee_id,)).fetchone()
+            return tuple(row) if row else None
+        except pyodbc.Error as error:
+            raise sqlite3.OperationalError('Emergency contact query failed.') from error
+        finally:
+            cursor.close()
+
     def _pragma(self, sql):
         match = re.fullmatch(r'\s*PRAGMA\s+table_info\(\s*([A-Za-z_]\w*)\s*\)\s*;?\s*', sql, re.I)
         if match:

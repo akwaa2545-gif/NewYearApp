@@ -15,8 +15,11 @@ POST_PATHS = frozenset('/api/' + name for name in (
     'staff-session', 'login', 'logout', 'lookup', 'scan/checkin', 'draw',
     'projector/state', 'winners/reroll', 'checkin/wristband-lost', 'scan/verify',
     'rewards/reorder', 'winners/remove', 'winners/history/clear', 'admin/attendance/checkin-all',
+    'admin/employees/event-details',
+    'admin/attendance/restore',
 ))
 IMAGE_PATHS = frozenset(('/api/rewards/image', '/api/projector/prize-image'))
+EMERGENCY_CONTACT_PATH = '/api/employees/emergency-contact'
 FALLBACK_POSTS = frozenset(('/api/staff-session', '/api/login', '/api/lookup', '/api/scan/checkin'))
 FALLBACK_STAMP = 'X-EventDesk-Fallback-Stamp'
 FALLBACK_PROOF = 'X-EventDesk-Fallback-Proof'
@@ -40,7 +43,8 @@ def eligible_operation(request):
     if request.method == 'POST':
         return parts.path in POST_PATHS and not parts.query
     photo = re.fullmatch(r'/api/employee-photo/[0-9]{7}', parts.path)
-    return parts.path in DIRECT_PATHS | IMAGE_PATHS or bool(photo and not parts.query)
+    return (parts.path == EMERGENCY_CONTACT_PATH or parts.path in DIRECT_PATHS | IMAGE_PATHS
+            or bool(photo and not parts.query))
 
 
 def _secret_bytes(secret):
@@ -131,20 +135,26 @@ class DirectAPIProxy(OnlineReadProxy):
             self.coordinator_at = self.clock() + QUOTA_COOLDOWN_SECONDS
 
     async def handle(self, envelope, transport, fallback, make_response, schedule=None, maintain=None):
+        private_contact = envelope['path'].split('?', 1)[0] == EMERGENCY_CONTACT_PATH
         if self.clock() < self.unavailable_until:
             return await self._unavailable(envelope, fallback, make_response)
         try:
             value = await transport('request', envelope)
             result = self._confirmed(envelope, value, make_response)
         except PrimaryUnavailable:
-            self.unavailable_until = self.clock() + OUTAGE_SECONDS
+            if not private_contact:
+                self.unavailable_until = self.clock() + OUTAGE_SECONDS
             return await self._unavailable(envelope, fallback, make_response)
+        if private_contact:
+            return result
         self.unavailable_until = 0
         if maintain is not None:
             self._schedule(envelope, value['revision'], schedule, maintain)
         return result
 
     async def _unavailable(self, envelope, fallback, make_response):
+        if envelope['path'].split('?', 1)[0] == EMERGENCY_CONTACT_PATH:
+            return make_response(_failure('Emergency contact unavailable.'))
         if envelope['method'] == 'GET' or envelope['path'] in FALLBACK_POSTS:
             try:
                 result = await fallback(envelope)

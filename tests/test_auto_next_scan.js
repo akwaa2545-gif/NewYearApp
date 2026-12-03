@@ -22,6 +22,7 @@ function scannerFixture(respond) {
     if (!fields.has(selector)) fields.set(selector, node());
     return fields.get(selector);
   };
+  fields.set('.modal-emergency-contact', {...node(),querySelector:field});
   class Scanner {
     static async getCameras() { return [{id: 'rear', label: 'rear'}]; }
     async start(_id, _options, callback) { this.isScanning = true; onScan = callback; }

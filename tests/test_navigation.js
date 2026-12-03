@@ -5,8 +5,9 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync('static/app.js', 'utf8').replace(/\ninitialize\(\);\s*$/, '\n');
 
-function appAt(hash, authenticated = true) {
+function appAt(hash, authenticated = true, role = 'admin') {
   const elements = new Map();
+  const requests = [];
   const element = id => {
     if (!elements.has(id)) {
       const classes = new Set();
@@ -28,7 +29,7 @@ function appAt(hash, authenticated = true) {
   const adminCard = element('admin-card');
   adminCard.dataset.roles = 'admin';
   element('appView').hidden = true;
-  const profile = {authenticated: true, role: 'admin', csrf: 'test-csrf', display_name: 'Administrator'};
+  const profile = {authenticated: true, role, csrf: 'test-csrf', display_name: 'Operator'};
   const document = {
     body: {dataset: {}},
     getElementById: element,
@@ -38,7 +39,8 @@ function appAt(hash, authenticated = true) {
     document, profile, location: {hash},
     history: {replaceState(_state, _title, nextHash) { context.location.hash = nextHash; }},
     window: {scrollTo() {}}, console,
-    fetch: async path => {
+    fetch: async (path, options) => {
+      requests.push({path,body:options.body && JSON.parse(options.body)});
       const payloads = {
         '/api/login': profile,
         '/api/me': typeof authenticated === 'object' ? authenticated : authenticated ? profile : {authenticated: false, role: null},
@@ -52,7 +54,7 @@ function appAt(hash, authenticated = true) {
     },
   });
   vm.runInContext(source, context);
-  return {context, document, element, scanCard, adminCard};
+  return {context, document, element, scanCard, adminCard, requests};
 }
 
 test('restoring an admin session on the first-page URL keeps the home page', () => {
@@ -89,6 +91,16 @@ test('explicit admin sign-in still opens Administration', async () => {
   assert.equal(document.body.dataset.view, 'admin');
   assert.equal(element('loginView').hidden, true);
   assert.equal(element('loginForm').resetCalled, true);
+});
+
+test('the automatic staff session opens Scan without a staff password form', () => {
+  const {context, document, element, adminCard, requests} = appAt('#/checkin', true, 'staff');
+  vm.runInContext('showApp(profile)', context);
+  assert.doesNotMatch(fs.readFileSync('static/index.html','utf8'), /checkinStaffLogin|Staff sign in/);
+  assert.equal(requests.some(request => request.path === '/api/login'), false);
+  assert.equal(document.body.dataset.view, 'checkin');
+  assert.equal(adminCard.hidden, true);
+  assert.equal(element('logoutButton').hidden, true);
 });
 
 test('sign-in without a retained session explains the cookie failure on the login page', async () => {

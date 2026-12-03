@@ -78,6 +78,7 @@ PRIZE_SEQUENCE_PATTERNS = (
     r'Samsung.*Mini LED.*Smart TV', r'Apple Watch Series 12',
 )
 EMPLOYEE_ID_WIDTH = 7
+EMPLOYEE_EVENT_DETAIL_FIELDS = frozenset(('shift', 'car_route', 'vehicle_registration', 'pickup_point'))
 PHOTO_MAX_BYTES = 256 * 1024
 PHOTO_PROXY_SLOTS = threading.BoundedSemaphore(4)
 PHOTO_RATE_LIMIT = 120
@@ -895,6 +896,22 @@ def employee_data(row):
     return result
 
 
+def employee_emergency_contact(employee_id):
+    with db_connection() as db:
+        native_reader = getattr(db, 'read_employee_emergency_contact', None)
+        if native_reader is not None:
+            row = native_reader(employee_id)
+        elif isinstance(db, sqlite3.Connection) and db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='employee_emergency_contacts'"
+        ).fetchone():
+            row = db.execute('''SELECT c.name,c.relationship,c.phone
+                FROM employee_emergency_contacts c JOIN employees e ON e.employee_id=c.employee_id
+                WHERE c.employee_id=?''', (employee_id,)).fetchone()
+        else:
+            row = None
+    return dict(zip(('name', 'relationship', 'phone'), row)) if row else None
+
+
 def find_employee_by_external_id(db, value, *, scan_details=False):
     """Find an ID exactly, then tolerate spreadsheet-trimmed leading zeroes.
 
@@ -1082,16 +1099,20 @@ def remove_attendance(payload, actor):
                 raise ValueError('Attendance changed. Refresh the count and review it again.')
             rows = db.execute('''SELECT e.id,e.employee_id,COALESCE(c.checked_in_at,e.checked_in_at) AS stamp,
                        c.wristband_id,c.staff_username,c.station,c.legacy_key,
-                       (SELECT x.reason FROM checkin_wristband_exceptions x WHERE x.employee_id=e.id) AS wristband_reason,
-                       (SELECT x.detail FROM checkin_wristband_exceptions x WHERE x.employee_id=e.id) AS wristband_detail
+                       x.reason AS wristband_reason,x.detail AS wristband_detail,
+                       x.recorded_by AS wristband_recorded_by,x.recorded_at AS wristband_recorded_at
                 FROM employees e LEFT JOIN event_checkins c ON c.employee_id=e.id
+                LEFT JOIN checkin_wristband_exceptions x ON x.employee_id=e.id
                 WHERE (e.checked_in_at IS NOT NULL OR c.employee_id IS NOT NULL)''' +
                 (' AND e.id=?' if employee else ''), (employee['id'],) if employee else ()).fetchall()
             if not rows:
                 raise ValueError('No matching check-in records to remove.')
             batch_id, removed_at = secrets.token_urlsafe(16), now()
             for row in rows:
-                details = {key: row[key] for key in ('wristband_id', 'staff_username', 'station', 'legacy_key', 'wristband_reason', 'wristband_detail')}
+                details = {key: row[key] for key in (
+                    'wristband_id', 'staff_username', 'station', 'legacy_key',
+                    'wristband_reason', 'wristband_detail', 'wristband_recorded_by', 'wristband_recorded_at',
+                )}
                 db.execute('''INSERT INTO attendance_removals
                     (batch_id,employee_id,checked_in_at,checkin_json,removed_by,reason,removed_at)
                     VALUES (?,?,?,?,?,?,?)''', (batch_id, row['id'], row['stamp'],
@@ -1103,6 +1124,97 @@ def remove_attendance(payload, actor):
                   {'scope': scope, 'count': len(rows), 'reason': reason})
             db.commit()
             return {'removed': len(rows), 'batch_id': batch_id}
+        except Exception:
+            db.rollback()
+            raise
+
+
+# The normal audit writer stores compact JSON. The scope filter works on SQL Server 2014.
+_ATTENDANCE_RESET_AUDITS = '''
+    SELECT a.entity_id AS batch_id,a.actor AS removed_by,a.occurred_at AS removed_at,a.details_json,
+           r.occurred_at AS restored_at,r.details_json AS restore_json
+    FROM audit_logs a LEFT JOIN audit_logs r
+        ON r.entity_type='attendance' AND r.action='attendance.restored' AND r.entity_id=a.entity_id
+    WHERE a.entity_type='attendance' AND a.action='attendance.removed' AND a.details_json LIKE ?
+'''
+_FULL_RESET_SCOPE = '%"scope":"all"%'
+
+
+def attendance_reset_history(page):
+    size = 15
+    with db_connection() as db:
+        rows = db.execute(_ATTENDANCE_RESET_AUDITS + ' ORDER BY a.id DESC LIMIT ? OFFSET ?',
+                          (_FULL_RESET_SCOPE, size + 1, (page - 1) * size)).fetchall()
+    items = []
+    for row in rows[:size]:
+        details = json.loads(row['details_json'])
+        items.append({key: row[key] for key in ('batch_id', 'removed_by', 'removed_at', 'restored_at')}
+                     | {'count': details['count'], 'reason': details['reason']})
+    return {'items': items, 'page': page, 'has_more': len(rows) > size}
+
+
+def _write_attendance_restore(db, rows):
+    # The hosted SQLite adapter allows at most 100 bound values per statement.
+    batch_size = 100 // 6
+    for offset in range(0, len(rows), batch_size):
+        checkins, exceptions = [], []
+        for row in rows[offset:offset + batch_size]:
+            detail = json.loads(row['checkin_json'])
+            employee_id, stamp = row['employee_id'], row['checked_in_at']
+            staff = detail.get('staff_username') or row['removed_by']
+            checkins.append((employee_id, detail.get('wristband_id'), stamp,
+                             staff, detail.get('station'), detail.get('legacy_key')))
+            if detail.get('wristband_reason'):
+                exceptions.append((employee_id, detail['wristband_reason'], detail.get('wristband_detail') or '',
+                                   detail.get('wristband_recorded_by') or staff,
+                                   detail.get('wristband_recorded_at') or stamp))
+        values = ','.join('(?,?,?,?,?,?)' for _ in checkins)
+        db.execute(f'''INSERT INTO event_checkins
+            (employee_id,wristband_id,checked_in_at,staff_username,station,legacy_key) VALUES {values}''',
+            tuple(value for entry in checkins for value in entry))
+        employee_ids = tuple(entry[0] for entry in checkins)
+        placeholders = ','.join('?' for _ in employee_ids)
+        db.execute(f'''UPDATE employees SET checked_in_at=(
+            SELECT c.checked_in_at FROM event_checkins c WHERE c.employee_id=employees.id
+            ) WHERE id IN ({placeholders})''', employee_ids)
+        if exceptions:
+            values = ','.join('(?,?,?,?,?)' for _ in exceptions)
+            db.execute(f'''INSERT INTO checkin_wristband_exceptions
+                (employee_id,reason,detail,recorded_by,recorded_at) VALUES {values}''',
+                tuple(value for entry in exceptions for value in entry))
+
+
+def restore_attendance(payload, actor):
+    batch_id = payload.get('batch_id')
+    if not isinstance(batch_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{22}', batch_id):
+        raise ValueError('Choose a check-in backup.')
+    with db_connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            batch = db.execute(_ATTENDANCE_RESET_AUDITS + ' AND a.entity_id=?',
+                               (_FULL_RESET_SCOPE, batch_id)).fetchone()
+            if not batch:
+                raise ValueError('Check-in backup not found.')
+            if batch['restored_at']:
+                db.commit()
+                return {**json.loads(batch['restore_json']), 'already_restored': True}
+            count = json.loads(batch['details_json'])['count']
+            archived = db.execute('SELECT COUNT(*) FROM attendance_removals WHERE batch_id=?',
+                                  (batch_id,)).fetchone()[0]
+            if archived != count:
+                raise ValueError('The check-in backup is incomplete.')
+            rows = db.execute('''SELECT a.employee_id,a.checked_in_at,a.checkin_json,a.removed_by
+                FROM attendance_removals a JOIN employees e ON e.id=a.employee_id
+                WHERE a.batch_id=? AND e.checked_in_at IS NULL
+                    AND NOT EXISTS(SELECT 1 FROM event_checkins c WHERE c.employee_id=e.id)
+                    AND NOT EXISTS(SELECT 1 FROM attendance_removals newer
+                                   WHERE newer.employee_id=e.id AND newer.id>a.id)
+                ORDER BY a.id''', (batch_id,)).fetchall()
+            _write_attendance_restore(db, rows)
+            result = {'restored': len(rows), 'skipped': count - len(rows)}
+            audit(db, actor, 'attendance.restored', 'attendance', batch_id, result)
+            db.commit()
+            return result
         except Exception:
             db.rollback()
             raise
@@ -1639,6 +1751,64 @@ def add_employee(data, actor):
         except Exception:
             db.rollback()
             raise
+
+
+def _employee_event_detail_updates(payload):
+    rows = payload.get('employees')
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 25:
+        raise ValueError('Send 1 to 25 employees per update.')
+    updates = {}
+    for row in rows:
+        if (not isinstance(row, dict) or not row.keys() <= EMPLOYEE_EVENT_DETAIL_FIELDS | {'employee_id'}
+                or not isinstance(row.get('employee_id'), str)):
+            raise ValueError('Enter an employee ID and shift or transport details.')
+        employee_id = normalize_employee_id(row['employee_id'])
+        if not re.fullmatch(r'[0-9]{7}', employee_id) or employee_id in updates:
+            raise ValueError('Use a unique numeric employee ID for each row.')
+        details = {}
+        for field in EMPLOYEE_EVENT_DETAIL_FIELDS & row.keys():
+            value = row[field]
+            if not isinstance(value, str) or len(value) > 160 or re.search(r'[\x00-\x1f\x7f]', value):
+                raise ValueError('Shift and transport details must be text up to 160 characters.')
+            value = value.strip()
+            details[field] = ('N/A' if '?' in value or value.upper() in ('', '#N/A', 'N/A', 'NA', 'NULL', '-', '--', '0')
+                              else value)
+        if not details:
+            raise ValueError('Include at least one shift or transport field.')
+        updates[employee_id] = details
+    return updates
+
+
+def update_employee_event_details(payload, actor):
+    updates = _employee_event_detail_updates(payload)
+    counts = {'updated': 0, 'unchanged': 0, 'missing': 0}
+    with db_connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            for employee_id, changes in updates.items():
+                employee = find_employee_by_external_id(db, employee_id)
+                if not employee:
+                    counts['missing'] += 1
+                    continue
+                extra = employee_data(employee)['extra']
+                if not isinstance(extra, dict):
+                    extra = {}
+                prior = extra.get('event_details')
+                details = {**(prior if isinstance(prior, dict) else {}), **changes}
+                if details == prior:
+                    counts['unchanged'] += 1
+                    continue
+                db.execute('UPDATE employees SET extra_json=? WHERE id=?',
+                           (json.dumps({**extra, 'event_details': details}, ensure_ascii=False),
+                            employee['id']))
+                counts['updated'] += 1
+            if counts['updated']:
+                audit(db, actor, 'employee.event_details_updated', 'employee', None, counts)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    return counts
 
 
 def import_employees(rows, actor):
@@ -3394,6 +3564,25 @@ class PartyHandler(BaseHTTPRequestHandler):
                                                                  FROM users ORDER BY username COLLATE NOCASE''')]
                 for item in items: item['active'] = bool(item['active'])
                 return self.respond({'items': items, 'total': len(items), 'legacy_accounts': ['admin', 'staff']})
+            if path == '/api/employees/emergency-contact':
+                if not self.authorize(roles=('checkin_staff',)):
+                    return
+                try:
+                    ids = parse_qs(urlsplit(self.path).query, keep_blank_values=True,
+                                   max_num_fields=1).get('employee_id', [])
+                except ValueError:
+                    ids = []
+                if len(ids) != 1 or not re.fullmatch(r'[0-9]{7}', ids[0]):
+                    return self.fail('Enter a seven-digit employee ID.')
+                return self.respond({'contact': employee_emergency_contact(ids[0])})
+            if path == '/api/admin/attendance/history':
+                if not self.authorize(admin=True): return
+                query = parse_qs(urlsplit(self.path).query)
+                try:
+                    page = max(1, min(10000, int(query.get('page', ['1'])[0])))
+                except ValueError:
+                    raise ValueError('Choose a valid history page.') from None
+                return self.respond(attendance_reset_history(page))
             if path == '/api/admin/draw-history':
                 if not self.authorize(admin=True): return
                 with db_connection() as db:
@@ -3802,6 +3991,10 @@ class PartyHandler(BaseHTTPRequestHandler):
                 user = self.authorize(admin=True, modify=True)
                 if not user: return
                 return self.respond(add_employee(self.read_json(), user), 201)
+            if path == '/api/admin/employees/event-details':
+                user = self.authorize(admin=True, modify=True)
+                if not user: return
+                return self.respond(update_employee_event_details(self.read_json(), user))
             if path == '/api/admin/attendance/checkin-all':
                 user = self.authorize(admin=True, modify=True)
                 if not user: return
@@ -3810,6 +4003,10 @@ class PartyHandler(BaseHTTPRequestHandler):
                 user = self.authorize(admin=True, modify=True)
                 if not user: return
                 return self.respond(remove_attendance(self.read_json(), user))
+            if path == '/api/admin/attendance/restore':
+                user = self.authorize(admin=True, modify=True)
+                if not user: return
+                return self.respond(restore_attendance(self.read_json(), user))
             if path in ('/api/admin/draw-history/remove', '/api/winners/history/clear'):
                 user = self.authorize(admin=True, modify=True)
                 if not user: return

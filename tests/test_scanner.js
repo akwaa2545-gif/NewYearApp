@@ -182,7 +182,9 @@ test('lookup does not save attendance and identity lookup is read-only', async (
     modalReasonSelect: {value: '', focus() {}},
     modalReasonLabel: {}, modalDetail: {}, modalDetailLabel: {},
   };
-  const modalFields = {'.modal-status': {}, '.modal-name': {}, '.modal-id': {}, '.modal-department': {}, '.employee-detail-meta': {}, '.modal-note': {}, '.modal-message': {}};
+  const modalFields = Object.fromEntries(['.modal-status','.modal-name','.modal-id','.modal-department',
+    '.modal-shift-value','.modal-car-route-value','.modal-vehicle-registration-value','.modal-pickup-point-value',
+    '.modal-event-details','.employee-detail-meta','.modal-note','.modal-message'].map(selector => [selector, {}]));
   context.workspace = workspace;
   await vm.runInContext("findEmployee(workspace, {employee_id:'9900001'})", context);
   assert.deepEqual(requests, ['/api/lookup']);

@@ -44,7 +44,7 @@
         <span id="eventName" class="brand-product">TOKIN New Year Party 2027</span>
         <span id="eventHomeLabel" hidden>Home</span>
       </button>
-      <div class="header-actions"><span id="networkState" class="network">Online</span><span id="staffName" class="staff-name">Event Staff</span><button id="adminLoginButton" class="icon-button" type="button" hidden="">Admin</button><button id="headerBackButton" class="icon-button" type="button" data-view="home">Home</button><button id="logoutButton" class="icon-button" type="button" title="Leave admin" aria-label="Leave admin" hidden="">Leave admin</button></div>
+      <div class="header-actions"><span id="networkState" class="network">Online</span><span id="staffName" class="staff-name">Event Staff</span><button id="adminLoginButton" class="icon-button" type="button" hidden="">Admin</button><button id="headerBackButton" class="icon-button" type="button" data-view="home">Home</button><button id="logoutButton" class="icon-button" type="button" hidden="">Leave admin</button></div>
     </header>
     <p id="storageStatus" class="storage-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     <main>
@@ -78,6 +78,7 @@
           <button class="admin-menu-button" type="button" data-admin-dialog="adminActivityDialog" aria-haspopup="dialog" aria-controls="adminActivityDialog">Recent logins</button>
           <button class="admin-menu-button" type="button" data-admin-dialog="adminBulkCheckinDialog" aria-haspopup="dialog" aria-controls="adminBulkCheckinDialog">Check in all employees</button>
           <button class="admin-menu-button admin-menu-danger" type="button" data-admin-dialog="adminAttendanceDialog" aria-haspopup="dialog" aria-controls="adminAttendanceDialog">Remove check-ins</button>
+          <button class="admin-menu-button" type="button" data-admin-dialog="adminAttendanceHistoryDialog" aria-haspopup="dialog" aria-controls="adminAttendanceHistoryDialog">Check-in history</button>
           <button class="admin-menu-button admin-menu-danger" type="button" data-admin-dialog="adminDrawDialog" aria-haspopup="dialog" aria-controls="adminDrawDialog">Remove all winners</button>
         </div>
         <div id="adminDialogScrim" class="admin-dialog-scrim" hidden></div>
@@ -114,6 +115,15 @@
             <button id="adminAttendanceSubmit" class="button danger" type="submit">Remove check-in</button>
           </form>
           <p id="adminAttendanceMessage" class="form-message" role="status"></p>
+        </dialog>
+        <dialog id="adminAttendanceHistoryDialog" class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminAttendanceHistoryTitle">
+          <div class="admin-dialog-header"><h2 id="adminAttendanceHistoryTitle" tabindex="-1">Check-in history</h2><button class="admin-dialog-close" type="button" data-admin-close aria-label="Close">&times;</button></div>
+          <div id="adminAttendanceBackups" class="attendance-backup-list"></div>
+          <nav id="adminAttendanceHistoryPages" class="attendance-backup-pages" aria-label="Check-in history pages" hidden>
+            <button id="adminAttendanceHistoryNewer" class="button secondary" type="button">Newer</button>
+            <button id="adminAttendanceHistoryOlder" class="button secondary" type="button">Older</button>
+          </nav>
+          <p id="adminAttendanceHistoryMessage" class="form-message" role="status"></p>
         </dialog>
         <dialog id="adminDrawDialog" class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminDrawDialogTitle">
           <div class="admin-dialog-header"><h2 id="adminDrawDialogTitle">Remove all winners</h2><button class="admin-dialog-close" type="button" data-admin-close aria-label="Close">&times;</button></div>
@@ -218,7 +228,39 @@
           <p class="popup-help" hidden></p>
             <div class="checkin-modal" hidden="">
               <div class="checkin-dialog" role="region" aria-label="Employee lookup result">
-                <div class="employee-detail-main"><p class="kicker modal-status">FOUND</p><div class="employee-profile"><h2 class="modal-name"></h2><div class="employee-summary"><div class="employee-portrait" hidden><div class="portrait-image"></div><div class="portrait-fallback"><span class="portrait-initials" aria-hidden="true"></span><span class="portrait-label">No photo</span></div></div><div class="employee-summary-text"><div class="employee-detail-meta" hidden=""><p class="modal-id"></p><p class="modal-department"></p></div></div></div></div><p class="modal-note" hidden=""></p></div>
+                <div class="employee-detail-main">
+                  <p class="kicker modal-status">FOUND</p>
+                  <div class="employee-profile">
+                    <h2 class="modal-name"></h2>
+                    <div class="employee-summary">
+                      <div class="employee-portrait" hidden>
+                        <div class="portrait-image"></div>
+                        <div class="portrait-fallback"><span class="portrait-initials" aria-hidden="true"></span><span class="portrait-label">No photo</span></div>
+                      </div>
+                      <div class="employee-summary-text">
+                        <div class="employee-detail-meta" hidden>
+                          <p class="modal-id"></p><p class="modal-department"></p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <dl class="modal-event-details" aria-label="Shift and transport" hidden>
+                    <div><dt>Shift</dt><dd class="modal-shift-value"></dd></div>
+                    <div><dt>Car route</dt><dd class="modal-car-route-value"></dd></div>
+                    <div><dt>Vehicle registration</dt><dd class="modal-vehicle-registration-value"></dd></div>
+                    <div><dt>Pickup point</dt><dd class="modal-pickup-point-value"></dd></div>
+                  </dl>
+                  <section class="modal-emergency-contact" aria-label="Emergency contact" hidden>
+                    <h3>Emergency contact</h3>
+                    <p class="modal-emergency-status" role="status"></p>
+                    <dl class="modal-emergency-details" hidden>
+                      <div><dt>Contact name</dt><dd class="modal-emergency-name"></dd></div>
+                      <div><dt>Relationship</dt><dd class="modal-emergency-relationship"></dd></div>
+                      <div><dt>Phone number</dt><dd class="modal-emergency-phone"></dd></div>
+                    </dl>
+                  </section>
+                  <p class="modal-note" hidden></p>
+                </div>
               </div>
             </div>
           <div class="checkin-controls">

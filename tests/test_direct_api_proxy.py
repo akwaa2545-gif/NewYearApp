@@ -23,6 +23,7 @@ PROJECTOR_MANAGEMENT_POSTS = (
     '/api/rewards/reorder', '/api/winners/remove', '/api/winners/history/clear',
 )
 BULK_HISTORY_PATH = '/api/winners/history/clear'
+EMERGENCY_QUERY = '/api/employees/emergency-contact?employee_id=0000123'
 
 
 def envelope(path='/api/scan/checkin', method='POST'):
@@ -86,6 +87,20 @@ class DirectTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status, 200)
         self.fallback.assert_not_awaited()
         self.maintain.assert_awaited_once()
+
+    async def test_emergency_contacts_never_use_the_backup_on_success_or_outage(self):
+        command = envelope(EMERGENCY_QUERY, 'GET')
+        self.assertEqual(parse_command(command).path, EMERGENCY_QUERY)
+        self.assertTrue(eligible_operation(request(EMERGENCY_QUERY)))
+        self.assertFalse(eligible_operation(request(EMERGENCY_QUERY, method='POST')))
+        self.assertEqual((await self.call(command)).status, 200)
+        self.assertEqual(self.tasks, [])
+        self.transport.side_effect = PrimaryUnavailable('SQL offline')
+        self.assertEqual((await self.call(command)).status, 503)
+        self.assertEqual((await self.call(command)).status, 503)
+        self.fallback.assert_not_awaited()
+        self.transport.side_effect = lambda _kind, value: reply(value)
+        self.assertEqual((await self.call()).status, 200)
 
     async def test_backup_failure_starts_cooldown_and_cannot_override_sql(self):
         self.maintain.side_effect = RuntimeError('quota')
@@ -340,6 +355,24 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
                          self.incoming('/api/employee-photo/0000123', method='GET')):
             self.assertEqual((await self.worker.fetch(incoming)).status, 200)
         self.backend.fetch.assert_not_awaited()
+
+    async def test_emergency_contact_requires_direct_sql_routing(self):
+        incoming = self.incoming(EMERGENCY_QUERY, method='GET', role='admin')
+        self.assertEqual((await self.worker.fetch(incoming)).status, 200)
+        self.assertEqual(self.tasks, [])
+        self.worker._direct_transport.reset_mock()
+        for key, value in [('EVENT_STORAGE', 'sqlite'), ('EVENT_DIRECT_API', '0'),
+                           ('EVENT_MAINTENANCE', '1'), ('PHOTO_PILOT', None)]:
+            with self.subTest(key=key), patch.object(self.worker.env, key, value, create=True):
+                self.assertEqual((await self.worker.fetch(incoming)).status, 503)
+        self.worker._direct_transport.assert_not_awaited()
+        self.backend.fetch.assert_not_awaited()
+
+    async def test_coordinator_rejects_contact_routes_before_accessing_storage(self):
+        coordinator = self.module.EventDesk.__new__(self.module.EventDesk)
+        result = await coordinator.fetch(request(EMERGENCY_QUERY))
+        self.assertEqual(result.status, 503)
+        self.assertEqual(result.headers.get('Cache-Control'), 'no-store')
 
     async def test_preflight_rejects_csrf_before_consuming_body_or_calling_sql(self):
         read = Reader([b'{}'])
