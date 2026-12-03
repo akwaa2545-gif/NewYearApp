@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function fixture(reducedMotion = false) {
+function fixture(reducedMotion = false, random) {
   const frames = new Map(), events = [], steps = [];
   let clock = 0, ticket = 0;
   function element() {
@@ -15,13 +15,16 @@ function fixture(reducedMotion = false) {
   }
   const ctx = vm.createContext({window:{}, document:{createElement:element}, performance:{now:() => clock},
     requestAnimationFrame:cb => { frames.set(++ticket, cb); return ticket; }, cancelAnimationFrame:id => frames.delete(id)});
+  if (random) ctx.Math = Object.assign(Object.create(Math), {random});
   vm.runInContext(fs.readFileSync('static/digit-draw.js', 'utf8'), ctx);
   const host = element(), draw = ctx.window.EventDeskDigitDraw.create(host, {
     reducedMotion, onTick:e => events.push(e), onStep:step => steps.push(step)
   });
   const strips = host.children.map(cell => cell.children[0].children[0]);
   const centerRow = strip => -parseFloat(strip.style.transform.slice(11)) / 100;
-  return {draw, strips, frames, events, steps,
+  return {draw, strips, frames, events, steps, displayDigits:ctx.window.EventDeskDigitDraw.displayDigits,
+    labels:i => strips[i].children.slice(1, 11).map(row => row.textContent).join(''),
+    centered:() => strips.map(strip => strip.children[centerRow(strip)].textContent).join(''),
     positions:() => strips.map(strip => centerRow(strip) - 1),
     triplet:i => {
       const strip = strips[i], center = centerRow(strip);
@@ -34,14 +37,57 @@ function fixture(reducedMotion = false) {
 const stops = [5000, 7270, 9910, 12630, 15190, 17750, 21120];
 const forwardTravel = (from, to) => (to - from + 10) % 10;
 
+test('decorative digits are unique, shuffled and always include the saved digit', () => {
+  let n = 0;
+  const f = fixture(false, () => (n++ * 47 % 101) / 101);
+  const positions = new Set(), previews = new Set();
+  for (let i = 0; i < 50; i++) {
+    const required = String(i % 10);
+    const digits = Array.from(f.displayDigits(required));
+    assert.equal(digits.length, 6);
+    assert.equal(new Set(digits).size, 6);
+    assert(digits.every(digit => typeof digit === 'string' && /^[0-9]$/.test(digit)));
+    assert(digits.includes(required));
+    assert.notEqual(digits.join(''), [...digits].sort().join(''));
+    if (required === '0') positions.add(digits.indexOf('0'));
+    previews.add(f.displayDigits().join(''));
+  }
+  assert(positions.size > 1);
+  assert(previews.size > 1);
+  // Exercise nonascending fallback and insertion of a missing result.
+  const fixed = fixture(false, () => .99999);
+  assert(fixed.displayDigits('9').includes('9'));
+  const full = Array.from(fixed.displayDigits('', 10));
+  assert.notEqual(full.join(''), '0123456789');
+  assert.equal(full.sort().join(''), '0123456789');
+  assert(fixture(false, () => 0).displayDigits(0).includes('0'));
+});
+
+test('wide candidate sets keep every possible landing plus a decorative digit when available', () => {
+  const {displayDigits} = fixture(false, () => 0.95);
+  for (const required of ['0134579', '0123456789']) {
+    const digits = Array.from(displayDigits([...required]));
+    assert.equal(digits.length, Math.min(10, required.length + 1));
+    assert.equal(new Set(digits).size, digits.length);
+    assert([...required].every(digit => digits.includes(digit)));
+    assert(digits.every(digit => /^[0-9]$/.test(digit)));
+    assert.notEqual(digits.join(''), [...digits].sort().join(''));
+  }
+});
+
 test('all strips roll together and settle left to right between their neighbours', () => {
   const f = fixture(), id = '0926809';
   let completed = 0;
   f.draw.play(id, () => completed++);
   assert.equal(f.active(), 7);
-  for (let i = 0; i < 7; i++) assert.equal(f.triplet(i), '901');
+  const orders = f.strips.map((strip, i) => f.labels(i));
+  for (const order of orders) {
+    assert.equal([...order].sort().join(''), '0123456789');
+    assert.notEqual(order, '0123456789');
+  }
+  const start = f.positions();
   f.at(120);
-  assert.ok(f.positions().every(row => row > 0));
+  assert.ok(f.positions().every((row, i) => forwardTravel(start[i], row) > 0));
   for (let i = 0; i < 7; i++) {
     f.at(stops[i] - 100);
     const before = f.positions();
@@ -50,9 +96,10 @@ test('all strips roll together and settle left to right between their neighbours
     const after = f.positions();
     assert.deepEqual(after.slice(0, i), before.slice(0, i));
     assert.ok(after.slice(i + 1).every((row, n) => forwardTravel(before[i + 1 + n], row) > 0));
-    const target = Number(id[i]);
+    const target = orders[i].indexOf(id[i]);
     assert.equal(after[i], target);
-    assert.equal(f.triplet(i), [(target + 9) % 10, target, (target + 1) % 10].join(''));
+    assert.equal(f.triplet(i), [9, 0, 1].map(offset => orders[i][(target + offset) % 10]).join(''));
+    assert.deepEqual(f.strips.map((strip, n) => f.labels(n)), orders);
     assert.equal(f.active(), 6 - i);
     assert.equal(completed, i === 6 ? 1 : 0);
   }
@@ -106,11 +153,11 @@ test('reset cancels callbacks, resets every strip, and allows the same draw to r
   f.draw.reset();
   f.at(60000);
   assert.equal(finished, 0);
-  assert.deepEqual(f.positions(), Array(7).fill(0));
+  assert.equal(f.centered(), '0000000');
   f.draw.play('0000042', () => finished++);
   f.at(120000);
   assert.equal(finished, 1);
-  assert.equal(f.positions().map(r => r % 10).join(''), '0000042');
+  assert.equal(f.centered(), '0000042');
   assert.equal(f.steps.at(-1).digit, 2);
   assert.equal(f.steps.at(-1).duration, 0);
 });
@@ -121,11 +168,11 @@ test('reduced motion and saved winners display the exact ID immediately', () => 
   f.draw.play('42', () => { called = true; });
   assert.ok(called);
   assert.equal(f.frames.size, 0);
-  assert.equal(f.positions().join(''), '0000042');
+  assert.equal(f.centered(), '0000042');
   assert.equal(f.steps.length, 1);
   assert.equal(f.steps[0].digit, 2);
-  assert.equal(f.triplet(0), '901');
+  assert.equal(f.triplet(0)[1], '0');
   assert.equal(f.draw.show('9999999'), true);
-  assert.equal(f.triplet(6), '890');
+  assert.equal(f.centered(), '9999999');
   assert.equal(f.draw.show('invalid'), false);
 });

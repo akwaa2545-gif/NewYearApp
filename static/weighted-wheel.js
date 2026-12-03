@@ -83,7 +83,7 @@ window.EventDeskWeightedWheel = (() => {
       });
       rotor.replaceChildren(...wedges);
       setAngle(previous ? normalize(angle) : - (segments[0]?.middle || 0));
-      dial.setAttribute('aria-label', 'Possible digits: ' + segments.map(s => s.digit).join(', '));
+      dial.setAttribute('aria-label', 'Wheel display digits: ' + segments.map(s => s.digit).join(', '));
       if (previous && !reducedMotion.matches) {
         return rotor.animate([{opacity:.45}, {opacity:1}],
           {duration:235, easing:'ease-out'}).finished.catch(() => {});

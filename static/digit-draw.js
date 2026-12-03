@@ -14,6 +14,26 @@ window.EventDeskDigitDraw = (() => {
     finalDecelerationMs: 1900
   });
 
+  // Decorative labels only. The server picks the employee before these are used.
+  function displayDigits(required = '', size = 6) {
+    const digits = Array.from('0123456789');
+    const requiredDigits = new Set(Array.isArray(required) ? required.map(String) : [String(required)]);
+    const shown = digits.filter(digit => requiredDigits.has(digit));
+    const extra = digits.filter(digit => !requiredDigits.has(digit));
+    // Include every possible landing before the server discloses this round's digit.
+    const count = Math.min(digits.length, Math.max(size, shown.length + 1));
+    while (shown.length < count) {
+      const index = Math.floor(Math.random() * extra.length);
+      shown.push(extra.splice(index, 1)[0]);
+    }
+    for (let i = shown.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shown[i], shown[j]] = [shown[j], shown[i]];
+    }
+    if (shown.every((digit, i) => i === 0 || shown[i - 1] < digit)) shown.reverse();
+    return shown;
+  }
+
   function normalize(value) {
     const id = String(value ?? '').trim();
     return /^\d{1,7}$/.test(id) ? id.padStart(WIDTH, '0') : null;
@@ -53,6 +73,13 @@ window.EventDeskDigitDraw = (() => {
     });
   }
 
+  function shuffleReel(reel) {
+    reel.order = displayDigits('', ROWS_PER_TURN);
+    for (let row = 0; row < reel.strip.children.length; row++) {
+      reel.strip.children[row].textContent = reel.order[(row + ROWS_PER_TURN - 1) % ROWS_PER_TURN];
+    }
+  }
+
   function create(host, options = {}) {
     if (!host) return null;
     const reels = Array.from({length:WIDTH}, (_, index) => {
@@ -64,15 +91,13 @@ window.EventDeskDigitDraw = (() => {
       viewport.setAttribute('aria-hidden', 'true');
       const strip = document.createElement('span');
       strip.className = 'digit-strip';
-      // Repeat the edge digits so both sides of a wrap display identical rows.
-      for (let i = -1; i <= ROWS_PER_TURN + 1; i++) {
-        const row = document.createElement('span');
-        row.textContent = String((i + ROWS_PER_TURN) % ROWS_PER_TURN);
-        strip.append(row);
-      }
+      // Three edge rows repeat labels from the strip to keep the wrap seamless.
+      for (let i = -1; i <= ROWS_PER_TURN + 1; i++) strip.append(document.createElement('span'));
       viewport.append(strip);
       cell.append(viewport);
-      return {cell, strip};
+      const reel = {cell, strip};
+      shuffleReel(reel);
+      return reel;
     });
     host.replaceChildren(...reels.map(reel => reel.cell));
     let frame = null, activeId = null;
@@ -86,7 +111,7 @@ window.EventDeskDigitDraw = (() => {
       host.classList.remove('is-rolling', 'is-pending');
       host.setAttribute('aria-label', id ? 'Employee ID ' + id : 'Seven-digit employee ID');
       reels.forEach((reel, index) => {
-        position(reel, id ? Number(id[index]) : 0);
+        position(reel, reel.order.indexOf(id ? id[index] : '0'));
         reel.cell.classList.remove('is-active');
         reel.cell.classList.toggle('is-locked', Boolean(id));
       });
@@ -107,6 +132,7 @@ window.EventDeskDigitDraw = (() => {
       if (frame !== null) return false;
       reset();
       activeId = id;
+      reels.forEach(shuffleReel);
       if (options.reducedMotion) {
         options.onStep?.({index:WIDTH - 1, digit:Number(id[WIDTH - 1]), duration:0});
         show(id);
@@ -117,7 +143,14 @@ window.EventDeskDigitDraw = (() => {
       host.classList.add('is-rolling');
       const startedAt = performance.now();
       const wheels = planWheels(id);
-      reels.forEach(reel => reel.cell.classList.add('is-active'));
+      reels.forEach((reel, index) => {
+        // Offset the starting row so the existing travel distance and lock times
+        // land precisely on the winner's position on this shuffled strip.
+        const wheel = wheels[index];
+        wheel.start = (reel.order.indexOf(id[index]) + ROWS_PER_TURN - Number(id[index])) % ROWS_PER_TURN;
+        position(reel, wheel.start);
+        reel.cell.classList.add('is-active');
+      });
       let locked = 0;
       let presented = -1;
       function update(now) {
@@ -126,7 +159,7 @@ window.EventDeskDigitDraw = (() => {
         for (let index = lead; index < WIDTH; index++) {
           const reel = reels[index], wheel = wheels[index];
           if (elapsed >= wheel.duration) {
-            position(reel, wheel.target);
+            position(reel, wheel.start + wheel.target);
             reel.cell.classList.remove('is-active');
             reel.cell.classList.add('is-locked');
             locked++;
@@ -135,7 +168,7 @@ window.EventDeskDigitDraw = (() => {
           }
           const progress = elapsed / wheel.duration;
           const rows = wheel.target * distance(progress, wheel.acceleration, wheel.deceleration);
-          position(reel, rows);
+          position(reel, wheel.start + rows);
           const row = Math.floor(rows);
           // Keep one audible tick stream while all of the remaining wheels move.
           if (index === lead && row > wheel.lastTick) {
@@ -163,5 +196,5 @@ window.EventDeskDigitDraw = (() => {
     reset();
     return {reset, pending, show, play, isSpinning:() => frame !== null};
   }
-  return {create, normalize, config};
+  return {create, normalize, config, displayDigits};
 })();

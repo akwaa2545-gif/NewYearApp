@@ -24,7 +24,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   let selectedId = null, entranceTimer = null, entered = false, startAttempted = false;
   let fixedAttempt = '', presentingRound = false;
   let submittingDrop = false, savedReveal = null;
-  let readySlots = [];
+  let readySlots = [], displayedSlots = [];
   let boardReady;
   if (quick) {
     try { savedReveal = JSON.parse(sessionStorage.getItem(revealKey)); } catch (_) {}
@@ -118,6 +118,12 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     else progress.setAttribute('aria-label', prefix ? `Employee ID ${prefix}` : 'Employee ID');
   }
 
+  function renderBoard(round, digits) {
+    displayedSlots = digits.map(digit => ({digit}));
+    boardReady = board.render(displayedSlots, {round});
+    return boardReady;
+  }
+
   function display() {
     if (!selected) return;
     const draw = shownDraw();
@@ -167,11 +173,18 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       setScoreboardDigit(resultDigit, draw.prefix.at(-1));
     }
     if (active || quickReady) {
-      const slots = active ? draw.slots : readySlots;
-      const key = JSON.stringify([active ? draw.round : null, slots]);
-      if (slotKey !== key) {
+      const round = active ? (draw.round ?? 0) : 0;
+      const candidates = (active ? draw.slots : readySlots).map(slot => slot.digit);
+      const previewKey = 'preview:' + selectedId + ':';
+      const key = active ? draw.id + ':' + round : previewKey + candidates.join('');
+      if (!presentingRound && slotKey !== key) {
+        // Keep the preview on the first click if it still covers the locked snapshot.
+        const reusePreview = active && round === 0 && slotKey.startsWith(previewKey) && displayedSlots.length &&
+          candidates.every(digit => displayedSlots.some(slot => slot.digit === digit));
+        if (!reusePreview) {
+          renderBoard(round, active || candidates.length ? window.EventDeskDigitDraw.displayDigits(candidates) : []);
+        }
         slotKey = key;
-        boardReady = board.render(slots, {round:active ? draw.round : 0});
       }
     } else slotKey = '';
   }
@@ -325,7 +338,11 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       if (round && selected && !replay) {
         presentingRound = true;
         const forced = before.slots.length === 1;
-        if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
+        // If the preview lacks the saved digit, finish a fresh shuffle before release.
+        if (!displayedSlots.some(slot => slot.digit === round.selected_digit)) {
+          await renderBoard(body.round, window.EventDeskDigitDraw.displayDigits(round.selected_digit));
+        }
+        if (forced) message.textContent = 'Confirming the saved digit.';
         if (resultDigit) resultDigit.textContent = '';
         if (!forced) audio?.startDraw();
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit, round:before.round});
@@ -341,8 +358,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         } else if (wheel) {
           renderDigits(next.prefix.slice(0, before.round + 1), next.id_length, true);
           for (const step of next.rounds.slice(before.round + 1)) {
-            message.textContent = step.forced ? 'Only ' + step.selected_digit + ' is possible. Confirming the fixed digit.' : '';
-            board.render(step.slots);
+            message.textContent = step.forced ? 'Confirming the saved digit.' : '';
+            await renderBoard(step.index, window.EventDeskDigitDraw.displayDigits(step.selected_digit));
             remaining.textContent = String(step.remaining_count);
             drawProgress.textContent = (step.index + 1) + ' / ' + next.id_length;
             const label = await board.play(step.selected_digit, {forced:step.forced});

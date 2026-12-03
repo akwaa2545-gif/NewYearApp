@@ -216,7 +216,7 @@ window.EventDeskPlinkoBoard = (() => {
       </g>
 
       <g class="plinko-pegs" aria-hidden="true"></g>
-      <g class="plinko-slots" role="list" aria-label="Available digits"></g>
+      <g class="plinko-slots" role="list" aria-label="Display digits"></g>
 
       <g aria-hidden="true">
         <path d="M37 651 Q39 672 350 672 Q658 672 663 651 L685 665 L684 687 Q681 708 350 711 Q21 707 17 687 L17 665Z"
@@ -742,14 +742,15 @@ window.EventDeskPlinkoBoard = (() => {
         return;
       }
 
-      // Missing digits collapse to a divider so neighboring bays share an edge throughout the change.
-      let previousEdge = 0, nextEdge = 0;
-      const changes = [...new Set([...before.keys(), ...digits])].sort().map(digit => {
-        const wasPresent = before.has(digit), isPresent = after.has(digit);
-        const left = previousEdge / before.size, nextLeft = nextEdge / after.size;
-        if (wasPresent) previousEdge++;
-        if (isPresent) nextEdge++;
-        const right = previousEdge / before.size, nextRight = nextEdge / after.size;
+      // The physical order, including after a shuffle, drives both the painted bays and the landing.
+      const previous = [...before.keys()];
+      const changes = [...new Set([...previous, ...digits])].map(digit => {
+        const from = previous.indexOf(digit), to = digits.indexOf(digit);
+        const wasPresent = from >= 0, isPresent = to >= 0;
+        const left = wasPresent ? from / before.size : (to + .5) / after.size;
+        const right = wasPresent ? (from + 1) / before.size : left;
+        const nextLeft = isPresent ? to / after.size : (from + .5) / before.size;
+        const nextRight = isPresent ? (to + 1) / after.size : nextLeft;
         const slot = after.get(digit) ?? before.get(digit);
         if (!isPresent) slot.element.setAttribute('aria-hidden', 'true');
         return {slot, left, right, nextLeft, nextRight, wasPresent, isPresent};
@@ -795,8 +796,8 @@ window.EventDeskPlinkoBoard = (() => {
       launcher?.release(round);
       const {element, x, entryX, mouthWidth} = selected;
       if ((forced && !quick) || reducedMotion.matches) {
-        if (!quick || !forced) parkBall();
-        if (!forced) moveBall(x, BIN_LANDING);
+        parkBall();
+        moveBall(x, BIN_LANDING);
         element.classList.add('is-landed');
         return Promise.resolve(element);
       }

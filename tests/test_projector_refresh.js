@@ -242,7 +242,7 @@ test('Plinko auto-starts once after entry and eligibility, and cancels a dismiss
   assert.equal(f.node('plinkoDrop').disabled, false);
 });
 
-test('Quick Plinko plays four locked rounds with two, two, two, and one sequential balls', async () => {
+async function playPairedDraw(gameName) {
   const f = fixture();
   const digits = '0789912', requests = [], landings = [];
   const available = [[{digit:'0'},{digit:'9'}], [{digit:'7'}], [{digit:'8'},{digit:'9'}]];
@@ -261,19 +261,24 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
       rounds:completedSteps.slice(0, round)
     }
   });
-  f.context.window.EventDeskPlinkoBoard = {create:() => ({
+  const playedBoards = [];
+  let renders = 0;
+  const board = {
     reset() {},
     render(slots) {
+      renders++;
       renderedSlots = slots;
-      if (landings.length === 1) return new Promise(resolve => { releaseFade = resolve; });
+      if (landings.length === 1 && !releaseFade) return new Promise(resolve => { releaseFade = resolve; });
     },
     play(digit, {forced}) {
-      assert(renderedSlots.some(slot => slot.digit === digit), 'The updated compartments are ready before the ball drops');
+      playedBoards.push(Array.from(renderedSlots, slot => slot.digit));
       landings.push([digit, forced]);
       if (landings.length === 1) return new Promise(resolve => { releaseBall = resolve; });
       if (landings.length === 2) return new Promise(resolve => { releaseSecond = resolve; });
     }
-  })};
+  };
+  f.context.window.EventDeskPlinkoBoard = {create:() => board};
+  f.context.wheel = gameName === 'Lucky Wheel' ? board : undefined;
   f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'test',
     beginRequest() {}, completeOperation:async () => true, update() {}};
   f.context.fetch = async (path, options) => {
@@ -289,16 +294,26 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
   let game, celebrations = 0;
   f.context.rerender = () => game.show(selected);
   f.context.celebrate = () => { celebrations++; };
-  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,reducedMotion:{matches:true},getCsrf:() => 'test',onChange:rerender,onWinner:celebrate})");
+  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,wheel,reducedMotion:{matches:true},getCsrf:() => 'test',onChange:rerender,onWinner:celebrate})");
   game = create();
   await game.sync();
   game.show(selected);
   assert.deepEqual(requests, []);
   assert.equal(f.node('plinkoStats').hidden, true);
+  const preview = Array.from(renderedSlots, slot => slot.digit);
+  assert.equal(preview.length, 6);
+  assert(available[0].every(slot => preview.includes(slot.digit)), 'Every possible landing is on the ready board');
   const completion = f.node('plinkoDrop').listeners.click();
   await f.node('plinkoDrop').listeners.click();
   await f.settle();
   assert.equal(f.node('plinkoResultDigit').textContent, '');
+  for (let attempt = 0; attempt < 10 && !releaseBall; attempt++) await f.settle();
+  assert.deepEqual(playedBoards[0], preview, 'Starting the reveal preserves the ready board order');
+  const rendersDuringDrop = renders;
+  game.show(selected);
+  await game.sync();
+  assert.equal(renders, rendersDuringDrop, 'Polling does not rebuild the moving board');
+  assert.deepEqual(Array.from(renderedSlots, s => s.digit), playedBoards[0]);
   releaseBall();
   for (let attempt = 0; attempt < 10 && !releaseFade; attempt++) await f.settle();
   assert.deepEqual(requests, [0]);
@@ -335,7 +350,23 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
   assert.deepEqual(landings.slice(2), [['8', false], ['9', true], ['9', true], ['1', true], ['2', true]]);
   assert.equal(game.draw().winner.employee_id, digits);
   assert.equal(celebrations, 1);
-});
+  assert.equal(playedBoards.length, digits.length);
+  for (const [index, order] of playedBoards.entries()) {
+    assert.equal(order.length, 6);
+    assert(order.includes(digits[index]), 'The landing digit is present');
+    assert(order.every(digit => /^\d$/.test(digit)));
+    assert.equal(new Set(order).size, order.length, 'Each digit has a single landing position');
+    const possible = completedSteps[index].slots.map(slot => slot.digit);
+    assert(possible.every(digit => order.includes(digit)), 'Every candidate has a landing position');
+    assert(order.some(digit => !possible.includes(digit)), 'Decorative digits also appear on fixed rounds');
+  }
+  assert(playedBoards.some(order => order.join('') !== [...order].sort().join('')), 'Digits are shuffled');
+  assert(new Set(playedBoards.map(order => order.join(''))).size > 1, 'The display is regenerated across reveals');
+}
+
+for (const gameName of ['Quick Plinko', 'Lucky Wheel']) {
+  test(`${gameName} plays four locked rounds with shuffled display digits`, () => playPairedDraw(gameName));
+}
 
 test('unchanged projector snapshots do not rebuild cards, even when server time advances', () => {
   const f = fixture();

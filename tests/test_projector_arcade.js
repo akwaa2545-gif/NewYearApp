@@ -7,9 +7,9 @@ test('the live wheel gives each candidate the same angular share, including tiny
   const window = {};
   vm.runInNewContext(fs.readFileSync('static/weighted-wheel.js','utf8'), {window});
   for (const counts of [[7],[1,2,7],[2000,1,1],Array(10).fill(3)]) {
-    const slots = counts.map((count,i) => ({digit:String(i),count}));
+    const slots = counts.map((count,i) => ({digit:'5210437698'[i],count}));
     const sectors = window.EventDeskWeightedWheel.sectors(slots);
-    assert.equal(sectors.length, slots.length);
+    assert.deepEqual(Array.from(sectors, sector => sector.digit), slots.map(slot => slot.digit));
     let end = 0;
     for (const s of sectors) {
       assert.equal(s.start,end);
