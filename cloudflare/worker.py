@@ -123,6 +123,8 @@ class Default(WorkerEntrypoint):
                       and getattr(self.env, 'PHOTO_PILOT', None) is not None
                       and getattr(self.env, 'APP_CONFIG', None) is not None)
             if direct:
+                if request.method == 'GET' and path.startswith('/api/employee-photo/'):
+                    return await self._direct_employee_photo(request)
                 return await self._direct_operation(request)
             optimized = (not deployment and mode == 'sql' and eligible_read(request)
                          and getattr(self.env, 'EVENT_MAINTENANCE', '0') != '1'
@@ -190,6 +192,18 @@ class Default(WorkerEntrypoint):
                              Object=Object, to_js=to_js)
         mutation = payload['method'] == 'POST' and payload['path'] not in ('/api/lookup', '/api/scan/checkin')
         return await sql_transport(self.env, js, read_body, kind, payload, timeout=32 if mutation else 8)
+
+    async def _direct_employee_photo(self, request):
+        envelope = request_envelope(request, b'')
+        envelope.update(operation_id=None, include_replica=False)
+        try:
+            status, image = await self._direct_transport('employee-photo', envelope)
+        except (PrimaryProtocolError, PrimaryUnavailable):
+            return json_response({'error': 'Photo unavailable.'}, 503)
+        if status != 200:
+            return json_response({'error': 'No photo.' if status == 404 else 'Photo unavailable.'}, status)
+        return response(image, headers=[('Content-Type', 'image/jpeg'), ('Vary', 'Cookie'),
+                                        ('X-EventDesk-Storage', 'sql')])
 
     def _coordinator_request(self, envelope, *, maintenance=False, config=None):
         headers = Headers.new()

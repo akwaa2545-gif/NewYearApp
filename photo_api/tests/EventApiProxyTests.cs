@@ -13,12 +13,14 @@ internal static class EventApiProxyTests
     private static int assertions;
     private static readonly string ApiToken = Guid.NewGuid().ToString("N") + "-fixture-alphabet";
     private static readonly byte[] Envelope = Encoding.UTF8.GetBytes("{\"method\":\"GET\",\"path\":\"/api/me\"}");
+    private const string PhotoRoute = "/v1/event/employee-photo";
+    private static readonly byte[] Jpeg = new byte[] { 255, 216, 255, 224, 255, 217 };
 
     private static int Main()
     {
         try
         {
-            TestValidation(); TestBounds(); TestFailuresAndDeadline(); TestFixedTransport(); TestBackendStatuses(); TestHttpContract(); TestConcurrency(); TestShutdownDrain();
+            TestValidation(); TestBounds(); TestFailuresAndDeadline(); TestFixedTransport(); TestBackendStatuses(); TestPhotoBackend(); TestHttpContract(); TestPhotoRelay(); TestConcurrency(); TestPhotoConcurrency(); TestShutdownDrain();
             Console.WriteLine("PASS: " + assertions + " event proxy checks; no SQL or external requests.");
             return 0;
         }
@@ -136,9 +138,15 @@ internal static class EventApiProxyTests
         Check(request.Headers["Authorization"] == "Bearer " + ApiToken && request.Headers["Cookie"] == null, "Only backend bearer is attached, without caller cookies");
         Check(request.Timeout == 15000 && request.ReadWriteTimeout == 15000, "Upstream I/O uses remaining total deadline");
         Check(request.ServicePoint.ConnectionLimit == 16, "Loopback transport permits the bounded event burst capacity");
+        HttpWebRequest photo = (HttpWebRequest)factory.Invoke(transport, new object[] { PhotoRoute, Envelope.Length, 5000 });
+        Check(photo.RequestUri.AbsoluteUri == "http://127.0.0.1:8766" + PhotoRoute && photo.Accept == "image/jpeg",
+            "Photo transport selects only its fixed loopback JPEG endpoint");
+        Check(photo.ConnectionGroupName != request.ConnectionGroupName && photo.ServicePoint.ConnectionLimit >= 10,
+            "Photo HTTP connections do not consume the event connection group");
+        photo.Abort();
         request.Abort();
         MethodInfo read = typeof(HttpEventApiTransport).GetMethod("ReadResponse", BindingFlags.NonPublic | BindingFlags.Static);
-        byte[] result = (byte[])read.Invoke(null, new object[] { new MemoryStream(Envelope), (long)Envelope.Length });
+        byte[] result = (byte[])read.Invoke(null, new object[] { new MemoryStream(Envelope), (long)Envelope.Length, EventApiProxy.MaxResponseBytes });
         Check(result.Length == Envelope.Length, "Bounded backend body is preserved");
         foreach (object[] input in new[] {
             new object[] { new MemoryStream(new byte[0]), 0L },
@@ -146,8 +154,38 @@ internal static class EventApiProxyTests
             new object[] { new MemoryStream(new byte[EventApiProxy.MaxResponseBytes + 1]), -1L } })
         {
             bool rejected = false;
-            try { read.Invoke(null, input); } catch (TargetInvocationException error) { rejected = error.InnerException is InvalidDataException; }
+            try { read.Invoke(null, new object[] { input[0], input[1], EventApiProxy.MaxResponseBytes }); } catch (TargetInvocationException error) { rejected = error.InnerException is InvalidDataException; }
             Check(rejected, "Empty, incomplete, or chunked oversized backend response rejected");
+        }
+    }
+
+    private static void TestPhotoRelay()
+    {
+        FakeTransport transport = new FakeTransport(); transport.Response = Jpeg;
+        int port = FreePort();
+        using (PhotoHttpServer server = new PhotoHttpServer(port, ApiToken, new Photos(), new SafeLog(), new EventApiProxy(transport)))
+        {
+            server.Start();
+            Check(Request(port, PhotoRoute, "POST", null, "application/json", Envelope).Status == 401, "Binary employee photos require the private bearer");
+            Check(transport.Calls == 0, "Unauthorized employee photo does not reach event backend");
+            Reply photo = Request(port, PhotoRoute, "POST", "Bearer " + ApiToken, "application/json", Envelope);
+            Check(photo.Status == 200 && photo.Type == "image/jpeg", "Successful employee photo uses the JPEG media type");
+            Check(Convert.ToBase64String(photo.Bytes) == Convert.ToBase64String(Jpeg), "Employee photo bytes pass through unchanged");
+            Check(photo.Cache == "private, no-store" && photo.NoSniff == "nosniff" && photo.Cors == null, "Employee photo security headers stay private");
+            Check(transport.LastPath == PhotoRoute, "Employee photo forwarded only to fixed private route");
+            Check(Request(port, PhotoRoute, "GET", "Bearer " + ApiToken, null, null).Status == 405, "Employee photo relay accepts POST only");
+            Check(Request(port, PhotoRoute + "?id=1", "POST", "Bearer " + ApiToken, "application/json", Envelope).Status != 200, "Employee photo relay rejects query suffixes");
+            int calls = transport.Calls;
+            Check(Request(port, PhotoRoute, "POST", "Bearer " + ApiToken, "application/json", new byte[16 * 1024 + 1]).Status == 413,
+                "Oversized employee photo envelope rejected");
+            Check(transport.Calls == calls, "Oversized photo envelopes never reach the backend");
+            transport.Response = new byte[] { 255, 216, 255, 224 };
+            Reply corrupt = Request(port, PhotoRoute, "POST", "Bearer " + ApiToken, "application/json", Envelope);
+            Check(corrupt.Status == 503 && corrupt.Type.StartsWith("application/json"), "Truncated employee JPEG becomes a safe JSON response");
+            transport.Response = new byte[PhotoHttpServer.MaxPhotoBytes + 1];
+            Check(Request(port, PhotoRoute, "POST", "Bearer " + ApiToken, "application/json", Envelope).Status == 503, "Oversized employee JPEG rejected");
+            transport.Status = 429;
+            Check(Request(port, PhotoRoute, "POST", "Bearer " + ApiToken, "application/json", Envelope).Status == 429, "Employee photo rate limit retains status");
         }
     }
 
@@ -179,6 +217,35 @@ internal static class EventApiProxyTests
     {
         return Task.Factory.StartNew(delegate { return Call(proxy, "/v1/event/request", "POST", "application/json", Envelope, Envelope.Length); },
             CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    private static void TestPhotoConcurrency()
+    {
+        FakeTransport transport = new FakeTransport();
+        transport.Block = true;
+        transport.ExpectedBlockedCalls = 20;
+        transport.Response = Jpeg;
+        EventApiProxy proxy = new EventApiProxy(transport);
+        Task<EventProxyReply>[] pending = new Task<EventProxyReply>[20];
+        try
+        {
+            for (int index = 0; index < 10; index++)
+                pending[index] = Task.Factory.StartNew(delegate { return Call(proxy, PhotoRoute, "POST", "application/json", Envelope, Envelope.Length); },
+                    CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            Check(SpinWait.SpinUntil(delegate { return Interlocked.CompareExchange(ref transport.Calls, 0, 0) == 10; }, 5000),
+                "Ten simultaneous photos enter the bounded relay");
+            for (int index = 10; index < pending.Length; index++) pending[index] = StartBlockedEvent(proxy);
+            Check(transport.AllEntered.WaitOne(5000), "Ten event requests can run while the photo pool is full");
+            Check(Call(proxy, PhotoRoute, "POST", "application/json", Envelope, Envelope.Length).Status == 503,
+                "Additional photos cannot exceed the reserved limit");
+        }
+        finally
+        {
+            transport.Release.Set();
+            foreach (Task<EventProxyReply> task in pending)
+                if (task != null) Check(task.Wait(5000), "Accepted employee photo and event work drains");
+        }
+        foreach (Task<EventProxyReply> task in pending) Check(task.Result.Status == 200, "Accepted concurrent request completes");
     }
 
     private static void TestBackendStatuses()
@@ -227,6 +294,66 @@ internal static class EventApiProxyTests
         }
     }
 
+    private static void TestPhotoBackend()
+    {
+        int port = FreePort();
+        string[] media = { "image/jpeg", "application/json", "image/jpeg", "image/jpeg" };
+        using (HttpListener backend = new HttpListener())
+        {
+            backend.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            backend.IgnoreWriteExceptions = true;
+            backend.Start();
+            Task serving = Task.Factory.StartNew(delegate
+            {
+                for (int index = 0; index < media.Length; index++)
+                {
+                    HttpListenerContext context = backend.GetContext();
+                    using (context.Request.InputStream) context.Request.InputStream.CopyTo(Stream.Null);
+                    context.Response.ContentType = media[index];
+                    if (index == 2) context.Response.AddHeader("Content-Encoding", "gzip");
+                    byte[] payload = index == 3 ? new byte[PhotoHttpServer.MaxPhotoBytes + 1] : Jpeg;
+                    context.Response.ContentLength64 = payload.Length;
+                    try
+                    {
+                        context.Response.OutputStream.Write(payload, 0, payload.Length);
+                        context.Response.Close();
+                    }
+                    catch (HttpListenerException)
+                    {
+                        if (index == 0) throw;
+                        // Invalid headers can make the relay close before the body is written.
+                    }
+                }
+            });
+            try
+            {
+                HttpEventApiTransport transport = new HttpEventApiTransport(ApiToken);
+                MethodInfo forward = typeof(HttpEventApiTransport).GetMethod("ForwardRequest", BindingFlags.NonPublic | BindingFlags.Instance);
+                for (int index = 0; index < media.Length; index++)
+                {
+                    HttpWebRequest request = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + port + PhotoRoute);
+                    request.Method = "POST";
+                    request.Proxy = null;
+                    request.ContentType = "application/json";
+                    request.ContentLength = Envelope.Length;
+                    bool accepted = false;
+                    try
+                    {
+                        byte[] photo = (byte[])forward.Invoke(transport, new object[] { request, Envelope, 5000 });
+                        accepted = Convert.ToBase64String(photo) == Convert.ToBase64String(Jpeg);
+                    }
+                    catch (TargetInvocationException failure)
+                    {
+                        Check(failure.InnerException is InvalidDataException, "Invalid photo backend response signals a protocol failure");
+                    }
+                    Check(accepted == (index == 0), "Backend JPEG transport rejects wrong media, encodings, and oversized responses");
+                }
+                Check(serving.Wait(5000), "Synthetic photo backend completed");
+            }
+            finally { backend.Close(); }
+        }
+    }
+
     private static int FreePort() { TcpListener listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); int port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop(); return port; }
 
     private static void TestShutdownDrain()
@@ -255,10 +382,14 @@ internal static class EventApiProxyTests
         if (body != null) { request.ContentLength = body.Length; using (Stream stream = request.GetRequestStream()) stream.Write(body, 0, body.Length); }
         HttpWebResponse response;
         try { response = (HttpWebResponse)request.GetResponse(); } catch (WebException error) { response = error.Response as HttpWebResponse; if (response == null) throw; }
-        using (response) using (StreamReader reader = new StreamReader(response.GetResponseStream()))
-            return new Reply { Status = (int)response.StatusCode, Body = reader.ReadToEnd(), Cache = response.Headers["Cache-Control"], NoSniff = response.Headers["X-Content-Type-Options"], Cors = response.Headers["Access-Control-Allow-Origin"], Type = response.ContentType, Allow = response.Headers["Allow"] };
+        using (response) using (Stream stream = response.GetResponseStream()) using (MemoryStream bodyBytes = new MemoryStream())
+        {
+            stream.CopyTo(bodyBytes);
+            byte[] bytes = bodyBytes.ToArray();
+            return new Reply { Status = (int)response.StatusCode, Body = Encoding.UTF8.GetString(bytes), Bytes = bytes, Cache = response.Headers["Cache-Control"], NoSniff = response.Headers["X-Content-Type-Options"], Cors = response.Headers["Access-Control-Allow-Origin"], Type = response.ContentType, Allow = response.Headers["Allow"] };
+        }
     }
-    private sealed class Reply { public int Status; public string Body, Cache, NoSniff, Cors, Type, Allow; }
+    private sealed class Reply { public int Status; public byte[] Bytes; public string Body, Cache, NoSniff, Cors, Type, Allow; }
     private sealed class Photos : IPhotoRepository { public bool IsReady() { return true; } public PhotoData FindPhoto(string id) { return new PhotoData(new byte[] {255,216,255,217}, "image/jpeg"); } }
     private sealed class SafeLog : ISafeLog { public void Write(string category, int number) { } }
     private sealed class RecordingLog : ISafeLog { public string Last; public int Number; public void Write(string category, int number) { Last = category; Number = number; } }

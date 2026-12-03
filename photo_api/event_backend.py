@@ -29,6 +29,10 @@ from .event_store import RevisionConflict, SqlServerStore
 
 _APP_LOCK = threading.RLock()
 _CHECKIN_ROLES = frozenset(('admin', 'staff', 'checkin_staff'))
+_PHOTO_ROUTE = '/v1/event/employee-photo'
+_PHOTO_REQUEST_LIMIT = 16 * 1024
+_DIRECT_PHOTO_REQUESTS = 10
+_PHOTO_SQL_CONNECTIONS = 8
 
 
 class _ApplicationRejected(Exception):
@@ -50,7 +54,7 @@ class _ReplayApp:
 
 class EventEngine:
     """One atomic SQL transaction owns application work and its operation receipt."""
-    def __init__(self, store, app_module, config, public_origin, *, photo_fetch=None):
+    def __init__(self, store, app_module, config, public_origin, *, photo_fetch=None, direct_photo_fetch=None):
         self.store, self.app, self.config = store, app_module, validate_app_config(config)
         parsed = urlsplit(public_origin)
         if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password \
@@ -59,6 +63,8 @@ class EventEngine:
         self.origin = public_origin.rstrip('/')
         self.host = parsed.netloc
         self.photo_fetch = photo_fetch or self._photo_unavailable
+        self.direct_photo_fetch = direct_photo_fetch
+        self._direct_photo_requests = threading.BoundedSemaphore(_DIRECT_PHOTO_REQUESTS)
 
     def _photo_unavailable(self, _employee_id):
         raise self.app.EmployeePhotoError()
@@ -261,13 +267,25 @@ class EventEngine:
         return {'status': handler.response_status, 'headers': list(handler.response_headers),
                 'body': handler.wfile.getvalue()}
 
-    def _photo(self, command):
+    def handle_employee_photo(self, payload):
+        command = parse_command(payload)
+        if (command.method != 'GET' or not command.path.startswith('/api/employee-photo/')
+                or command.after_revision or command.include_replica):
+            raise ProtocolError('A photo read without replication is required.')
+        if not self._direct_photo_requests.acquire(blocking=False):
+            return {'status': 503, 'headers': [], 'body': dumps({'error': 'Photo unavailable.'})}
+        try:
+            return self._photo(command, direct=True)
+        finally:
+            self._direct_photo_requests.release()
+
+    def _photo(self, command, *, direct=False):
         """Authorize in SQL, then release both transaction and app lock before I/O."""
         employee_id = command.path.removeprefix('/api/employee-photo/')
         with _APP_LOCK:
             try:
                 with self.store.transaction() as tx, self._bind(tx):
-                    if command.after_revision > tx.revision:
+                    if not direct and command.after_revision > tx.revision:
                         raise RevisionConflict('Replica revision is ahead of SQL.')
                     headers = _request_headers([*command.headers, ('Host', self.host)], 0)
                     handler = _make_handler(self.app, 'GET', command.path, headers, b'',
@@ -281,19 +299,28 @@ class EventEngine:
                         else:
                             handler.response_status = 200
                     if handler.response_status != 200:
-                        raise _ApplicationRejected(encode_response(self._captured(handler)))
+                        raise _ApplicationRejected(self._captured(handler))
+                    # Successful authorization can refresh the staff session's last-seen timestamp.
                     tx.finish(None, None, {})
-                    result = self._response(tx, command, {},
-                                            reserve_bytes=4 * ((self.app.PHOTO_MAX_BYTES + 2) // 3) + 4096)
+                    if not direct:
+                        result = self._response(tx, command, {},
+                                                reserve_bytes=4 * ((self.app.PHOTO_MAX_BYTES + 2) // 3) + 4096)
             except _ApplicationRejected as rejected:
+                if direct:
+                    return rejected.response
                 with self.store.transaction() as tx:
-                    return self._response(tx, command, rejected.response)
+                    return self._response(tx, command, encode_response(rejected.response))
         try:
-            photo = self.photo_fetch(employee_id)
+            fetch = (self.direct_photo_fetch or self.photo_fetch) if direct else self.photo_fetch
+            photo = fetch(employee_id)
+            if direct and (not isinstance(photo, bytes) or not 5 <= len(photo) <= self.app.PHOTO_MAX_BYTES
+                           or not photo.startswith(b'\xff\xd8\xff') or not photo.endswith(b'\xff\xd9')):
+                raise self.app.EmployeePhotoError()
             handler.send_bytes(photo, 'image/jpeg', extra_headers={'Vary': 'Cookie'})
         except self.app.EmployeePhotoError as error:
             handler.fail(str(error), error.status)
-        return {**result, **encode_response(self._captured(handler))}
+        captured = self._captured(handler)
+        return captured if direct else {**result, **encode_response(captured)}
 
     def _cancel_or_missing(self, tx, command, digest):
         status = 409 if command.cancel_if_missing else 404
@@ -329,17 +356,19 @@ def validate_api_token(token):
     return token
 
 
-def local_photo_fetch(app_module, token, *, connection_factory=HTTPConnection):
+def local_photo_fetch(app_module, token, *, connection_factory=HTTPConnection, slots=None, slot_wait=0, timeout=8):
     """Photos stay on the same API listener; this client never follows redirects."""
+    slots = slots if slots is not None else app_module.PHOTO_PROXY_SLOTS
+
     def fetch(employee_id):
         if not isinstance(employee_id, str) or not re.fullmatch(r'[0-9]{7}', employee_id):
             raise app_module.EmployeePhotoError(400)
-        if not app_module.PHOTO_PROXY_SLOTS.acquire(blocking=False):
+        if not slots.acquire(timeout=slot_wait):
             raise app_module.EmployeePhotoError()
         connection, response, timer = None, None, None
-        deadline = time.monotonic() + 8
+        deadline = time.monotonic() + timeout
         try:
-            connection = connection_factory('127.0.0.1', 8765, timeout=8)
+            connection = connection_factory('127.0.0.1', 8765, timeout=timeout)
             connection.connect()
             # HTTPConnection may detach a closing socket after getresponse().
             # Retain that exact socket for deadline cancellation of a body read.
@@ -376,7 +405,7 @@ def local_photo_fetch(app_module, token, *, connection_factory=HTTPConnection):
                     if connection is not None:
                         connection.close()
                 finally:
-                    app_module.PHOTO_PROXY_SLOTS.release()
+                    slots.release()
     return fetch
 
 
@@ -424,9 +453,11 @@ class _EventHandler(BaseHTTPRequestHandler):
         pass
 
     def _reply(self, status, value):
-        body = dumps(value)
+        self._reply_bytes(status, dumps(value), 'application/json; charset=utf-8')
+
+    def _reply_bytes(self, status, body, content_type):
         self.send_response(status)
-        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'private, no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
@@ -459,14 +490,15 @@ class _EventHandler(BaseHTTPRequestHandler):
             self._reply(202, {'status': 'stopping'})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
-        if self.path not in ('/v1/event/request', '/v1/event/snapshot'):
+        photo_request = self.path == _PHOTO_ROUTE
+        if not photo_request and self.path not in ('/v1/event/request', '/v1/event/snapshot'):
             return self._reply(404, {'error': 'Not found.'})
         lengths = self.headers.get_all('Content-Length', [])
         if len(lengths) != 1 or not re.fullmatch(r'[0-9]{1,8}', lengths[0]) \
                 or self.headers.get('Transfer-Encoding') is not None:
             return self._reply(400, {'error': 'Invalid request framing.'})
         length = int(lengths[0])
-        if length > MAX_REQUEST_BYTES:
+        if length > (_PHOTO_REQUEST_LIMIT if photo_request else MAX_REQUEST_BYTES):
             return self._reply(413, {'error': 'Request is too large.'})
         if self.headers.get_content_type() != 'application/json':
             return self._reply(415, {'error': 'JSON is required.'})
@@ -475,6 +507,10 @@ class _EventHandler(BaseHTTPRequestHandler):
             if len(raw) != length:
                 raise ProtocolError('Incomplete request.')
             payload = decode_json(raw)
+            if photo_request:
+                picture = self.server.engine.handle_employee_photo(payload)
+                media_type = 'image/jpeg' if picture['status'] == 200 else 'application/json; charset=utf-8'
+                return self._reply_bytes(picture['status'], picture['body'], media_type)
             result = self.server.engine.handle(payload) if self.path.endswith('/request') else self.server.engine.snapshot(payload)
             if len(dumps(result)) > MAX_RESPONSE_BYTES:
                 raise ProtocolError('Response is too large.')
@@ -509,8 +545,11 @@ def main():
     # The trusted launcher converts .NET SQL settings with OdbcConnectionStringBuilder.
     # Its prepared string is never placed in argv, environment variables, or logs.
     store = SqlServerStore(connection_string, schema=schema)
+    photo_slots = threading.BoundedSemaphore(_PHOTO_SQL_CONNECTIONS)
     engine = EventEngine(store, app, config, settings.get('PublicOrigin', ''),
-                         photo_fetch=local_photo_fetch(app, token))
+                         photo_fetch=local_photo_fetch(app, token, slots=photo_slots),
+                         direct_photo_fetch=local_photo_fetch(app, token, slots=photo_slots,
+                                                              slot_wait=1.5, timeout=6))
     store.initialize()
     server = EventHTTPServer(('127.0.0.1', 8766), engine, token)
     try:

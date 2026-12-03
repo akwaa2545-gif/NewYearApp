@@ -53,7 +53,7 @@ Browser -> Pages -> Worker / Durable Object coordinator
                      -> retained SQLite mirror and durable recovery queue
 ```
 
-Both Windows listeners bind only to loopback. The C# photo API proxies only the fixed `/v1/event/request` and `/v1/event/snapshot` routes to the Python event backend. It does not expose arbitrary SQL or arbitrary network destinations. `EventDeskEventBackend` supervises Python and loads the existing protected SQL settings; `EventDeskPhotoApi` remains responsible for photos and authenticated proxying. `Cloudflared` carries the existing tunnel.
+Both Windows listeners bind only to loopback. The C# photo API proxies the fixed `/v1/event/request`, `/v1/event/snapshot`, and `/v1/event/employee-photo` routes to the Python event backend. The dedicated photo route checks the staff session and employee membership before returning a bounded JPEG. `EventDeskEventBackend` supervises Python and loads the existing protected SQL settings. `EventDeskPhotoApi` reads photos from SQL and proxies authenticated requests. `Cloudflared` carries the tunnel.
 
 ### Prepare the host and package
 
@@ -161,7 +161,7 @@ Back up SQL, the hosted mirror/queue, and signing configuration before migration
 
 1. Build the [Cloudflare bundle](cloudflare/README.md#build-and-publish) from the same reviewed revision as the private API package. Record SHA-256 hashes for the Worker modules, changed assets, and native source files. Keep verified rollback copies of the live Worker modules, static manifest, and native files.
 2. Merge the new static manifest with any existing authorized deployment-only assets. Upload missing chunks to the existing KV namespace and verify their lengths and hashes before activating the manifest.
-3. When a release changes native handlers or the request protocol, stage the matching `app.py` and `photo_api/event_protocol.py` on the private host. Apply them with the existing service procedure, preserve file permissions, restart the event backend, and verify SQL health before enabling new routes at the edge.
+3. When a release changes native handlers or the request protocol, stage the matching Python files on the private host. Use the existing service procedure, preserve file permissions, restart the event backend, and verify SQL health. For direct employee photos, update the C# photo relay and the private gateway before activating the main Worker. Verify the new private route returns `image/jpeg` with a valid staff session.
 4. Publish the Worker modules and merged `STATIC_MANIFEST`. Preserve the current secret and service bindings, Durable Object namespace, and canonical `PUBLIC_ORIGIN`. Both Pages entries share this Worker, so the code update reaches both addresses.
 5. Check the public page and projector, verify changed asset hashes, and confirm SQL sign-in and projector state. For a live reorder smoke test, use an order that fails validation without writing. Repeat it with the same operation ID and verify the matching SQL receipt. Test successful reorder and lost-response recovery in an isolated database.
 

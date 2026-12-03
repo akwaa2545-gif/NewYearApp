@@ -6,6 +6,9 @@ const ACCESS = randomBytes(32).toString('hex') + '-fixture-alphabet';
 const BACKEND = randomBytes(32).toString('hex') + '-fixture-alphabet';
 const COMMAND = JSON.stringify({ schema_version: 1, method: 'GET', path: '/api/me' });
 const RESULT = JSON.stringify({ schema_version: 1, status: 200, body_base64: 'e30=' });
+const PHOTO_ROUTE = '/v1/event/employee-photo';
+const PHOTO_COMMAND = JSON.stringify({ schema_version: 1, method: 'GET', path: '/api/employee-photo/0000001' });
+const JPEG = Uint8Array.of(255, 216, 255, 224, 0, 2, 255, 217);
 const encoder = new TextEncoder();
 function env(fetcher) { return { PHOTO_SCOPE: 'all-employees', PHOTO_API_TOKEN: BACKEND, PILOT_ACCESS_TOKEN: ACCESS, PHOTO_API: { fetch: fetcher } }; }
 function input(path = '/v1/event/request', options = {}) {
@@ -35,6 +38,88 @@ test('event routes use the same authenticated VPC service and exact backend byte
     assert.equal(seen.headers.get('Authorization'), `Bearer ${BACKEND}`);
     assert.deepEqual([...seen.headers.keys()].sort(), ['accept', 'authorization', 'content-type']);
     assert.equal(await seen.text(), COMMAND);
+    safe(response);
+  }
+});
+
+test('employee photo relays private raw JPEG bytes using only the fixed VPC destination', async () => {
+  let received;
+  const response = await gateway(input(PHOTO_ROUTE, { body: PHOTO_COMMAND,
+    headers: { Authorization: `Bearer ${ACCESS}`, 'Content-Type': 'application/json', Cookie: 'ignored' },
+  }), env(async request => {
+    received = request;
+    const chunks = new ReadableStream({ start(controller) {
+      controller.enqueue(JPEG.subarray(0, 2)); controller.enqueue(JPEG.subarray(2)); controller.close();
+    } });
+    return new Response(chunks, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(JPEG.length),
+      'Set-Cookie': 'private', Location: 'https://example.invalid/' } });
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(received.url, `http://127.0.0.1:8765${PHOTO_ROUTE}`);
+  assert.equal(received.method, 'POST');
+  assert.equal(received.redirect, 'manual');
+  assert.equal(received.headers.get('Authorization'), `Bearer ${BACKEND}`);
+  assert.equal(received.headers.get('Accept'), 'image/jpeg');
+  assert.equal(received.headers.get('Cookie'), null);
+  assert.equal(await received.text(), PHOTO_COMMAND);
+  assert.equal(response.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(response.headers.get('Content-Length'), String(JPEG.length));
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), JPEG);
+  safe(response);
+});
+
+test('employee photo is private, preserves the pilot allowlist, and bounds the request envelope', async () => {
+  let calls = 0;
+  const environment = env(async () => { calls++; return new Response(JPEG, { headers: { 'Content-Type': 'image/jpeg' } }); });
+  const body = PHOTO_COMMAND;
+  assert.equal((await gateway(input(PHOTO_ROUTE, { body, headers: { 'Content-Type': 'application/json' } }), environment)).status, 401);
+  assert.equal((await gateway(input(PHOTO_ROUTE, { method: 'GET', body: undefined }), environment)).status, 405);
+  assert.equal((await gateway(input(PHOTO_ROUTE + '?employee=0000001', { body }), environment)).status, 400);
+  for (const invalid of ['broken-json', COMMAND, PHOTO_COMMAND.replace('0000001', '1'), PHOTO_COMMAND.replace('GET', 'POST')]) {
+    assert.equal((await gateway(input(PHOTO_ROUTE, { body: invalid }), environment)).status, 400);
+  }
+  const pilot = { ...environment, PHOTO_SCOPE: 'pilot',
+    PILOT_EMPLOYEE_IDS: JSON.stringify(Array.from({ length: 10 }, (_, i) => String(i + 2).padStart(7, '0'))) };
+  assert.equal((await gateway(input(PHOTO_ROUTE, { body }), pilot)).status, 404);
+  assert.equal((await gateway(input(PHOTO_ROUTE, { body: ' '.repeat(16 * 1024 + 1) }), environment)).status, 413);
+  assert.equal(calls, 0);
+  assert.equal((await gateway(input(PHOTO_ROUTE, { body: PHOTO_COMMAND.replace('0000001', '0000002') }), pilot)).status, 200);
+  assert.equal(calls, 1);
+});
+
+test('employee photo rejects malformed JPEGs, incorrect lengths, encodings and oversized streams', async () => {
+  const limit = 256 * 1024;
+  for (const [bytes, headers] of [
+    [JPEG, { 'Content-Type': 'image/png' }],
+    [JPEG, { 'Content-Encoding': 'gzip' }],
+    [JPEG, { 'Content-Length': String(JPEG.length + 1) }],
+    [JPEG, { 'Content-Length': String(limit + 1) }],
+    [JPEG, { 'Content-Length': 'junk' }],
+    [JPEG.subarray(0, 6), {}],
+    [Uint8Array.of(0, ...JPEG), {}],
+  ]) {
+    const response = await gateway(input(PHOTO_ROUTE, { body: PHOTO_COMMAND }), env(async () =>
+      new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', ...headers } })));
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'bad request' });
+    safe(response);
+  }
+  let cancelled = false;
+  const body = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(limit + 1)); },
+    cancel() { cancelled = true; } });
+  const oversized = await gateway(input(PHOTO_ROUTE, { body: PHOTO_COMMAND }), env(async () =>
+    new Response(body, { headers: { 'Content-Type': 'image/jpeg' } })));
+  assert.equal(oversized.status, 400);
+  assert.equal(cancelled, true);
+});
+
+test('employee photo sanitizes upstream failures and preserves the rate-limit status', async () => {
+  for (const [status, expected] of [[400, 400], [401, 401], [403, 403], [404, 404], [405, 405],
+    [413, 413], [415, 415], [429, 429], [503, 503], [302, 400], [409, 400]]) {
+    const response = await gateway(input(PHOTO_ROUTE, { body: PHOTO_COMMAND }), env(async () =>
+      new Response('private backend error', { status, headers: { Location: 'https://example.invalid/' } })));
+    assert.equal(response.status, expected);
+    assert.doesNotMatch(await response.text(), /private backend/);
     safe(response);
   }
 });
@@ -126,17 +211,21 @@ test('upstream streamed byte overflow is cancelled even when announced size lies
 
 test('total deadline aborts stalled upload, backend fetch and backend response', async () => {
   const { proxyEventRequest } = (await modules)[1];
-  for (const stage of ['upload', 'fetch', 'response']) {
-    let signal, cancelled = false;
-    const slow = () => new ReadableStream({ pull() { return new Promise(() => {}); }, cancel() { cancelled = true; } });
-    const request = input(undefined, stage === 'upload' ? { body: slow() } : {});
-    const response = await proxyEventRequest(request, { backendToken: BACKEND, service: { fetch: async request => {
-      signal = request.signal;
-      return stage === 'fetch' ? new Promise(() => {}) : upstream(slow());
-    } } }, { deadlineMs: 15 });
-    assert.equal(response.status, 503); safe(response);
-    if (stage !== 'upload') assert.equal(signal.aborted, true);
-    if (stage !== 'fetch') assert.equal(cancelled, true);
+  const routes = [[undefined, COMMAND, upstream], [PHOTO_ROUTE, PHOTO_COMMAND, body =>
+    new Response(body, { headers: { 'Content-Type': 'image/jpeg' } })]];
+  for (const [path, command, reply] of routes) {
+    for (const stage of ['upload', 'fetch', 'response']) {
+      let signal, cancelled = false;
+      const slow = () => new ReadableStream({ pull() { return new Promise(() => {}); }, cancel() { cancelled = true; } });
+      const request = input(path, { body: stage === 'upload' ? slow() : command });
+      const response = await proxyEventRequest(request, { backendToken: BACKEND, service: { fetch: async request => {
+        signal = request.signal;
+        return stage === 'fetch' ? new Promise(() => {}) : reply(slow());
+      } } }, { deadlineMs: 15 });
+      assert.equal(response.status, 503); safe(response);
+      if (stage !== 'upload') assert.equal(signal.aborted, true);
+      if (stage !== 'fetch') assert.equal(cancelled, true);
+    }
   }
 });
 

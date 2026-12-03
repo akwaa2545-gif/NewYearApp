@@ -249,7 +249,8 @@ class WorkerDirectTests(unittest.IsolatedAsyncioTestCase):
         self.worker.env = SimpleNamespace(PUBLIC_ORIGIN='https://eventdesk.example',
             APP_CONFIG=json.dumps(self.config), PHOTO_PILOT=object(),
             STATE=SimpleNamespace(getByName=Mock(return_value=self.backend)))
-        self.worker._direct_transport = AsyncMock(side_effect=lambda _kind, value: reply(value))
+        self.worker._direct_transport = AsyncMock(side_effect=lambda kind, value:
+            (200, b'\xff\xd8\xfffixture\xff\xd9') if kind == 'employee-photo' else reply(value))
         self.tasks = []
         self.worker.ctx = SimpleNamespace(waitUntil=self.tasks.append)
         self.addAsyncCleanup(self.drain)

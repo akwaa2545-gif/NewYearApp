@@ -347,6 +347,7 @@ namespace EventDesk.PhotoApi
         public const int MaxPhotoBytes = 256 * 1024;
         private readonly HttpListener listener = new HttpListener();
         private readonly SemaphoreSlim workers = new SemaphoreSlim(32, 32);
+        private readonly SemaphoreSlim photoWorkers = new SemaphoreSlim(EventApiProxy.MaxConcurrentPhotos, EventApiProxy.MaxConcurrentPhotos);
         private readonly ManualResetEventSlim drained = new ManualResetEventSlim(true);
         private readonly object lifecycle = new object();
         private readonly string token;
@@ -431,7 +432,8 @@ namespace EventDesk.PhotoApi
                     finally { Close(context); }
                     continue;
                 }
-                if (!workers.Wait(0))
+                SemaphoreSlim admission = EventApiProxy.IsPhotoRoute(context.Request.RawUrl) ? photoWorkers : workers;
+                if (!admission.Wait(0))
                 {
                     try { SendText(context, 503, "unavailable\n"); }
                     catch (Exception error) { LogFailure(error, "response_error"); }
@@ -439,17 +441,16 @@ namespace EventDesk.PhotoApi
                     continue;
                 }
                 lock (lifecycle) { active++; drained.Reset(); }
-                if (!ThreadPool.QueueUserWorkItem(HandleWork, context))
+                if (!ThreadPool.QueueUserWorkItem(delegate { HandleWork(context, admission); }))
                 {
                     Close(context);
-                    CompleteWork();
+                    CompleteWork(admission);
                 }
             }
         }
 
-        private void HandleWork(object state)
+        private void HandleWork(HttpListenerContext context, SemaphoreSlim admission)
         {
-            HttpListenerContext context = (HttpListenerContext)state;
             try { Handle(context); }
             catch (Exception error)
             {
@@ -457,12 +458,12 @@ namespace EventDesk.PhotoApi
                 try { SendText(context, 503, "unavailable\n"); }
                 catch (Exception writeError) { LogFailure(writeError, "response_error"); }
             }
-            finally { try { Close(context); } finally { CompleteWork(); } }
+            finally { try { Close(context); } finally { CompleteWork(admission); } }
         }
 
-        private void CompleteWork()
+        private void CompleteWork(SemaphoreSlim admission)
         {
-            workers.Release();
+            admission.Release();
             lock (lifecycle) { active--; if (active == 0) drained.Set(); }
         }
 

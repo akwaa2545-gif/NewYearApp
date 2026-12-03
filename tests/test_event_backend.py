@@ -496,6 +496,96 @@ class EventBackendTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             EventHTTPServer(('0.0.0.0', 0), self.engine, secrets.token_urlsafe(36))
 
+    def test_private_photo_requires_bearer_staff_and_existing_employee_then_returns_raw_jpeg(self):
+        from unittest.mock import Mock
+        picture = b'\xff\xd8\xfftest\xff\xd9'
+        fetch = Mock(return_value=picture)
+        self.engine.photo_fetch = fetch
+        request, token = self._start_private_server()
+        cookie, csrf = self.staff()
+        photo = self.command('/api/employee-photo/0000123', method='GET',
+                             include_replica=False, headers=[('Cookie', cookie)])
+        for payload, auth, expected in (
+                (photo, None, 401), ({**photo, 'headers': []}, token, 401),
+                ({**photo, 'path': '/api/employee-photo/9999999'}, token, 404),
+                ({**photo, 'after_revision': 1}, token, 400),
+                ({**photo, 'include_replica': True}, token, 400),
+                (self.command('/api/scan/checkin', data={'code': '0000123'},
+                              headers=[('X-CSRF-Token', csrf), ('Cookie', cookie)]), token, 400)):
+            with self.subTest(expected=expected), self.assertRaises(urllib.error.HTTPError) as caught:
+                request('/v1/event/employee-photo', payload, auth)
+            with caught.exception as response:
+                self.assertEqual(response.code, expected)
+                self.assertEqual(response.headers.get_content_type(), 'application/json')
+                self.assertIn('error', json.load(response))
+        fetch.assert_not_called()
+        stale = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(timespec='seconds')
+        with self.store.transaction() as tx:
+            tx.db.execute('UPDATE staff_sessions SET last_seen=?', (stale,))
+            revision = tx.finish(None, None, {})
+        with request('/v1/event/employee-photo', photo, token) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get_content_type(), 'image/jpeg')
+            self.assertEqual(response.headers['Content-Length'], str(len(picture)))
+            self.assertIn('no-store', response.headers['Cache-Control'])
+            self.assertEqual(response.read(), picture)
+        fetch.assert_called_once_with('0000123')
+        with self.store.transaction() as tx:
+            self.assertEqual(tx.revision, revision + 1)
+            changes, complete, _ = tx.replication(revision, 64 * 1024)
+            self.assertTrue(complete)
+            self.assertEqual([change['table'] for change in changes[0]['changes']], ['staff_sessions'])
+
+    def test_private_photo_burst_keeps_checkin_available_while_photos_are_in_flight(self):
+        from concurrent.futures import ThreadPoolExecutor
+        picture = b'\xff\xd8\xfftest\xff\xd9'
+        started, release = threading.Barrier(11), threading.Event()
+
+        def fetch(_employee_id):
+            started.wait(3)
+            if not release.wait(8):
+                raise AssertionError('Photo test deadline expired.')
+            return picture
+
+        self.engine.photo_fetch = fetch
+        request, token = self._start_private_server()
+        cookie, csrf = self.staff()
+
+        def read_photo():
+            payload = self.command('/api/employee-photo/0000123', method='GET',
+                                   headers=[('Cookie', cookie)], include_replica=False)
+            with request('/v1/event/employee-photo', payload, token) as response:
+                return response.status, response.read()
+
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            photos = [pool.submit(read_photo) for _ in range(10)]
+            try:
+                started.wait(3)
+                payload = self.command('/api/scan/checkin', data={'code': '0000123'},
+                                       headers=[('Cookie', cookie), ('X-CSRF-Token', csrf)])
+                with request('/v1/event/request', payload, token) as checkin:
+                    self.assertEqual(json.load(checkin)['status'], 200)
+            finally:
+                release.set()
+            self.assertEqual([photo.result(timeout=3) for photo in photos], [(200, picture)] * 10)
+
+    def _start_private_server(self):
+        token = secrets.token_urlsafe(36)
+        server = EventHTTPServer(('127.0.0.1', 0), self.engine, token)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+
+        def request(path, payload, bearer):
+            headers = {'Content-Type': 'application/json'}
+            if bearer:
+                headers['Authorization'] = 'Bearer ' + bearer
+            url = f'http://127.0.0.1:{server.server_port}{path}'
+            return urllib.request.urlopen(urllib.request.Request(url, data=protocol.dumps(payload),
+                                                                headers=headers), timeout=3)
+
+        return request, token
+
     def test_private_shutdown_requires_authentication_and_exact_empty_body(self):
         from unittest.mock import Mock
         token = secrets.token_urlsafe(36)

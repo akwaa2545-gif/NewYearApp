@@ -76,6 +76,71 @@ class SQLWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(['Accept', headers['Accept']], request_envelope(original, b'')['headers'])
         self.assertIn(['Accept', headers['Accept']], request_envelope(display, b'')['headers'])
 
+    async def test_public_employee_photo_uses_fixed_raw_transport(self):
+        image = b'\xff\xd8\xfffixture\xff\xd9'
+        fetch = AsyncMock(return_value=SimpleNamespace(status=200, redirected=False,
+            headers=Headers({'Content-Type': 'image/jpeg', 'Content-Length': str(len(image))}),
+            body=SimpleNamespace(getReader=lambda: Reader([image]))))
+        worker = self.module.Default()
+        worker.env = SimpleNamespace(PUBLIC_ORIGIN='https://eventdesk.example', APP_CONFIG='{}',
+            PHOTO_PILOT=SimpleNamespace(fetch=fetch),
+            PHOTO_PILOT_ACCESS_TOKEN='Synthetic-event-gateway-token-0123456789')
+        worker._coordinate = AsyncMock(side_effect=AssertionError('Unexpected coordinator request'))
+        worker._direct_operation = AsyncMock(side_effect=AssertionError('Unexpected event JSON route'))
+        incoming = request('/api/employee-photo/0000123', headers={
+            'Cookie': 'party_session=fixture', 'Authorization': 'Bearer browser-value'})
+        reply = await worker.fetch(incoming)
+        self.assertEqual(reply.status, 200)
+        self.assertEqual(reply.body, image)
+        self.assertEqual(reply.headers.get('Content-Type'), 'image/jpeg')
+        self.assertEqual(reply.headers.get('Cache-Control'), 'no-store')
+        self.assertEqual(reply.headers.get('Vary'), 'Cookie')
+        sent = fetch.await_args.args[0]
+        self.assertEqual(sent.url, 'https://eventdesk-photo-pilot.pages.dev/v1/event/employee-photo')
+        self.assertEqual(sent.headers.get('Accept'), 'image/jpeg')
+        envelope = json.loads(sent.body)
+        self.assertEqual(envelope['path'], '/api/employee-photo/0000123')
+        self.assertEqual(envelope['method'], 'GET')
+        self.assertEqual(envelope['headers'], [['Cookie', 'party_session=fixture']])
+        self.assertFalse(envelope['include_replica'])
+        self.assertIsNone(envelope['operation_id'])
+
+    async def test_photo_error_does_not_take_checkin_off_direct_sql(self):
+        fetch = AsyncMock(return_value=SimpleNamespace(status=503, redirected=False, headers=Headers(), body=None))
+        worker = self.module.Default()
+        worker.env = SimpleNamespace(PUBLIC_ORIGIN='https://eventdesk.example', APP_CONFIG='{}',
+            PHOTO_PILOT=SimpleNamespace(fetch=fetch),
+            PHOTO_PILOT_ACCESS_TOKEN='Synthetic-event-gateway-token-0123456789')
+        worker._coordinate = AsyncMock(side_effect=AssertionError('Unexpected coordinator request'))
+        worker._direct_operation = AsyncMock(return_value='direct check-in')
+        result = await worker.fetch(request('/api/employee-photo/0000123'))
+        self.assertEqual(result.status, 503)
+        worker._direct_operation.assert_not_called()
+        self.assertEqual(await worker.fetch(request('/api/scan/checkin', method='POST')), 'direct check-in')
+        worker._coordinate.assert_not_called()
+
+    async def test_photo_route_keeps_missing_images_and_invalid_jpegs_on_the_private_path(self):
+        image = b'\xff\xd8\xfffixture\xff\xd9'
+        for status, headers, expected in (
+            (404, {}, 404),
+            (200, {'Content-Type': 'image/jpeg', 'Content-Length': str(len(image) + 1)}, 503),
+            (200, {'Content-Type': 'text/plain', 'Content-Length': str(len(image))}, 503),
+        ):
+            with self.subTest(status=status, headers=headers):
+                upstream = SimpleNamespace(status=status, headers=Headers(headers), redirected=False,
+                    body=SimpleNamespace(getReader=lambda: Reader([image])))
+                fetch = AsyncMock(return_value=upstream)
+                worker = self.module.Default()
+                worker.env = SimpleNamespace(PUBLIC_ORIGIN='https://eventdesk.example', APP_CONFIG='{}',
+                    PHOTO_PILOT=SimpleNamespace(fetch=fetch),
+                    PHOTO_PILOT_ACCESS_TOKEN='Synthetic-event-gateway-token-0123456789')
+                worker._coordinate = AsyncMock(side_effect=AssertionError('Unexpected coordinator request'))
+                worker._direct_operation = AsyncMock(side_effect=AssertionError('Unexpected event JSON route'))
+                result = await worker.fetch(request('/api/employee-photo/0000123'))
+                self.assertEqual(result.status, expected)
+                self.assertEqual(result.headers.get('Cache-Control'), 'no-store')
+                fetch.assert_awaited_once()
+
     async def test_sql_transport_preserves_config_rejection_as_protocol_failure(self):
         worker = self.worker(PHOTO_PILOT_ACCESS_TOKEN='Synthetic-event-gateway-token-0123456789',
             PHOTO_PILOT=SimpleNamespace(fetch=AsyncMock(return_value=SimpleNamespace(status=401,

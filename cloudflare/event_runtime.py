@@ -17,6 +17,8 @@ from eventdesk_storage.schema import TABLES
 
 MAX_ENVELOPE_BYTES = 12 * 1024 * 1024
 MAX_REPLY_BYTES = 24 * 1024 * 1024
+MAX_PHOTO_ENVELOPE_BYTES = 16 * 1024
+MAX_PHOTO_REPLY_BYTES = 256 * 1024
 FORWARDED_HEADERS = ('Content-Type', 'Cookie', 'Origin', 'X-CSRF-Token', 'Sec-Fetch-Site', 'Last-Event-ID')
 
 
@@ -73,22 +75,46 @@ def _json_pairs(pairs):
     return value
 
 
+async def _read_photo_reply(result, read_body):
+    if result.status in (400, 401, 403, 404, 405, 413, 415, 429):
+        return result.status, b''
+    if result.status >= 500:
+        raise PrimaryUnavailable('Photo service is unavailable.')
+    length = result.headers.get('Content-Length') or ''
+    if (result.status != 200 or result.headers.get('Content-Type') != 'image/jpeg'
+            or (result.headers.get('Content-Encoding') or 'identity') != 'identity'
+            or not re.fullmatch(r'[0-9]{1,6}', length)
+            or not 5 <= int(length) <= MAX_PHOTO_REPLY_BYTES):
+        raise PrimaryProtocolError('Invalid photo service response.')
+    try:
+        data = await read_body(result, MAX_PHOTO_REPLY_BYTES)
+    except ValueError as error:
+        raise PrimaryProtocolError('Invalid photo service response.') from error
+    if len(data) != int(length) or not data.startswith(b'\xff\xd8\xff') or not data.endswith(b'\xff\xd9'):
+        raise PrimaryProtocolError('Invalid photo service response.')
+    return 200, data
+
+
 async def sql_transport(env, js, read_body, kind, payload, *, timeout=32):
     if type(timeout) not in (int, float) or not 0 < timeout <= 32:
         raise PrimaryProtocolError('Invalid SQL service deadline.')
-    if kind not in ('request', 'snapshot'):
+    if kind not in ('request', 'snapshot', 'employee-photo'):
         raise PrimaryProtocolError('Invalid SQL service route.')
+    photo = kind == 'employee-photo'
     service, token = getattr(env, 'PHOTO_PILOT', None), getattr(env, 'PHOTO_PILOT_ACCESS_TOKEN', None)
     if (service is None or not isinstance(token, str) or not 32 <= len(token) <= 512
             or not re.fullmatch(r'[!-~]+', token) or len(set(token)) < 12):
         raise PrimaryProtocolError('SQL service is not configured.')
     raw = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-    if len(raw.encode('utf-8')) > MAX_ENVELOPE_BYTES:
+    limit = MAX_PHOTO_ENVELOPE_BYTES if photo else MAX_ENVELOPE_BYTES
+    if len(raw.encode('utf-8')) > limit:
         raise PrimaryProtocolError('SQL request is too large.')
     headers = js.Headers.new()
     for name, value in (('Authorization', 'Bearer ' + token), ('Content-Type', 'application/json'),
                         ('Accept-Encoding', 'identity')):
         headers.set(name, value)
+    if photo:
+        headers.set('Accept', 'image/jpeg')
     controller = js.AbortController.new()
     loop = asyncio.get_running_loop()
     timer = loop.call_later(timeout, controller.abort)
@@ -98,6 +124,10 @@ async def sql_transport(env, js, read_body, kind, payload, *, timeout=32):
                            'redirect': 'manual', 'signal': controller.signal}, dict_converter=js.Object.fromEntries))
         fetched = await service.fetch(incoming)
         result = getattr(fetched, 'js_response', fetched)
+        if photo:
+            if getattr(result, 'redirected', False):
+                raise PrimaryProtocolError('Unexpected photo service redirect.')
+            return await _read_photo_reply(result, read_body)
         if result.status in (400, 401, 403, 404, 405, 409, 413, 415):
             raise PrimaryProtocolError('SQL service rejected its configuration or request.')
         if result.status >= 500:
