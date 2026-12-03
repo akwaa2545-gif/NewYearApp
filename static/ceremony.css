@@ -1,0 +1,422 @@
+/* These lights follow the painted ribbons and floor rim in the hall artwork.
+   The SVG uses the same cover crop as .scene-art, independently of the stage. */
+.hall-lights { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .85; }
+.hall-floor-light ellipse, .hall-winner-light ellipse { fill: currentColor; mask: url(#hall-soft-edge); }
+.hall-floor-light { opacity: .34; }
+.hall-streak, .hall-twinkles use, .hall-motes use, #hallIdleGlint, .hall-winner-light { opacity: 0; }
+.presentation:has(#drawStage.is-revealed:not([hidden])) .hall-winner-light { opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  .hall-lights { transition: opacity .8s ease; }
+  .presentation:not([data-md-energy="charging"],[data-md-energy="pulse"]):is(.is-entering-prize,.is-digit-game-playing) .hall-lights,
+  .presentation:not([data-md-energy="charging"],[data-md-energy="pulse"]):has(#drawStage:is([data-energy="charging"],[data-energy="pulse"]),#projectorDigits.is-rolling) .hall-lights { opacity: .36; }
+  .hall-floor-light { animation: hall-reflections 9s ease-in-out infinite alternate; }
+  .hall-streak {
+    stroke-dasharray: 10 110;
+    animation: hall-ribbon-sweep 14s ease-in-out var(--sweep-delay, -1s) infinite;
+  }
+  .hall-rim { animation-duration: 18s; animation-direction: reverse; }
+  .hall-twinkles use { animation: hall-glint 11s ease-in-out var(--glint-delay, 0s) infinite; }
+  .hall-motes use { animation: hall-drift 13s ease-out var(--glint-delay, 0s) infinite; }
+  .presentation:is(.is-overview,.is-welcome):not(.is-entering-prize) #hallIdleGlint,
+  .is-standard-draw:has(#drawStage[data-energy="ready"]:not([hidden],.is-revealed)) #hallIdleGlint {
+    animation: hall-glint 22s ease-in-out -14s infinite;
+  }
+  .presentation:has(#drawStage.is-revealed:not([hidden])) .hall-winner-light {
+    animation: hall-winner-bloom 3.4s ease-out both;
+  }
+}
+@keyframes hall-reflections {
+  from { opacity: .26; transform: translateY(0); }
+  to { opacity: .55; transform: translateY(5px); }
+}
+@keyframes hall-ribbon-sweep {
+  0% { stroke-dashoffset: 11; opacity: 0; }
+  7% { opacity: .67; }
+  37%,100% { stroke-dashoffset: -102; opacity: 0; }
+}
+@keyframes hall-glint {
+  0%,15%,100% { opacity: 0; }
+  4% { opacity: .92; }
+}
+@keyframes hall-drift {
+  0%,42%,100% { opacity: 0; }
+  11% { opacity: .84; }
+  0% { transform: translate(0,6px); }
+  42%,100% { transform: translate(14px,-23px); }
+}
+@keyframes hall-winner-bloom {
+  from { opacity: 0; }
+  27% { opacity: .92; }
+  to { opacity: .5; }
+}
+
+/* Event identity and foreground scenery share the projector's safe area. */
+.event-header {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  color: #fff8e6;
+  pointer-events: none;
+  animation: event-arrive .68s ease-out both;
+}
+.event-header h1 {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .22em;
+  width: 68%;
+  margin: 0 auto;
+  padding: 1.25cqh 0 1.7cqh;
+  color: #f4f6fa;
+  font: italic 650 4.65cqh/1 "Segoe UI", Arial, sans-serif;
+  letter-spacing: -.03em;
+  text-shadow: 0 .17cqh .1cqh #091532;
+}
+.event-header h1::before, .event-header h1::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: polygon(0 0,100% 0,89% 94%,78% 94%,77.4% 100%,22.6% 100%,22% 94%,11% 94%);
+}
+.event-header h1::before {
+  background: linear-gradient(108deg,#64462c,#ffce76 11%,#fdf5cb 13%,#254277 22%,#71d6ff 49%,#fff9e6 50%,#254277 77%,#fff3c1 89%,#a86624);
+}
+.event-header h1::after {
+  inset: 0 .43cqh .31cqh;
+  background: radial-gradient(ellipse at 50% 122%,#154794,transparent 53%),linear-gradient(120deg,#0c1534,#11326b 30%,#081d4e 66%,#0c1836);
+}
+.event-wordmark {
+  width: 21.15cqh;
+  height: 4.77cqh;
+  align-self: center;
+  background: linear-gradient(170deg,#fff 28%,#dce9ff 62%,#fff 70%,#99afcc);
+  mask: url('/static/assets/tokin-projector-logo.png') -1.33cqh -1.47cqh / 24.5cqh auto no-repeat;
+  font-size: 0;
+}
+.event-header strong { font: italic 650 5.3cqh/.9 Georgia,serif; }
+.event-header p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin: 1.05cqh 0 .85cqh;
+  color: #ffde91;
+  font: 600 2.05cqh/1.2 "Segoe UI",Arial,sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .35em;
+}
+.event-header p::before,.event-header p::after {
+  content: ""; width: 6cqw; height: 1px; background: linear-gradient(90deg,transparent,#ffe2a2);
+}
+.event-header p::after { rotate: 180deg; }
+.event-header h2 {
+  display: none;
+  width: fit-content;
+  min-width: 30cqw;
+  margin: .65cqh auto 0;
+  padding: .2cqh 3.6cqw .9cqh;
+  background: linear-gradient(90deg,transparent,#081a40 16% 84%,transparent);
+  border-block: 1px solid;
+  border-image: linear-gradient(90deg,transparent,#ba863c 15%,#ffedb0 50%,#ba863c 85%,transparent) 1;
+  color: #ffe3a1;
+  font: italic 600 5.3cqh/1.12 Georgia,serif;
+  text-shadow: 0 .2cqh .15cqh #261b29,0 0 1.2cqh #c7863433;
+}
+.is-digit-game-playing .game-title { display: block; }
+
+/* The featured column and the draw hero share one fixed, stage-relative footing. */
+.scene-content {
+  --showcase-top: 17cqh;
+  --center-foot: 68.4cqh;
+  --center-deck-height: 12.1cqh;
+}
+.reward-overview:has(.poster-prizes--showcase) {
+  inset: var(--showcase-top) 1.6% 4.6%; padding: 0; overflow: visible; isolation: isolate;
+}
+.overview-floor {
+  position: absolute; inset: 24.3% 1.6% 4.6%; pointer-events: none;
+  opacity: 0; transition: opacity .5s ease-in-out;
+}
+.presentation:not(.is-standard-draw.is-entering-prize) .scene-content:has(#prizeBoard:not([hidden]) .poster-prizes--showcase) .overview-floor { opacity: 1; }
+.overview-floor::before {
+  content: ""; position: absolute; pointer-events: none; z-index: -1;
+  inset: -8% -2% -8%;
+  background: radial-gradient(ellipse at 50% 44%,#ffdeaa61,transparent 40%),
+    radial-gradient(ellipse at 50% 92%,#b7afdc64,transparent 71%);
+}
+.overview-floor::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: 48% -8.5% -10%; border-radius: 50% / 27%;
+  border-block: .36cqh solid #ffe4a6bd;
+  background: radial-gradient(ellipse at 51% 0%,#f8dda236,transparent 39%),
+    linear-gradient(107deg,#a6bce33d,#584c9047 29%,#cac0e359 52%,#353f7554 78%,#afc5f84a);
+  box-shadow: inset 0 .6cqh 1.4cqh #c3b8f373,0 -.28cqh .5cqh #3828469c,
+    0 .6cqh 0 #253256,0 .78cqh .28cqh #dac096;
+}
+.poster-prizes--showcase {
+  grid-template-columns: repeat(60,minmax(0,1fr));
+  grid-template-rows: 47% 35.25%;
+  gap: 0; align-content: space-between;
+}
+.poster-prizes--showcase .poster-prize {
+  --deck-width: 97%; --deck-height: 8.6cqh;
+  padding: 0; gap: 0; grid-template: "visual" minmax(0,1fr) / minmax(0,1fr);
+}
+.poster-prizes--showcase .poster-prize:not(.poster-prize--featured) {
+  grid-column: var(--prize-column) / span var(--prize-span); grid-row: var(--prize-row);
+  width: 96%; height: 100%; justify-self: center; align-self: end;
+}
+.poster-prizes--showcase .poster-prize[data-row="rear"]:not(.is-major) { height: 71%; --deck-height: 7.6cqh; }
+.poster-prizes--showcase .poster-prize[data-row="front"] { height: 96%; }
+.poster-prizes--showcase .poster-prize.is-major { height: 98%; --deck-height: 8.4cqh; }
+.poster-prizes--showcase .poster-prize--featured {
+  grid-column: 23 / span 16; grid-row: 1; align-self: start;
+  height: calc(var(--center-foot) - var(--showcase-top)); --deck-height: var(--center-deck-height);
+}
+.poster-prizes--showcase .poster-prize--featured .poster-prize-visual { margin: 0; }
+.poster-prizes--showcase .poster-prize .poster-prize-base, .central-podium .poster-prize-base {
+  inset: auto auto 0 50%; translate: -50% 0;
+  width: var(--deck-width); height: var(--deck-height);
+  filter: drop-shadow(0 .48cqh .33cqh #17182e91);
+}
+.poster-prize-base { aspect-ratio: 4 / 1; }
+.featured-deck { display: none; }
+:is(.central-podium,.poster-prize--featured) .poster-prize-base { overflow: visible; }
+:is(.central-podium,.poster-prize--featured) .featured-deck { display: inline; }
+.central-podium {
+  --deck-width: 140%; --deck-height: var(--center-deck-height);
+  position: absolute; isolation: isolate; pointer-events: none; visibility: hidden;
+  left: 50%; translate: -50% 0; width: calc(96.8% * 16 / 60);
+  top: var(--showcase-top); height: calc(var(--center-foot) - var(--showcase-top));
+}
+.scene-content:has(#prizeBoard:not([hidden]) .poster-prizes--showcase) .central-podium,
+.is-standard-draw .central-podium { visibility: visible; }
+.is-entering-prize:not(.is-standard-draw) .central-podium { opacity: 0; transition: opacity .5s ease-in-out; }
+.is-entering-prize:not(.is-standard-draw):has(.poster-prize--featured.is-selected) .central-podium { transition: none; }
+.poster-prizes--showcase .poster-prize:not(.poster-prize--featured) .poster-prize-visual::before, .central-podium::before {
+  content: ""; position: absolute; inset: auto auto -.9cqh 50%; translate: -50% 0;
+  width: calc(var(--deck-width) * 1.07); height: 3.4cqh; pointer-events: none;
+  background: radial-gradient(ellipse 24% 27% at 49% 73%,#fff0cba6,transparent),
+    radial-gradient(ellipse 47% 42% at 48% 78%,#edac678a,transparent),
+    radial-gradient(ellipse,#161623c9 5%,#2d2c427d 42%,transparent 73%);
+}
+.poster-prizes--showcase .poster-prize:not(.poster-prize--featured) .poster-prize-visual::after, .central-podium::after {
+  content: ""; position: absolute; pointer-events: none; top: calc(100% - .2cqh); left: 50%;
+  translate: -50% 0; transform: scaleY(-1);
+  width: var(--deck-width); height: calc(var(--deck-height) * .55);
+  background: url('/static/assets/overview-podium.webp') center/100% 100% no-repeat;
+  opacity: .48; filter: blur(.17cqh);
+  mask-image: linear-gradient(to top,black,transparent 92%);
+}
+.poster-prize img { width: 94%; margin: auto; height: calc(100% - 2.85cqh); }
+.poster-prizes--showcase .poster-prize img { height: calc(100% - var(--deck-height) * .75); }
+.poster-photo--motorcycle img { scale: 1.47; transform-origin: 50% 90%; translate: 0 2.05cqh; }
+.poster-photo--tv img { scale: 1.19; transform-origin: 50% 80%; translate: 0 4.55cqh; }
+.poster-prizes--showcase .poster-prize--featured img { width: 97%; height: calc(100% - var(--deck-height) * .62); }
+.central-spotlight { position: absolute; pointer-events: none; z-index: -1; }
+.poster-prizes--showcase .poster-prize--featured::before { content: none; }
+.poster-prize--featured::before,.central-spotlight {
+  inset: -7% -49% 2%;
+  background: radial-gradient(ellipse 47% 31% at 50% 77%,#fff8dc 10%,#ffe2abed 48%,#ffc98c80 71%,transparent),
+    repeating-conic-gradient(from -5deg at 50% 80%,transparent 0deg 5deg,#fff1c389 5.4deg,transparent 6.1deg 13deg),
+    conic-gradient(from -.18turn at 50% 80%,#ffdeab00,#ffbe7e8c .08turn,#fff2c8 .13turn,#ffe4b87d .23turn,#ffca9e91 .29turn,transparent .36turn),
+    radial-gradient(ellipse 56% 54% at 50% 66%,#ffd890 8%,#e5b5a2b3 60%,transparent);
+  mask-image: radial-gradient(ellipse 52% 67% at 50% 77%,black 37%,#000c 59%,transparent 99%);
+}
+.is-standard-draw .prize-set::before { display: none; }
+.poster-prize-label,.prize-nameplate { color: #fff2cc; text-shadow: 0 .1em .15em #030d26; }
+.poster-prize-name,.prize-nameplate { text-transform: none; letter-spacing: 0; }
+.poster-prizes:not(.poster-prizes--showcase) .poster-prize:not(.poster-prize--featured) .poster-prize-label {
+  justify-self: center; width: 92%; margin: 0; min-height: 4.65cqh; translate: 0 -2.05cqh;
+  font: 700 1.88cqh/1.07 "Segoe UI",Pridi,sans-serif;
+}
+.poster-prizes--showcase .poster-prize .poster-prize-label {
+  position: absolute; grid-area: auto; inset: auto auto .35cqh 50%; translate: -50% 0;
+  width: 84%; height: 5.45cqh; min-height: 0; margin: 0; padding: 0 4.6%;
+  color: #fff8eb; font: 650 min(2.36cqh,1.34cqw)/1.03 "Segoe UI",Pridi,sans-serif;
+  filter: drop-shadow(0 .18cqh .14cqh #11152a9c);
+}
+.poster-prizes--showcase .poster-prize--featured .poster-prize-label {
+  inset-block-end: calc(var(--deck-height) * .46); width: 96%; height: 10.45cqh; padding-inline: 14%;
+  color: #ffe5a5; font: italic 600 min(4.57cqh,2.65cqw)/.99 Georgia,Pridi,serif;
+}
+.poster-prizes--showcase .poster-prize--featured .poster-prize-name { max-width: 6.7em; }
+.poster-prize-label .poster-gift-laurels {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  filter: drop-shadow(0 .1cqh .08cqh #392210); pointer-events: none;
+}
+.poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 8.2cqh;
+  grid-area: auto;
+  inset: 5% auto auto 0;
+  height: calc(var(--rank-badge-size) * 1.18);
+  padding: calc(var(--rank-badge-size) * .20) 0 0;
+  align-content: start;
+  background: url('/static/assets/ceremony-medal.svg') center/contain no-repeat;
+  color: #ffebb0; font: 700 calc(var(--rank-badge-size) * .29)/1 Georgia,serif;
+  text-shadow: 0 .08em .11em #322810;
+}
+.poster-prize-rank:not(.poster-prize-rank--award)::after { content: 'Prize'; font-size: .70em; font-style: italic; }
+.is-major .poster-prize-rank:not(.poster-prize-rank--award) { --rank-badge-size: 9.3cqh; }
+.poster-prizes--showcase .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 8.35cqh;
+  inset: 1% auto auto 0; padding-top: calc(var(--rank-badge-size) * .22);
+  font: 700 calc(var(--rank-badge-size) * .315)/.96 Georgia,serif;
+  filter: drop-shadow(0 .23cqh .16cqh #3c2338ab);
+}
+.poster-prizes--showcase .is-major .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 11.25cqh; left: -3%;
+}
+.poster-prizes--showcase [data-row="rear"]:not(.is-major) .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 9.65cqh;
+}
+.poster-prize .medal-ordinal { white-space: nowrap; }
+.medal-ordinal sup { font-size: .53em; vertical-align: .38em; }
+.poster-prize .poster-prize-rank:not(.poster-prize-rank--award)::after { font-size: .71em; font-style: normal; }
+.poster-prize .poster-prize-rank:not(.poster-prize-rank--award)::before {
+  content: ""; position: absolute; pointer-events: none; inset: 6% 11% 31%; border-radius: 50%;
+  background: linear-gradient(141deg,#ffefb94d,transparent 28% 73%,#e3af5e33);
+  box-shadow: inset .06cqh .12cqh .18cqh #ffedb988;
+}
+.poster-prizes--showcase .poster-prize--featured > .poster-prize-rank--award {
+  grid-area: auto; inset: 4% auto auto 4%; --rank-badge-size: 7.1cqh;
+}
+.is-overview .poster-prize { animation: event-arrive .48s ease-out backwards; }
+.is-overview .poster-prize:nth-child(2n) { animation-delay: .07s; }
+.is-overview .poster-prize:nth-child(3n) { animation-delay: .13s; }
+.poster-prizes.is-selecting .poster-prize:not(.is-selected) { scale: .95; translate: 0 .8cqh; }
+@keyframes event-arrive { from { opacity: 0; transform: translateY(.9cqh); } }
+
+.is-draw-view .prize-set { translate: 0 -3.4%; }
+.draw-platform {
+  --platform-width: min(55.2cqw,98cqh);
+  top: calc(72.25% - var(--platform-width) * 316 / 1440);
+}
+.prize-viewport { overflow: clip; }
+.is-draw-view .prize-block { --plate-width: min(31cqw,55cqh); }
+.prize-block .prize-nameplate { font-family: Georgia,Pridi,serif; font-style: italic; }
+.prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 13.8cqh;
+  inset: -7cqh auto auto calc(50% - min(22cqw,38cqh)); scale: 1;
+}
+.is-draw-view .prize-visual img { scale: 1.64; }
+.is-draw-view:not(.is-digit-game-playing) .prize-visual { margin-top: -2.7cqh; }
+.is-standard-draw .draw-platform { display: none; }
+.is-standard-draw .prize-set { z-index: 1; translate: none; transition: none; }
+.is-standard-draw .prize-viewport { inset: 12.5cqh 0 calc(100% - var(--center-foot)); }
+.is-standard-draw .prize-block { inset: 0; grid-template-rows: minmax(0,1fr) var(--center-deck-height); row-gap: 0; }
+.is-standard-draw .prize-block .prize-visual {
+  align-self: end; width: min(46cqw,calc(43cqh * var(--photo-ratio,1)));
+  height: auto; aspect-ratio: var(--photo-ratio,1); margin: 0; animation: none;
+  translate: 0 calc(var(--photo-bottom-gap,0%) + .6cqh);
+}
+.is-standard-draw .prize-visual img { scale: 1; transition: none; }
+.is-standard-draw .prize-block > :is(.prize-nameplate,.prize-plaque) { align-self: center; translate: 0 .65cqh; }
+.is-standard-draw .prize-block > .poster-prize-rank { top: 13%; }
+.is-standard-draw .poster-prizes.is-selecting .poster-prize.is-selected {
+  visibility: visible; opacity: 0; transition: opacity .5s ease-in-out;
+}
+.is-standard-draw .poster-prize.is-selected :is(img,.poster-prize-label,.poster-prize-rank) { visibility: hidden; }
+.prize-set::before {
+  content: ""; position: absolute; inset: 24% 27% 32%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 82%,#ffda858c,transparent 56%);
+  opacity: 0; transition: opacity .6s;
+}
+.is-draw-view .prize-set::before { opacity: .85; }
+.presentation:has([data-energy="charging"]) .prize-set::before { opacity: 1; }
+.id-draw-wrap { top: 72.9%; }
+.is-standard-draw .id-draw-label { display: none; }
+.is-standard-draw .id-draw-wrap {
+  display: grid;
+  grid-template-rows: 0fr auto;
+}
+.is-standard-draw .winner-info {
+  grid-area: 1 / 1;
+  display: block;
+  min-height: 0;
+  height: auto;
+  margin: 0 auto;
+  overflow: clip;
+}
+.is-standard-draw .winner-details {
+  display: grid;
+  align-content: center;
+  min-height: 10cqh;
+  margin-bottom: 1.1cqh;
+  padding: .65cqh 1.2cqw;
+}
+.is-standard-draw .winner-heading { display: none; }
+.is-standard-draw #projectorDigits { grid-area: 2 / 1; }
+.is-standard-draw .reel-circuits { top: auto; bottom: 0; height: 9.7cqh; }
+.is-standard-draw .is-revealed .id-draw-wrap {
+  top: calc(var(--center-foot) + 1.5cqh);
+  grid-template-rows: 1fr auto;
+  animation: none;
+}
+.is-standard-draw .is-revealed .reel-circuits { height: 8.5cqh; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-standard-draw .is-revealed .id-draw-wrap {
+    transition: grid-template-rows .52s ease-in-out, top .52s ease-in-out;
+  }
+}
+.id-draw-label {
+  background: #06183ddb; color: #ffedc8;
+  font: 600 1.8cqh/1.2 "Segoe UI",sans-serif; text-transform: uppercase;
+}
+#projectorDigits { gap: .67cqw; }
+#projectorDigits .id-digit { height: 9.7cqh; }
+.id-digit:not(.is-locked,.is-active) .digit-window { visibility: hidden; }
+.id-digit:not(.is-locked,.is-active)::before {
+  content: "–"; color: #fff4d7; font: 650 4.2cqh/1 Georgia,serif;
+}
+.energy-controls { top: 85%; }
+.energy-button {
+  min-height: 7.6cqh; min-width: 32cqw;
+  color: #101e3a; font: italic 800 3.05cqh/1 "Segoe UI",Pridi,sans-serif; letter-spacing: .035em;
+  background: linear-gradient(167deg,#ffdd8e,#fff3c5 18%,#eeb552 47%,#d99538 55%,#ffde94 86%,#e3a54d) padding-box,
+    linear-gradient(160deg,#fff7d9,#d19737 29%,#f8d387 45%,#a35c1b 65%,#ffedbb) border-box;
+  box-shadow: inset 0 .21cqh .32cqh #fff9d8,inset 0 -.3cqh .63cqh #975b26,0 .37cqh 0 #774413,0 .7cqh 1.3cqh #030d29,0 0 1.5cqh #ffd2795f;
+}
+.energy-button::before { border-color: #fff4c6; }
+.energy-readout { font-size: 1.8cqh; }
+.is-draw-view .energy-readout {
+  position: absolute; right: 2cqw; top: 1.9cqh; max-width: 26cqw;
+  flex-wrap: wrap; justify-content: center; padding: .65em 1.15em;
+  border: 1px solid #ceaa69; border-radius: 1.4cqh; background: linear-gradient(140deg,#142d64,#091838);
+}
+.energy-controls::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: 50%; bottom: -.8cqh; width: 35cqw; height: 3.8cqh;
+  translate: -50%; border: 1px solid #8ce4ffa6; border-radius: 50%;
+  box-shadow: 0 0 .9cqh #45a8ff99,inset 0 0 .6cqh #ffc467;
+}
+.presentation:has([data-energy="charging"]) .energy-controls::after { animation: charging-ring .95s ease-in-out infinite alternate; }
+@keyframes charging-ring { to { scale: 1.08; box-shadow: 0 0 1.7cqh #6cd5ff,inset 0 0 1.2cqh #ffd477; } }
+.draw-navigation { border: 0; background: none; box-shadow: none; }
+.draw-navigation button,.projector-sound-toggle {
+  border-radius: 2rem; background: linear-gradient(#163870,#091939); box-shadow: inset 0 1px #f8e3ae66;
+}
+.is-standard-draw #repeatProjectorDraw {
+  position: fixed;
+  right: max(2.4vw,env(safe-area-inset-right)); bottom: max(9dvh,3.75rem);
+  width: min(18vw,29vh); min-height: 5.9dvh;
+  border-color: #ffe5a4; border-radius: 3rem;
+  background: linear-gradient(170deg,#fff2c0,#f1c16a 45%,#d49a43 68%,#f4d28a);
+  box-shadow: inset 0 .12em .18em #fff2ce,0 .15em 0 #7c4a1e,0 .24em .55em #06153388;
+  color: #142348; font: 700 clamp(1rem,2.5vmin,2rem)/1.15 "Segoe UI",Pridi,sans-serif;
+}
+.is-draw-view.is-digit-game-playing .prize-set { translate: -33.8% 12.5%; }
+.is-digit-game-playing .draw-platform {
+  --platform-width: min(28.5cqw,52cqh);
+  top: calc(69.3% - var(--platform-width) * 316 / 1440);
+}
+.is-draw-view.is-digit-game-playing .prize-visual img { scale: 1.36; }
+.is-digit-game-playing .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
+  --rank-badge-size: 9.8cqh; inset: -14cqh auto auto 37.3%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-header,.is-overview .poster-prize,.energy-controls::after { animation: none; }
+}

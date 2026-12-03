@@ -23,7 +23,7 @@ window.EventDeskProjectorAudio = (() => {
     const Audio = window.AudioContext || window.webkitAudioContext;
     const buffers = new Map(), cues = new Set();
     let context, effectsGain, rollGain, lockGain;
-    let roll, victory;
+    let roll, victory, charging, shine;
     let active = false, mode = 'idle', enabled = true;
     try { enabled = window.localStorage.getItem(muteKey) !== 'off'; } catch (_) {}
 
@@ -98,6 +98,9 @@ window.EventDeskProjectorAudio = (() => {
     }
 
     function clearCues() {
+      stopCharge();
+      stop(shine);
+      shine = null;
       stop(roll);
       stop(victory);
       cues.forEach(stop);
@@ -110,9 +113,32 @@ window.EventDeskProjectorAudio = (() => {
     }
 
     function reset() {
-      if (mode === 'idle' && !cues.size) return;
+      if (mode === 'idle' && !cues.size && !charging && !shine) return;
       mode = 'idle';
       clearCues();
+    }
+
+    function stopCharge() {
+      stop(charging);
+      charging = null;
+    }
+
+    function startCharge() {
+      if (!active || !enabled || context?.state !== 'running' || charging) return;
+      stop(shine);
+      shine = null;
+      if (!buffers.has('charge')) {
+        const clip = context.createBuffer(1, Math.ceil(context.sampleRate * 1.7), context.sampleRate);
+        const samples = clip.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) {
+          const t = i / context.sampleRate, fraction = i / samples.length;
+          const wave = 2 * Math.PI * (155 * t + 68 * t * t);
+          const envelope = Math.min(1, t * 10, (1 - fraction) * 14) * (.035 + .09 * fraction);
+          samples[i] = envelope * (Math.sin(wave) + .24 * Math.sin(wave * 2));
+        }
+        buffers.set('charge', clip);
+      }
+      charging = play('charge', effectsGain);
     }
 
     function startDraw() {
@@ -143,6 +169,32 @@ window.EventDeskProjectorAudio = (() => {
       stop(roll);
       roll = null;
       mode = 'settled';
+    }
+
+    function playShine(rate) {
+      if (shine || !active || !enabled || !readVolumes().effects || window.document?.hidden || context?.state !== 'running') return;
+      if (!buffers.has('shine')) {
+        const clip = context.createBuffer(1, Math.ceil(context.sampleRate * 1.35), context.sampleRate);
+        const samples = clip.getChannelData(0);
+        // A quiet open fifth accompanies the stage lights.
+        for (const [frequency, onset] of [[1046.5, 0], [1568, .19]]) {
+          const start = Math.round(onset * context.sampleRate);
+          for (let i = start; i < samples.length; i++) {
+            const t = (i - start) / context.sampleRate, phase = 2 * Math.PI * frequency * t;
+            const envelope = Math.min(1, t / .026) * Math.exp(-5.8 * t);
+            samples[i] += .036 * envelope * (Math.sin(phase) + .18 * Math.sin(2.01 * phase));
+          }
+        }
+        buffers.set('shine', clip);
+      }
+      const source = play('shine', effectsGain, {rate});
+      if (!source) return;
+      shine = source;
+      source.onended = () => { source.disconnect(); if (shine === source) shine = null; };
+    }
+
+    function idleShine() {
+      if (mode === 'idle' && !charging) playShine(1);
     }
 
     function celebrate() {
@@ -182,7 +234,7 @@ window.EventDeskProjectorAudio = (() => {
       if (context) ramp(effectsGain.gain, readVolumes().effects, .045);
     }
 
-    return {open, close, unlock, toggle, reloadVolumes, startDraw, reelTick, finishDraw, celebrate, reset};
+    return {open, close, unlock, toggle, reloadVolumes, startDraw, startCharge, stopCharge, reelTick, idleShine, finishDraw, celebrate, reset};
   }
 
   return {create, readVolumes, saveVolumes, volumeKey};

@@ -3,63 +3,113 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#abd3f0">
+  <meta name="theme-color" content="#071438">
   <title>Projector | EventDesk</title>
   <link rel="stylesheet" href="/static/projector.css">
+  <link rel="stylesheet" href="/static/ceremony.css">
   <script defer src="/static/activity.js"></script>
   <script defer src="/static/storage-status.js"></script>
   <script defer src="/static/digit-draw.js"></script>
   <script defer src="/static/projector-audio.js"></script>
+  <script defer src="/static/projector-energy.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
+    <img class="scene-art" src="/static/assets/ceremony-hall.webp" width="1672" height="941" fetchpriority="high" alt="">
+    <svg class="hall-lights" viewBox="0 0 1672 941" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="hall-bloom">
+          <stop stop-color="white" stop-opacity=".82"/><stop offset=".17" stop-color="white" stop-opacity=".66"/>
+          <stop offset=".54" stop-color="white" stop-opacity=".19"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+        </radialGradient>
+        <mask id="hall-soft-edge" maskContentUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5" fill="url(#hall-bloom)"/></mask>
+        <g id="hall-star">
+          <circle r="12" fill="currentColor" mask="url(#hall-soft-edge)"/>
+          <path d="M0-9Q.9-1.2 7 0Q1.1.7 0 9Q-.8 1.1-7 0Q-1.1-.8 0-9Z" fill="#fff6dd"/>
+        </g>
+        <g id="hall-dust" fill="currentColor">
+          <circle r="1.6"/><circle cx="12" cy="-8" r=".9"/><circle cx="-8" cy="9" r="1.1"/>
+        </g>
+        <path id="hall-silk" pathLength="100" d="M-8 142C65 120 110 158 172 205S324 280 410 317Q487 350 538 400"/>
+        <path id="hall-floor-rim" pathLength="100" d="M-12 622Q111 519 566 513"/>
+        <g id="hall-ribbon-shine">
+          <use href="#hall-silk" stroke-width="7" opacity=".16"/><use href="#hall-silk" stroke-width="1.9"/>
+        </g>
+        <g id="hall-rim-shine">
+          <use href="#hall-floor-rim" stroke-width="6" opacity=".18"/><use href="#hall-floor-rim" stroke-width="2"/>
+        </g>
+      </defs>
+      <g class="hall-floor-light">
+        <ellipse cx="147" cy="733" rx="46" ry="180" color="#56cbff"/>
+        <ellipse cx="341" cy="582" rx="33" ry="68" color="#ffbd69"/>
+        <ellipse cx="1302" cy="634" rx="35" ry="91" color="#a798ff"/>
+        <ellipse cx="1536" cy="731" rx="46" ry="170" color="#66d9ff"/>
+      </g>
+      <g fill="none" stroke-linecap="round">
+        <use class="hall-streak" href="#hall-ribbon-shine" stroke="#9cefff"/>
+        <use class="hall-streak hall-rim" href="#hall-rim-shine" stroke="#ffe4a4"/>
+        <g transform="translate(1672) scale(-1 1)" style="--sweep-delay:-6s">
+          <use class="hall-streak" href="#hall-ribbon-shine" stroke="#e2b4ff"/>
+          <use class="hall-streak hall-rim" href="#hall-rim-shine" stroke="#ffe4a4"/>
+        </g>
+      </g>
+      <g class="hall-twinkles">
+        <use href="#hall-star" x="250" y="98" color="#ffc377"/>
+        <use href="#hall-star" x="104" y="158" color="#b9f7ff" style="--glint-delay:-4s"/>
+        <use href="#hall-star" x="296" y="455" color="#6ddfff" style="--glint-delay:-7s"/>
+        <use href="#hall-star" x="1434" y="100" color="#ffbc83" style="--glint-delay:-5.5s"/>
+        <use href="#hall-star" x="1508" y="190" color="#ffa7e8" style="--glint-delay:-2s"/>
+        <use href="#hall-star" x="1371" y="455" color="#7be7ff" style="--glint-delay:-9s"/>
+      </g>
+      <use id="hallIdleGlint" href="#hall-star" x="380" y="520" color="#ffd98b"/>
+      <g class="hall-motes">
+        <use href="#hall-dust" x="190" y="243" color="#ffe1a3"/>
+        <use href="#hall-dust" x="403" y="327" color="#9deaff" style="--glint-delay:-5s"/>
+        <use href="#hall-dust" x="1395" y="271" color="#ffd4ef" style="--glint-delay:-8s"/>
+        <use href="#hall-dust" x="1576" y="363" color="#ffe1a3" style="--glint-delay:-2s"/>
+      </g>
+      <g class="hall-winner-light">
+        <ellipse cx="836" cy="524" rx="415" ry="106" color="#f9bd69"/>
+        <ellipse cx="836" cy="589" rx="487" ry="27" color="#ffe0a4"/>
+      </g>
+    </svg>
     <div class="scene-frame">
-    <img class="scene-art" src="/static/assets/tokin-stage-no-title.png" width="2310" height="1302" alt="YAGEO Tokin - Built into Tomorrow 2027">
     <svg class="scene-effects" viewBox="0 0 1670 942" aria-hidden="true" focusable="false">
       <defs>
         <symbol id="award-plaque" viewBox="0 0 600 72">
           <defs>
-            <linearGradient id="award-gold" x2="0" y2="1">
-              <stop stop-color="#fed26d"/>
-              <stop offset=".15" stop-color="#fee292"/>
-              <stop offset=".41" stop-color="#fec250"/>
-              <stop offset=".65" stop-color="#fcb33f"/>
-              <stop offset="1" stop-color="#d57810"/>
+            <linearGradient id="award-enamel" x2="0" y2="1">
+              <stop stop-color="#294578"/><stop offset=".19" stop-color="#162d62"/>
+              <stop offset=".54" stop-color="#0b1940"/><stop offset="1" stop-color="#172348"/>
             </linearGradient>
-            <linearGradient id="award-reflection">
-              <stop stop-color="#bb6200" stop-opacity=".33"/>
-              <stop offset=".13" stop-color="#fee847" stop-opacity=".66"/>
-              <stop offset=".29" stop-color="#be6901" stop-opacity=".26"/>
-              <stop offset=".49" stop-color="#fdfbd3" stop-opacity=".72"/>
-              <stop offset=".55" stop-color="#fdf178" stop-opacity=".63"/>
-              <stop offset=".72" stop-color="#bb6200" stop-opacity=".34"/>
-              <stop offset=".87" stop-color="#fef97c" stop-opacity=".58"/>
-              <stop offset="1" stop-color="#b96201" stop-opacity=".34"/>
-            </linearGradient>
-            <linearGradient id="award-bevel" x2="0" y2="1">
-              <stop stop-color="#fffbe7"/>
-              <stop offset=".23" stop-color="#fee847"/>
-              <stop offset=".69" stop-color="#e48201"/>
-              <stop offset="1" stop-color="#ba6601"/>
+            <linearGradient id="award-bevel" x2=".75" y2="1">
+              <stop stop-color="#fff0b0"/><stop offset=".24" stop-color="#ac7328"/>
+              <stop offset=".47" stop-color="#ffe493"/><stop offset=".72" stop-color="#ad752f"/>
+              <stop offset="1" stop-color="#f8d589"/>
             </linearGradient>
             <path id="award-outline" d="M32 4H568Q576 4 582 11L596 30Q601 36 596 42L582 61Q576 68 568 68H32Q24 68 18 61L4 42Q-1 36 4 30L18 11Q24 4 32 4Z"/>
           </defs>
-          <use href="#award-outline" fill="url(#award-gold)"/>
-          <use href="#award-outline" fill="url(#award-reflection)" stroke="url(#award-bevel)" stroke-width="4"/>
+
+          <use href="#award-outline" fill="url(#award-enamel)" stroke="url(#award-bevel)" stroke-width="4"/>
           <path d="M35 10H565M35 62H565" fill="none" stroke="#fdf3c7" stroke-opacity=".68" stroke-width="1"/>
           <path d="M19 36l5-4 5 4-5 4ZM571 36l5-4 5 4-5 4Z" fill="#fee68c" stroke="#d57810" stroke-width="1"/>
         </symbol>
-        <linearGradient id="ribbon-silk" x2="1" y2=".35" gradientUnits="objectBoundingBox">
-          <stop stop-color="#c98825"/><stop offset=".32" stop-color="#ffe594"/>
-          <stop offset=".48" stop-color="#fff7d5"/><stop offset=".74" stop-color="#ecc058"/>
-          <stop offset="1" stop-color="#b87621"/>
-        </linearGradient>
-        <g id="sky-ribbon">
-          <path fill="#b67a2d" d="M-8 2 Q-1 -8 7 -5 L15 1 Q5 -2 0 6Z"/>
-          <path fill="url(#ribbon-silk)" d="M-28 12 Q-19 18 -12 6 Q-6 -6 1 -6 L7 -5 Q0 -5 -6 9 Q-14 24 -25 18Z"/>
-          <path fill="url(#ribbon-silk)" d="M7 -5 Q17 0 25 -16 L29 -20 Q25 -1 15 1 Q11 1 7 -5Z"/>
-        </g>
+        <symbol id="showcase-plaque" viewBox="0 0 360 76" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="showcase-brass" x2=".82" y2=".94">
+              <stop stop-color="#945822"/><stop offset=".14" stop-color="#fff1bc"/><stop offset=".28" stop-color="#ad6927"/>
+              <stop offset=".54" stop-color="#ffe28c"/><stop offset=".77" stop-color="#a25720"/><stop offset=".93" stop-color="#fff2c4"/><stop offset="1" stop-color="#bf873e"/>
+            </linearGradient>
+            <linearGradient id="showcase-lacquer" x2=".12" y2="1">
+              <stop stop-color="#5e5186"/><stop offset=".14" stop-color="#232851"/><stop offset=".57" stop-color="#0d1536"/>
+              <stop offset=".83" stop-color="#191a3b"/><stop offset="1" stop-color="#38325a"/>
+            </linearGradient>
+          </defs>
+          <path d="M22 1H338L344 4 359 38 344 72 338 75H22L16 72 1 38 16 4Z" fill="url(#showcase-brass)"/>
+          <path d="M23 5H337L341 7 354 38 341 69 337 71H23L19 69 6 38 19 7Z" fill="url(#showcase-lacquer)" stroke="#6d421d" stroke-width="1.2"/>
+          <path d="M23 4H337M24 72H336" stroke="#fff2ca" fill="none" stroke-opacity=".85"/>
+        </symbol>
         <path id="star-glint" d="M0 -12 Q1 -2 2 -1 L10 0 Q2 1 1 3 L0 12 Q-1 3 -2 1 L-10 0 Q-2 -1 -1 -3Z"/>
         <path id="mystery-glyph" d="M13 43Q42 11 87 8C138 4 171 24 171 58C171 92 148 110 113 126C86 138 71 152 66 171H50C51 139 64 119 93 99C120 80 131 63 131 46C131 26 116 17 91 19C65 21 48 34 41 51L38 59H10L18 51C23 46 24 43 13 43ZM71 202C68 218 53 229 37 228C23 227 15 216 18 203C21 189 35 178 51 178C65 178 74 188 71 202Z"/>
         <linearGradient id="mystery-metal" gradientUnits="userSpaceOnUse" x1="26" y1="18" x2="141" y2="222">
@@ -98,31 +148,40 @@
           <stop offset="1" stop-color="#fff9da" stop-opacity="0"/>
         </linearGradient>
         <clipPath id="mystery-surface"><use href="#mystery-glyph"/></clipPath>
+        <linearGradient id="poster-gold" x2="0" y2="1">
+          <stop stop-color="#fff5bf"/>
+          <stop offset=".36" stop-color="#f9cf60"/>
+          <stop offset=".58" stop-color="#a95313"/>
+          <stop offset=".82" stop-color="#ffe078"/>
+          <stop offset="1" stop-color="#d08a23"/>
+        </linearGradient>
+        <g id="poster-laurel" fill="url(#poster-gold)">
+          <path d="M42 96C18 81 9 58 13 27" fill="none" stroke="#f6cc66" stroke-width="2"/>
+          <path d="M13 38C4 28 7 17 13 10C19 20 18 30 13 38ZM14 49C3 44 0 34 1 28C11 33 14 41 14 49ZM15 49C18 38 24 34 30 33C28 43 23 47 15 49ZM19 65C7 62 2 55 1 47C12 50 17 56 19 65ZM21 65C20 55 26 50 33 46C34 54 29 61 21 65ZM29 80C18 80 10 75 7 67C17 66 25 71 29 80ZM31 80C27 71 32 63 38 59C40 67 37 75 31 80ZM42 92C30 95 22 92 17 85C28 82 36 85 42 92Z"/>
+        </g>
+        <linearGradient id="dais-wall">
+          <stop stop-color="#78523e"/><stop offset=".045" stop-color="#fff0b2"/><stop offset=".12" stop-color="#b88a57"/>
+          <stop offset=".3" stop-color="#dcb26d"/><stop offset=".48" stop-color="#ffe9a7"/><stop offset=".52" stop-color="#fff6ce"/>
+          <stop offset=".64" stop-color="#bc8748"/><stop offset=".81" stop-color="#dab582"/><stop offset=".94" stop-color="#ffe7b3"/><stop offset="1" stop-color="#926744"/>
+        </linearGradient>
+        <radialGradient id="dais-deck" cx=".5" cy=".34" r=".66">
+          <stop stop-color="#fff5db"/><stop offset=".38" stop-color="#f2d7ad"/><stop offset=".80" stop-color="#edcf9d"/>
+          <stop offset=".93" stop-color="#fff2ca"/><stop offset="1" stop-color="#c38e4c"/>
+        </radialGradient>
+        <image id="podium-enamel" href="/static/assets/overview-podium.webp" width="400" height="100" preserveAspectRatio="none"/>
+        <g id="podium-gold-tier">
+          <path d="M20 5A180 22 0 0 1 380 5V25A180 22 0 0 1 20 25Z" fill="url(#dais-wall)" stroke="#ddb473" stroke-width=".7"/>
+          <ellipse cx="200" cy="5" rx="180" ry="22" fill="url(#dais-deck)" stroke="#fff1c0" stroke-width="1.1"/>
+          <ellipse cx="200" cy="5" rx="168" ry="18.2" fill="none" stroke="#fff9de" stroke-width="1.2"/>
+          <path d="M20 24A180 22 0 0 0 380 24" fill="none" stroke="#fff2c0" stroke-width="1"/>
+        </g>
       </defs>
-      <g class="journey-glints" fill="none" stroke-linecap="round">
-        <path class="road-glint" pathLength="100" d="M883 731 C1020 750 966 760 906 776 S706 840 1004 940"/>
-        <path class="ribbon-glint" pathLength="100" d="M30 940 C175 917 350 838 535 808"/>
-        <path class="ribbon-glint" pathLength="100" d="M1265 873 C1433 854 1515 741 1670 713"/>
-      </g>
-      <g class="floating-ribbons">
-        <g transform="translate(525 528) scale(-1 1)">
-          <use class="air-ribbon" href="#sky-ribbon"/>
-          <use class="air-ribbon ribbon-high" x="65" y="-72" href="#sky-ribbon"/>
-        </g>
-        <g transform="translate(1140 540)">
-          <use class="air-ribbon ribbon-right" href="#sky-ribbon"/>
-          <use class="air-ribbon ribbon-high ribbon-right" x="56" y="-92" href="#sky-ribbon"/>
-        </g>
-      </g>
-      <g class="sky-glitter" fill="#fff9df">
-        <g transform="translate(414 25)"><use href="#star-glint"/></g>
-        <g transform="translate(517 39)"><use href="#star-glint"/></g>
-        <g transform="translate(410 87)"><use href="#star-glint"/></g>
-        <g transform="translate(1120 21)"><use href="#star-glint"/></g>
-        <g transform="translate(1247 132)"><use href="#star-glint"/></g>
-        <g transform="translate(1355 326)"><use href="#star-glint"/></g>
-      </g>
     </svg>
+    <template id="posterPrizePlaque">
+      <svg class="prize-plaque" viewBox="0 0 360 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <use href="#showcase-plaque"/>
+      </svg>
+    </template>
     <template id="prizePlaqueLayer">
       <svg class="prize-plaque" viewBox="0 0 600 72" aria-hidden="true" focusable="false">
         <use href="#award-plaque"/>
@@ -139,32 +198,69 @@
         </g>
       </svg>
     </template>
+    <template id="posterGiftLaurels">
+      <svg class="poster-gift-laurels" aria-hidden="true" focusable="false">
+        <svg x="4%" y="8%" width="15%" height="84%" viewBox="0 5 48 96"><use href="#poster-laurel"/></svg>
+        <svg x="81%" y="8%" width="15%" height="84%" viewBox="0 5 48 96"><use href="#poster-laurel" transform="translate(48 0) scale(-1 1)"/></svg>
+        <g class="poster-gift-sparkles" fill="#fff2ad">
+          <svg x="12%" y="13%" width="3%" height="12%" viewBox="-12 -12 24 24"><use href="#star-glint"/></svg>
+          <svg x="85%" y="72%" width="3%" height="12%" viewBox="-12 -12 24 24"><use href="#star-glint"/></svg>
+        </g>
+      </svg>
+    </template>
+    <template id="posterPrizeBase">
+      <svg class="poster-prize-base" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <use href="#podium-enamel"/>
+        <use class="featured-deck" href="#podium-gold-tier"/>
+      </svg>
+    </template>
     <div class="scene-content">
-    <header class="event-lockup">
-      <p class="event-brand">TOKIN</p>
-      <p class="event-party">NEW YEAR PARTY</p>
-      <div class="event-ornament" aria-hidden="true"><span class="bow"><i></i></span></div>
-      <h1>THE JOURNEY CONTINUE</h1>
-      <p class="event-year">2027</p>
-      <div class="presentation-tools">
-        <span id="connectionBadge" class="connection-badge is-connecting"><i></i><span>Connecting</span></span>
-        <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
-      </div>
+    <header class="event-header">
+      <h1><span class="event-wordmark" aria-label="TOKIN">TOKIN</span> Electronics <strong>2027</strong></h1>
+      <p>New Year Lucky Draw</p>
+      <h2 class="game-title">Game Draw</h2>
     </header>
+    <div class="presentation-tools">
+      <span id="connectionBadge" class="connection-badge is-connecting"><i></i><span>Connecting</span></span>
+      <button id="fullscreenToggle" class="projector-tool" type="button">Full screen</button>
+    </div>
 
-    <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
-
+    <div class="overview-floor" aria-hidden="true"></div>
+    <div id="centralPodium" class="central-podium" aria-hidden="true">
+      <svg class="poster-prize-base" viewBox="0 0 400 100" preserveAspectRatio="none" focusable="false">
+        <use href="#podium-enamel"/>
+        <use href="#podium-gold-tier"/>
+      </svg>
+      <span class="central-spotlight"></span>
+    </div>
+    <div class="prize-set">
+      <img class="draw-platform" src="/static/assets/ceremony-podium.webp" width="1440" height="316" alt="">
+      <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
+    </div>
     <section id="drawStage" class="projector-stage" hidden>
       <div class="id-draw-wrap">
+        <svg class="reel-circuits" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <g id="reel-lead" fill="none">
+              <path d="M24 50h77l15-15h52l13 13h96M59 59h63l6-6h34l14 13h97M111 25h48l12 12h102"/>
+              <g fill="currentColor" stroke="none"><circle cx="24" cy="50" r="2.2"/><circle cx="59" cy="59" r="1.8"/><circle cx="111" cy="25" r="1.6"/></g>
+            </g>
+            <g id="reel-wings"><use href="#reel-lead"/><use href="#reel-lead" transform="translate(1000) scale(-1 1)"/></g>
+          </defs>
+          <use href="#reel-wings" class="circuit-track"/>
+          <use href="#reel-wings" class="circuit-current"/>
+        </svg>
         <p class="id-draw-label">EMPLOYEE ID</p>
-        <div class="slot-cabinet">
+        <div id="slotCabinet" class="slot-cabinet">
           <div class="slot-reel-bed">
             <div id="projectorDigits" class="employee-id-draw" role="img" aria-label="Seven-digit employee ID"></div>
           </div>
           <span class="slot-lever" aria-hidden="true"><span id="slotLeverArm" class="slot-lever-arm"></span></span>
         </div>
+        <div id="energyParticles" class="energy-particles" aria-hidden="true"></div>
         <div class="winner-info">
           <div class="winner-details">
+            <span class="winner-heading">Congratulations</span>
             <p id="projectorDrawIdFallback" class="draw-id-fallback" hidden></p>
             <p id="projectorDrawWinnerName" class="draw-winner-name" aria-live="polite" hidden></p>
             <p id="projectorWinnerMeta" class="winner-department" hidden></p>
@@ -172,11 +268,23 @@
         </div>
       </div>
       <div class="stage-status"><strong id="phaseTitle">Ready</strong><span id="phaseDetail"></span></div>
+      <div id="energyControls" class="energy-controls" hidden>
+        <p class="energy-readout" role="status"><span id="energyMessage"></span><span id="eligibleCount"></span></p>
+        <button id="confirmProjectorDraw" class="energy-button" type="button" aria-keyshortcuts="Space">Hold to charge</button>
+      </div>
+    </section>
+    <section id="prizeBoard" class="reward-overview" aria-label="Published prizes" hidden>
+      <div class="reward-overview-heading" hidden><div><h2>Tonight's prizes</h2><p id="prizeBoardGuide">Start with prize 11, then draw down to prize 1.</p></div><span id="prizeBoardPage"></span></div>
+      <div class="reward-overview-stage">
+        <div class="poster-show">
+          <div id="posterPrizes" class="poster-prizes"></div>
+        </div>
+        <div id="prizeBoardRows" class="reward-overview-grid poster-data-grid" hidden></div>
+      </div>
+      <div class="overview-actions" hidden><button id="boardPrevious" class="projector-tool" type="button">Previous page</button><span id="overviewMessage"></span><button id="startShowDraw" class="projector-tool primary-tool" type="button">Start draw · Prize #11</button><button id="boardNext" class="projector-tool" type="button">Next page</button></div>
     </section>
     </div>
-
     </div>
-
     <section id="winnerStage" class="winner-stage" hidden>
       <img id="winnerPrizeImage" class="winner-prize-image" loading="lazy" alt="" hidden>
       <p class="winner-kicker">CONGRATULATIONS</p>
@@ -186,29 +294,17 @@
       <div class="winner-prize-label" id="winnerPrize">Prize</div>
       <small id="winnerRound"></small>
     </section>
-
-    <section id="prizeBoard" class="reward-overview" aria-label="Rewards and winners" hidden>
-      <div class="reward-overview-heading"><div><h2>Tonight's prizes</h2><p id="prizeBoardGuide">Start with prize 11, then draw down to prize 1.</p></div><span id="prizeBoardPage"></span></div>
-      <div class="reward-overview-stage">
-        <div class="poster-show" aria-label="Prize poster waiting for staff selection">
-          <span class="waiting-question" aria-hidden="true">?</span>
-          <div id="posterPrizes" class="poster-prizes"></div>
-        </div>
-        <div id="prizeBoardRows" class="reward-overview-grid poster-data-grid" aria-hidden="true"></div>
-      </div>
-      <div class="overview-actions"><button id="boardPrevious" class="projector-tool" type="button">Previous page</button><span id="overviewMessage"></span><button id="startShowDraw" class="projector-tool primary-tool" type="button">Start draw · Prize #11</button><button id="boardNext" class="projector-tool" type="button">Next page</button></div>
-    </section>
     <nav id="drawNavigation" class="draw-navigation" aria-label="Draw navigation" hidden>
-      <button id="showRewards" class="projector-tool" type="button">All rewards</button>
-      <button id="confirmProjectorDraw" class="projector-tool primary-tool" type="button">Draw</button>
-      <button id="prizeNext" class="projector-tool" type="button">Next prize</button>
-      <span id="showProgress"></span>
+      <div class="draw-navigation-actions">
+        <button id="showRewards" class="projector-tool" type="button">Back to All Prizes</button>
+        <button id="repeatProjectorDraw" class="projector-tool" type="button" hidden>Draw again</button>
+        <button id="prizeNext" class="projector-tool" type="button">Next Prize</button>
+      </div>
       <span id="projectorMessage" role="status"></span>
     </nav>
 
     <div id="celebration" class="celebration" aria-hidden="true"></div>
     <button id="soundToggle" class="projector-sound-toggle" type="button" hidden>Enable sound</button>
-    <footer class="presentation-footer"><span id="eligibleCount">0 eligible employees</span></footer>
   </main>
   <section id="accessScreen" class="access-screen" hidden>
     <div><span class="access-mark">E*</span><h1>Sign in</h1><a href="/">Open sign-in</a></div>

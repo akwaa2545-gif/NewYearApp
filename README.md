@@ -42,10 +42,13 @@ To rehearse the seven-digit reels, add a synthetic employee with a numeric ID su
 - Staff can scan a QR code, use a handheld barcode scanner, or enter an employee ID.
 - Administrators manage employees, attendance, wristband status, and prizes.
 - The projector view is available at `/projector`.
-- Sign in as an administrator to open **Draw**. Choose **Open projector**, then select a published prize from **Rewards** and click **Draw** to start the reels. Use **Next prize** to move on or **Clear selection** to restore the question mark. The projector can display the show in a staff session.
+- Sign in as an administrator to open **Draw**, then choose **Open projector** to display the prize board. Select a published prize from **Rewards** to put it on the stage. **Clear selection** returns to the prize board, which shows a gold question mark when there are no published prizes.
+- The projector uses the same blue-and-gold event hall for the prize board, draw, and winner reveal. A staff session can display the projector.
+- For a standard prize, hold the primary button or Space to charge and release to draw. A short press completes the charge automatically. The server saves the winner before the seven employee ID digits stop. Keep **Show employee ID** enabled to display the number on the projector.
+- After the reveal, use **Draw again** for the same prize, **Next Prize** to move on, or **All Prizes** to return to the prize board. Refreshing the same projector tab restores its submitted draw from server state.
+- All prizes, including **Special Gift from MD**, Grand Filano, and iPhone, use the standard reels.
 - If a reorder response is lost, choose **Retry prize order** under **Rewards** in the same signed-in browser session. The app resends the saved order with its original request ID.
-- During a draw, seven employee ID boxes stop one by one from left to right. The server selects and saves the winner before the visual reveal. Keep **Show employee ID** enabled in screen settings to display the number on the projector.
-- Open **Projector audio** on the staff draw page to adjust music and effects independently for projector windows in the same browser. If playback is blocked, click **Enable sound** on the projector. Press **M** on the projector to mute or unmute. The app preloads its original, royalty-free audio files from the same server as the projector.
+- Open **Projector audio** on the Draw page to adjust sound effects for projector windows in the same browser. If playback is blocked, click **Enable sound** on the projector. Press **M** to mute or unmute.
 - Camera streaming requires HTTPS or localhost. On LAN HTTP, use the photo picker, handheld scanner, or manual entry. Focus, zoom, and torch controls depend on the browser and camera.
 
 The server listens on all interfaces by default. Set `PARTY_HOST=127.0.0.1` to restrict it to this computer. The default port is `8080`.

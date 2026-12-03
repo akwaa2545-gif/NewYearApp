@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 118">
+ <defs>
+  <linearGradient id="metal" x2=".85" y2=".92"><stop stop-color="#fff3a6"/><stop offset=".18" stop-color="#ca862a"/><stop offset=".34" stop-color="#fff7cc"/><stop offset=".56" stop-color="#b37722"/><stop offset=".75" stop-color="#ffe392"/><stop offset="1" stop-color="#9d5414"/></linearGradient>
+  <radialGradient id="face" cx=".34" cy=".18" r=".9"><stop stop-color="#77542a"/><stop offset=".36" stop-color="#3f2b1c"/><stop offset=".84" stop-color="#161625"/><stop offset="1" stop-color="#694419"/></radialGradient>
+  <linearGradient id="silk" x2=".8" y2="1"><stop stop-color="#6d081d"/><stop offset=".49" stop-color="#e33337"/><stop offset="1" stop-color="#970e29"/></linearGradient>
+  <g id="sprig" fill="url(#metal)"><path d="M43 90Q4 81 6 40" fill="none" stroke="#e9bd6b" stroke-width="1.8"/><path d="M7 54Q0 48 3 36Q10 43 7 54ZM9 64Q0 61 1 51Q8 53 9 64ZM13 72Q4 72 2 63Q12 64 13 72ZM22 82Q12 83 6 75Q17 74 22 82ZM34 88Q23 92 15 84Q26 82 34 88Z"/></g>
+ </defs>
+ <path fill="url(#silk)" d="m29 68 22 10-17 39-7-14-16 4zm40 0 20 39-16-4-7 14-17-39z"/>
+ <use href="#sprig"/><use href="#sprig" transform="translate(100) scale(-1 1)"/>
+ <circle cx="50" cy="48" r="42" fill="url(#metal)" stroke="#f9d788" stroke-width="1.5"/>
+ <circle cx="50" cy="48" r="36.8" fill="url(#face)" stroke="#b67126" stroke-width="2"/>
+ <circle cx="50" cy="48" r="34.5" fill="none" stroke="#f0c87d" stroke-width=".8"/>
+ <path fill="#ffe6a1" d="m50 1 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z"/>
+</svg>

@@ -25,6 +25,15 @@ RUNTIME_FILES = (
 PACKAGES = ('qrcode', 'openpyxl', 'et_xmlfile')
 PROJECTOR_ASSETS = (
     'projector-audio.js',
+    'projector-energy.js',
+    'assets/ceremony-hall.webp',
+    'assets/ceremony-medal.svg',
+    'assets/ceremony-podium.webp',
+    'assets/overview-podium.webp',
+    'ceremony.css',
+    'assets/prize-rank-ribbon.png',
+    'assets/md-best-prize-medal.png',
+    'assets/tokin-projector-logo.png',
     'assets/nameplate/cinzel-variable.ttf',
     'assets/nameplate/pridi-semibold.ttf',
     'assets/audio/festival-loop.wav',
@@ -37,6 +46,7 @@ ASSET_MIME_TYPES = {
     '.ttf': 'font/ttf',
     '.wav': 'audio/wav',
     '.mp3': 'audio/mpeg',
+    '.webp': 'image/webp',
 }
 
 

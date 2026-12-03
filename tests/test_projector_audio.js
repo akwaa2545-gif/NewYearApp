@@ -18,9 +18,14 @@ function fixture() {
   class AudioContext {
     state = 'suspended';
     currentTime = 10;
+    sampleRate = 48000;
     addEventListener() {}
     async resume() { if (allowPlayback) this.state = 'running'; }
     decodeAudioData(bytes) { return bytes; }
+    createBuffer(_channels, length) {
+      const samples = new Float32Array(length);
+      return {getChannelData:() => samples};
+    }
     createGain() {
       const node = {gain:parameter(), connect(destination) { this.output = destination; return destination; }};
       gains.push(node);
@@ -32,7 +37,7 @@ function fixture() {
       return node;
     }
   }
-  const window = {AudioContext, localStorage:{getItem:key => saved.get(key) ?? null,
+  const window = {AudioContext, document:{hidden:false}, localStorage:{getItem:key => saved.get(key) ?? null,
     setItem:(key, value) => saved.set(key, value)}};
   vm.runInNewContext(fs.readFileSync('static/projector-audio.js', 'utf8'), {
     window, fetch:async url => {
@@ -43,7 +48,7 @@ function fixture() {
   const preferences = window.EventDeskProjectorAudio;
   const audio = preferences.create(status => statuses.push(status));
   const settle = () => new Promise(resolve => setImmediate(resolve));
-  return {audio, preferences, sources, gains, statuses, requests, settle,
+  return {audio, preferences, sources, gains, statuses, requests, settle, document:window.document,
     async unlock() { allowPlayback = true; audio.unlock(); await settle(); }};
 }
 
@@ -121,4 +126,70 @@ test('a saved zero effects volume applies before audio can start', () => {
   f.preferences.saveVolumes({effects:0});
   f.audio.open();
   assert.equal(f.gains[0].gain.automation[0].previousValue, 0);
+});
+
+test('charge uses one local rising cue on the effects bus and reset stops it', async () => {
+  const f = fixture();
+  f.audio.open();
+  await f.unlock();
+  const initial = f.sources.length;
+  f.audio.startCharge();
+  f.audio.startCharge();
+  assert.equal(f.sources.length, initial + 1);
+  const charge = f.sources.at(-1);
+  assert.equal(charge.output, f.gains[0]);
+  assert.ok(charge.buffer.getChannelData(0).some(sample => sample !== 0));
+  f.audio.reset();
+  assert.equal(charge.stopped, true);
+});
+
+test('the ambient shine stays quiet during draws and shares mute, effects volume and cleanup with winner audio', async () => {
+  const f = fixture(), {audio, sources} = f;
+  audio.open();
+  audio.idleShine();
+  assert.equal(sources.length, 0);
+  await f.unlock();
+  const initial = sources.length;
+  f.document.hidden = true;
+  audio.idleShine();
+  f.document.hidden = false;
+  f.preferences.saveVolumes({music:.4, effects:0});
+  audio.reloadVolumes();
+  audio.idleShine();
+  assert.equal(sources.length, initial);
+  f.preferences.saveVolumes({music:.4, effects:.7});
+  audio.reloadVolumes();
+
+  audio.idleShine();
+  audio.idleShine();
+  assert.equal(sources.length, initial + 1);
+  const idle = sources.at(-1);
+  assert.equal(idle.output, f.gains[0]);
+  const peak = idle.buffer.getChannelData(0).reduce((n,x) => Math.max(n,Math.abs(x)),0);
+  assert.ok(peak > .02 && peak < .07);
+  audio.startCharge();
+  assert.equal(idle.stopped, true);
+  audio.idleShine();
+  assert.equal(sources.length, initial + 2);
+  audio.startDraw();
+  audio.idleShine();
+  audio.finishDraw();
+  audio.idleShine();
+  assert.equal(sources.length, initial + 3);
+  audio.celebrate();
+  audio.celebrate();
+  audio.idleShine();
+  const fanfare = sources.at(-1);
+  assert.equal(fanfare.buffer, 'victory.wav');
+  assert.equal(sources.length, initial + 4);
+  audio.toggle();
+  assert.equal(fanfare.stopped, true);
+  audio.idleShine();
+  assert.equal(sources.length, initial + 4);
+  audio.toggle();
+  audio.idleShine();
+  assert.equal(sources.at(-1).buffer, idle.buffer);
+  audio.close();
+  assert.equal(sources.at(-1).stopped, true);
+  assert.equal(f.requests.length, 3);
 });

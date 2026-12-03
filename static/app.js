@@ -7,6 +7,7 @@ let projectorPollTimer = null, projectorRefreshInFlight = false;
 let staffProjectorState = null;
 let staffPrizeSelectionPending = false;
 let pendingRewardOrder = null;
+let staffPreviewDuringPrize = null;
 let rewardData = {drafts:[], prizes:[]};
 let winnerData = [];
 let projectorPopup = null, projectorPopupTimer = null;
@@ -52,20 +53,23 @@ function startAppBackground() {
   if (appBackgroundAllowed()) resume(false); else pauseAppBackground();
 }
 
+function staffRoundInProgress() {
+  return ['preparing','spinning','winner_selected'].includes(staffProjectorState?.phase);
+}
+
 function updateDrawAvailability() {
   const button = $('spinButton');
   const status = window.EventDeskStorage?.current();
-  const phase = staffProjectorState?.phase;
-  const saving = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving
-    || state.rewardReordering || state.prizeImageUploading || status?.offline === true;
-  const busy = saving || ['preparing','spinning','winner_selected'].includes(phase);
+  const changing = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering;
+  const saving = changing || state.prizeImageUploading || status?.offline === true;
+  const busy = saving || staffRoundInProgress();
   const selectedPrize = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   if (button) {
     button.disabled = saving || (!status?.uncertain && (busy || !selectedPrize));
     button.textContent = status?.uncertain ? 'Retry same draw' : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
   }
-  document.querySelectorAll('.reward-select-button').forEach(selectButton => {
-    selectButton.disabled = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering;
+  document.querySelectorAll('.reward-card-tile').forEach(card => {
+    card.disabled = changing;
   });
   const nextButton = $('readyNextDraw');
   if (nextButton) nextButton.disabled = busy || status?.uncertain === true || !nextSelectablePrize();
@@ -778,13 +782,18 @@ function renderSelectedPrize() {
   $('selectedPrizeProgress').textContent = prize ? `${prize.drawn} winner${prize.drawn === 1 ? '' : 's'}` : '';
   renderRewardPicture($('selectedPrizePhoto'), prize?.has_image ? rewardPictureUrl(prize) : '', 'high');
   document.querySelectorAll('.reward-card-tile').forEach(card => {
-    card.classList.toggle('is-selected', card.dataset.prizeId === String(state.selectedPrizeId));
+    const selected = card.dataset.prizeId === String(state.selectedPrizeId);
+    card.classList.toggle('is-selected', selected);
+    card.setAttribute('aria-pressed', String(selected));
   });
   renderSelectedPrizeWinners();
   updateDrawAvailability();
 }
 function syncStaffPrizeSelection() {
   if (staffPrizeSelectionPending || staffProjectorState?.prize === undefined) return;
+  if (staffPreviewDuringPrize !== null && staffPreviewDuringPrize === staffProjectorState.prize &&
+      (staffRoundInProgress() || staffProjectorState.phase === 'winner_announced')) return;
+  staffPreviewDuringPrize = null;
   const prize = staffProjectorState.phase === 'waiting' ? null
     : rewardData.prizes.find(item => item.name === staffProjectorState.prize);
   state.selectedPrizeId = prize?.id ?? null;
@@ -793,11 +802,18 @@ async function selectReward(item) {
   if (staffPrizeSelectionPending || state.drawing) return;
   const previousId = state.selectedPrizeId;
   staffPrizeSelectionPending = true;
-  state.selectedPrizeId = item?.id ?? null;
-  renderSelectedPrize();
-  if (item) $('selectedPrize').scrollIntoView({behavior:'smooth', block:'center'});
-  try { await setProjectorPhase('ready_for_next', {prize:item?.name ?? null}, false); }
-  catch (error) {
+  try {
+    state.selectedPrizeId = item?.id ?? null;
+    renderSelectedPrize();
+    if (item) $('selectedPrize').scrollIntoView({behavior:'smooth', block:'center'});
+    if (staffRoundInProgress()) {
+      // Keep the live draw on the projector while staff browse their next reward.
+      staffPreviewDuringPrize = staffProjectorState.prize;
+      if (item) toast('Reward selected. Finish the current draw on the projector first.');
+      return;
+    }
+    await setProjectorPhase('ready_for_next', {prize:item?.name ?? null}, false);
+  } catch (error) {
     state.selectedPrizeId = previousId;
     toast(error.message, 'error');
   } finally {
@@ -869,8 +885,10 @@ async function deleteSelectedPrize() {
   finally { updateDrawAvailability(); }
 }
 function rewardRow(item, isDraft, number) {
-  const row = document.createElement('div'); row.className = 'reward-row';
+  const row = document.createElement(isDraft ? 'div' : 'button');
+  row.className = 'reward-row';
   if (!isDraft) {
+    row.type = 'button';
     row.classList.add('reward-card-tile');
     row.draggable = true;
     row.title = 'Click to select or drag to reorder';
@@ -895,29 +913,24 @@ function rewardRow(item, isDraft, number) {
     image.className = 'reward-thumbnail';
     image.alt = '';
     image.draggable = false;
-    image.src = `/api/rewards/image?draft=${encodeURIComponent(item.id)}&v=${Date.now()}`;
+    image.src = '/api/rewards/image?draft=' + encodeURIComponent(item.id) + '&v=' + Date.now();
     detail.prepend(image);
   }
+  row.append(detail);
+  if (!isDraft) return row;
   const actions = document.createElement('div');
-  if (!isDraft) {
-    const select = document.createElement('button');
-    select.type = 'button'; select.className = 'reward-select-button'; select.textContent = 'Select';
-    select.addEventListener('click', event => { event.stopPropagation(); selectReward(item); });
-    actions.append(select);
-  }
-  if (isDraft) {
-    const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
-    edit.addEventListener('click', () => rewardEdit(item, true));
-    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
-    remove.addEventListener('click', async () => {
-      try {
-        await api('/api/rewards/draft/delete', {method:'POST', data:{id:item.id}});
-        resetRewardForm(); await loadRewards();
-      } catch (error) { $('rewardMessage').textContent = error.message; }
-    });
-    actions.append(edit, remove);
-  }
-  row.append(detail, actions); return row;
+  const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
+  edit.addEventListener('click', () => rewardEdit(item, true));
+  const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
+  remove.addEventListener('click', async () => {
+    try {
+      await api('/api/rewards/draft/delete', {method:'POST', data:{id:item.id}});
+      resetRewardForm(); await loadRewards();
+    } catch (error) { $('rewardMessage').textContent = error.message; }
+  });
+  actions.append(edit, remove);
+  row.append(actions);
+  return row;
 }
 function renderPublishedRewards() {
   const published = $('rewardPublishedList');
@@ -1690,13 +1703,12 @@ function createWorkspace(hostId, mode) {
 async function drawWinner(event) {
   event.preventDefault();
   if (state.profile?.role !== 'admin') { goView('draw'); return; }
-  if (state.drawing) return;
+  if (state.drawing || staffPrizeSelectionPending) return;
   const storage = window.EventDeskStorage;
   const uncertain = storage?.current().uncertain;
   if (storage?.current().offline) return toast('Draws are unavailable offline.', 'error');
   if (state.prizeImageUploading) return toast('Wait for the upload.', 'error');
-  if (staffProjectorState && ['preparing','spinning','winner_selected'].includes(staffProjectorState.phase)
-      && !uncertain) return;
+  if (staffRoundInProgress() && !uncertain) return;
   const selected = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   if (!selected && !uncertain) return;
   let prize = selected?.name;

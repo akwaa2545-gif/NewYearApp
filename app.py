@@ -2423,9 +2423,11 @@ def save_reward_draft(data):
             raise ValueError('Choose a PNG, JPEG, or WebP image.')
         try: image = base64.b64decode(match.group(2), validate=True)
         except (binascii.Error, ValueError): raise ValueError('Invalid image.') from None
-        if not image or len(image) > PRIZE_IMAGE_MAX_BYTES or _detect_prize_image_type(image) != match.group(1):
+        # A browser can report the type suggested by the filename.
+        content_type = _detect_prize_image_type(image)
+        if len(image) > PRIZE_IMAGE_MAX_BYTES or content_type is None:
             raise ValueError('Image must be a valid PNG, JPEG, or WebP, at most 4 MB.')
-        content_type, image_changed = match.group(1), True
+        image_changed = True
     with db_connection() as db:
         db.execute('BEGIN IMMEDIATE')
         if source_id and not db.execute('SELECT 1 FROM prizes WHERE id=? AND active=1', (source_id,)).fetchone():
@@ -3070,6 +3072,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                 filename = path[len('/static/'):]
                 if filename not in ('styles.css', 'app.js', 'theme-init.js', 'projector.css',
                                     'projector.js', 'projector-audio.js', 'digit-draw.css', 'digit-draw.js',
+                                    'projector-energy.js', 'ceremony.css',
                                     'assets/audio/festival-loop.wav', 'assets/audio/drum-roll.wav',
                                     'assets/audio/digit-lock.wav', 'assets/audio/victory.wav',
                                     'assets/audio/slot-machine-random-wheel.wav', 'assets/audio/payout-award-ding.wav',
@@ -3083,6 +3086,10 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/thai-temple-fair-background.png', 'assets/hometown-festival-background.png',
                                     'assets/childhood-hometown-background.png',
                                     'assets/tokin-logo.png', 'assets/tokin-2070-stage-background.png',
+                                    'assets/ceremony-hall.webp', 'assets/ceremony-medal.svg',
+                                    'assets/ceremony-podium.webp', 'assets/overview-podium.webp',
+                                    'assets/tokin-projector-logo.png', 'assets/prize-rank-ribbon.png',
+                                    'assets/md-best-prize-medal.png',
                                     'assets/tokin-stage-no-title.png'):
                     return self.fail('Not found.', 404)
                 return self.serve_static(FRONTEND / filename)
@@ -3414,7 +3421,8 @@ class PartyHandler(BaseHTTPRequestHandler):
         raw = filename.read_bytes()
         content_type = {
             '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-            '.png': 'image/png', '.otf': 'font/otf', '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
+            '.png': 'image/png', '.webp': 'image/webp', '.otf': 'font/otf',
+            '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
             '.wav': 'audio/wav',
             '.mp3': 'audio/mpeg',
         }.get(filename.suffix, 'text/javascript; charset=utf-8')

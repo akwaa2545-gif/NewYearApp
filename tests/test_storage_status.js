@@ -733,11 +733,36 @@ test('opening Draw as staff prompts for admin login and remembers Draw as the de
   assert.equal(f.calls.length, 0);
 });
 
-test('selecting a prize sends it to the projector', async () => {
+test('the draw console can preview another reward during the current reveal', async () => {
   const f = fixture([]);
   f.node('selectedPrize').scrollIntoView = () => {};
+  f.run("rewardData.prizes.push({id:2,name:'Tablet',drawn:0}); toast = () => {};");
+  f.run("renderProjectorState({sequence:5, phase:'spinning', prize:'Reward'});");
+  assert.equal(f.node('spinButton').disabled, true);
+  await f.run('selectReward(rewardData.prizes[1])');
+  assert.equal(f.run('state.selectedPrizeId'), 2);
+  assert.equal(f.node('spinButton').disabled, true);
+  await f.run('drawWinner({preventDefault(){}})');
+  assert.equal(f.calls.length, 0);
+  f.run("renderProjectorState({sequence:6, phase:'winner_announced', prize:'Reward'});");
+  assert.equal(f.run('state.selectedPrizeId'), 2);
+  assert.equal(f.node('spinButton').disabled, false);
+});
+
+test('clicking the published prize card sends it directly to the projector', async () => {
+  const f = fixture([]);
+  f.node('selectedPrize').scrollIntoView = () => {};
+  f.context.document.createElement = tag => ({
+    tag, dataset:{}, children:[], classList:{add() {}},
+    append(...children) { this.children.push(...children); },
+    addEventListener(type, callback) { this[type] = callback; }
+  });
   f.run('var projectorSelections = []; renderSelectedPrize = () => {}; setProjectorPhase = async (...args) => { projectorSelections.push(args); };');
-  await f.run("selectReward({id:3,name:'Tablet'})");
+  const card = f.run("rewardRow({id:3,name:'Tablet',quantity:1}, false, 1)");
+  assert.equal(card.tag, 'button');
+  assert.equal(card.type, 'button');
+  assert.ok(card.children.every(child => child.tag !== 'button'));
+  card.click();
   assert.equal(f.run('state.selectedPrizeId'), 3);
   assert.equal(f.run('JSON.stringify(projectorSelections)'),
     '[["ready_for_next",{"prize":"Tablet"},false]]');

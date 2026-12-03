@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 function fixture(reducedMotion = false) {
-  const frames = new Map(), events = [];
+  const frames = new Map(), events = [], steps = [];
   let clock = 0, ticket = 0;
   function element() {
     const names = new Set();
@@ -16,10 +16,12 @@ function fixture(reducedMotion = false) {
   const ctx = vm.createContext({window:{}, document:{createElement:element}, performance:{now:() => clock},
     requestAnimationFrame:cb => { frames.set(++ticket, cb); return ticket; }, cancelAnimationFrame:id => frames.delete(id)});
   vm.runInContext(fs.readFileSync('static/digit-draw.js', 'utf8'), ctx);
-  const host = element(), draw = ctx.window.EventDeskDigitDraw.create(host, {reducedMotion,onTick:e => events.push(e)});
+  const host = element(), draw = ctx.window.EventDeskDigitDraw.create(host, {
+    reducedMotion, onTick:e => events.push(e), onStep:step => steps.push(step)
+  });
   const strips = host.children.map(cell => cell.children[0].children[0]);
   const centerRow = strip => -parseFloat(strip.style.transform.slice(11)) / 100;
-  return {draw, strips, frames, events,
+  return {draw, strips, frames, events, steps,
     positions:() => strips.map(strip => centerRow(strip) - 1),
     triplet:i => {
       const strip = strips[i], center = centerRow(strip);
@@ -55,6 +57,8 @@ test('all strips roll together and settle left to right between their neighbours
     assert.equal(completed, i === 6 ? 1 : 0);
   }
   assert.deepEqual(f.events.filter(e => e.phase === 'stop').map(e => e.index), [0,1,2,3,4,5,6]);
+  assert.equal(f.steps.map(step => step.digit).join(''), id);
+  assert.deepEqual(f.steps.map(step => step.index), [0,1,2,3,4,5,6]);
   assert.equal(f.frames.size, 0);
 });
 
@@ -107,6 +111,8 @@ test('reset cancels callbacks, resets every strip, and allows the same draw to r
   f.at(120000);
   assert.equal(finished, 1);
   assert.equal(f.positions().map(r => r % 10).join(''), '0000042');
+  assert.equal(f.steps.at(-1).digit, 2);
+  assert.equal(f.steps.at(-1).duration, 0);
 });
 
 test('reduced motion and saved winners display the exact ID immediately', () => {
@@ -116,6 +122,8 @@ test('reduced motion and saved winners display the exact ID immediately', () => 
   assert.ok(called);
   assert.equal(f.frames.size, 0);
   assert.equal(f.positions().join(''), '0000042');
+  assert.equal(f.steps.length, 1);
+  assert.equal(f.steps[0].digit, 2);
   assert.equal(f.triplet(0), '901');
   assert.equal(f.draw.show('9999999'), true);
   assert.equal(f.triplet(6), '890');

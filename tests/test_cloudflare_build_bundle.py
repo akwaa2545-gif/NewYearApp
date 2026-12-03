@@ -109,6 +109,15 @@ class BuildBundleTests(unittest.TestCase):
             self.build()
         expected = {
             'projector-audio.js': 'text/javascript; charset=utf-8',
+            'projector-energy.js': 'text/javascript; charset=utf-8',
+            'assets/ceremony-hall.webp': 'image/webp',
+            'assets/ceremony-medal.svg': 'image/svg+xml',
+            'assets/ceremony-podium.webp': 'image/webp',
+            'assets/overview-podium.webp': 'image/webp',
+            'ceremony.css': 'text/css',
+            'assets/prize-rank-ribbon.png': 'image/png',
+            'assets/md-best-prize-medal.png': 'image/png',
+            'assets/tokin-projector-logo.png': 'image/png',
             'assets/nameplate/cinzel-variable.ttf': 'font/ttf',
             'assets/nameplate/pridi-semibold.ttf': 'font/ttf',
             'assets/audio/festival-loop.wav': 'audio/wav',
