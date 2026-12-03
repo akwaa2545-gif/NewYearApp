@@ -241,8 +241,8 @@
 .is-quick-plinko-view .plinko-stage {
   --plinko-center: 48.1%;
   --plinko-width: min(45cqw, 77cqh);
-  --plinko-controls-center: 84%;
-  --plinko-controls-width: 28.8%;
+  --plinko-controls-center: 84.1%;
+  --plinko-controls-width: 29.2%;
 }
 
 .is-quick-plinko-view .plinko-stage .plinko-machine {
@@ -252,9 +252,9 @@
 
 .is-quick-plinko-view .plinko-stage.is-plinko-playing .plinko-progress {
   box-sizing: border-box;
-  top: 22%;
-  min-height: 45.7cqh;
-  padding: 11.55cqh 2.14cqw 3.3cqh;
+  top: 19.6%;
+  min-height: 55.5cqh;
+  padding: 11.75cqh 2cqw 4cqh;
   isolation: isolate;
 }
 
@@ -289,11 +289,11 @@
 }
 
 .plinko-led-digit {
-  font: italic 900 81px/1 "Segoe UI", sans-serif;
+  font: italic 900 113px/1 "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
-  fill: #fff8ca;
-  stroke: #ffb52c;
-  stroke-width: 1.8px;
+  fill: #fffbe0;
+  stroke: #ffc34c;
+  stroke-width: 2.2px;
   paint-order: stroke fill;
 }
 
@@ -301,9 +301,13 @@
 .plinko-led-readout { opacity: 0; }
 .plinko-led-readout:has(.plinko-led-digit:not(:empty)) {
   opacity: 1;
-  filter: drop-shadow(0 0 3px #ffdc65) drop-shadow(0 0 9px #ff550a);
+  filter: drop-shadow(0 0 3px #ffe7a1) drop-shadow(0 0 11px #ff6415);
 }
-.is-quick-plinko-view .plinko-progress .plinko-id-digit { height: 7.5cqh; }
+.is-quick-plinko-view .plinko-progress .plinko-id { gap: .42cqw; }
+.is-quick-plinko-view .plinko-progress .plinko-id-digit {
+  height: 9.2cqh;
+  font-size: clamp(17px, min(4.65cqh, 2.8cqw), 58px);
+}
 .is-quick-plinko-view .plinko-progress .plinko-id-label { max-width: 100%; }
 
 .is-quick-plinko-view .plinko-machine .plinko-drop {
