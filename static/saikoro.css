@@ -34,8 +34,11 @@
   inherits: true;
   initial-value: 0;
 }
-.is-saikoro-view .plinko-machine #plinkoDrop,
-.is-saikoro-view #drawReadyArrow { display: none !important; }
+.is-saikoro-view .plinko-machine #plinkoDrop { display: none !important; }
+.is-saikoro-view #drawReadyArrow {
+  position-anchor: auto;
+  inset: auto 3% 7% auto;
+}
 .saikoro-cabinet #luckySpinLever {
   --lever-pull: 0;
   position: absolute;
@@ -59,7 +62,7 @@
 }
 .saikoro-cabinet #luckySpinLever:disabled { cursor: default; opacity: 1; }
 .saikoro-cabinet #luckySpinLever:enabled:active { cursor: grabbing; }
-.spin-lever-arm, .spin-lever-arm::before, .spin-lever-arm::after, #luckySpinLever::after {
+.spin-lever-arm, .spin-lever-arm::before, .spin-lever-arm::after {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -68,7 +71,7 @@
   --spin-lever-travel: var(--lever-pull);
   filter: drop-shadow(.18cqh .27cqh .18cqh #21132b72);
 }
-.spin-lever-arm::before, .spin-lever-arm::after, #luckySpinLever::after {
+.spin-lever-arm::before, .spin-lever-arm::after {
   content: "";
   background-image: url("/static/assets/lucky-spin-lever.svg");
   background-size: 400% 100%;
@@ -110,18 +113,7 @@
   outline-offset: .16cqh;
 }
 .saikoro-cabinet #luckySpinLever:focus-visible { outline: 0; }
-#luckySpinLever::after { content: none; }
-#luckySpinLever:enabled:not(.is-pulling,.is-dragging)::after {
-  content: '';
-  background-position: right center;
-  animation: spin-lever-cue 1.45s ease-in-out infinite alternate;
-}
-@keyframes spin-lever-cue {
-  from { opacity: .36; }
-  to { opacity: 1; }
-}
 @media (prefers-reduced-motion: reduce) {
-  #luckySpinLever:enabled:not(.is-pulling,.is-dragging)::after { animation: none; opacity: .82; }
   #luckySpinLever:enabled:not(.is-dragging,.is-pulling) .spin-lever-arm { transition: none; }
   #luckySpinLever.is-pulling .spin-lever-arm { animation: none; }
 }
