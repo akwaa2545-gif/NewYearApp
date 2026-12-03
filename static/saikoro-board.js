@@ -8,6 +8,8 @@ window.EventDeskSaikoroBoard = (() => {
   const S = Math.sin(.72), C = Math.cos(.72); // Above the tray, looking toward its rear.
   const EYE = [0, S, C];
   const RADIUS = 81, FOOT = 256;
+  // Outer lanes hold the original pair. The final die joins them in the center.
+  const lanes = [[],[null,300,null],[186,null,414],[113,300,487]];
   const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
   const times = (a, s) => a.map(v => v * s);
   const plus = (a, b) => a.map((v, i) => v + b[i]);
@@ -95,7 +97,7 @@ window.EventDeskSaikoroBoard = (() => {
       ['0%','#ffd47d',0],['62%','#ffcf74',0],['78%','#ffdc91',.75],['88%','#91efff',.4],['100%','#45bfff',0]
     ]);
     const shadows = node('g',{},svg);
-    const dice = Array.from({length:2}, (_,i) => {
+    const dice = Array.from({length:3}, (_,i) => {
       const shadow = node('ellipse',{fill:paint('shadow')},shadows);
       const core = node('ellipse',{fill:paint('shadow')},shadows);
       const contact = node('ellipse',{fill:paint('contact'),opacity:0,'data-floor-impact':i},shadows);
@@ -120,26 +122,28 @@ window.EventDeskSaikoroBoard = (() => {
         return {stops,group,edge,coat,bevels,etch,mark};
       });
       // Slightly different azimuths show the depth even when both dice land on the same digit.
-      const resting = faces.map(face=>multiply(axisAngle(UP,i ? .18 : -.20),face.resting));
-      return {body,shadow,core,contact,sides,resting,x:i?414:186,q:resting[i?7:2]};
+      const resting = faces.map(face=>multiply(axisAngle(UP,[-.20,.04,.18][i]),face.resting));
+      return {body,shadow,core,contact,sides,resting,x:lanes[3][i],q:resting[[2,5,7][i]],radius:RADIUS};
     });
     let frame = 0, pending = null;
+    let prepFrame = 0, preparedCount = 0;
     const project = p => [p[0],p[2]*S-p[1]*C];
-    function draw(die, q, x, jump, depth=0, impactAge=1) {
-      die.x = x; die.q = q;
+    function draw(die, q, x, jump, depth=0, impactAge=1, radius=RADIUS) {
+      die.x = x; die.q = q; die.radius = radius;
+      const scale=radius/RADIUS;
       const rotated = vertices.map(p => rotate(q,p));
       // Keep the lowest actual vertex touching the tray on each impact.
-      const lift = -Math.min(...rotated.map(p => p[1])) * RADIUS;
+      const lift = -Math.min(...rotated.map(p => p[1])) * radius;
       const floor = FOOT - RADIUS*.46*S + depth;
       const cy = floor - (lift+jump)*C;
-      const screen = p => [x+p[0]*RADIUS,cy+(p[2]*S-p[1]*C)*RADIUS];
+      const screen = p => [x+p[0]*radius,cy+(p[2]*S-p[1]*C)*radius];
       const xy = rotated.map(screen);
       const positions = pts => pts.map(p => p.map(v => v.toFixed(2)).join(',')).join(' ');
       if (impactAge >= 0 && impactAge < 1) {
         die.contact.setAttribute('cx',x);
         die.contact.setAttribute('cy',floor+6);
-        die.contact.setAttribute('rx',74+30*impactAge);
-        die.contact.setAttribute('ry',17+9*impactAge);
+        die.contact.setAttribute('rx',(74+30*impactAge)*scale);
+        die.contact.setAttribute('ry',(17+9*impactAge)*scale);
         die.contact.setAttribute('opacity',.68*(1-impactAge)**2);
       } else {
         die.contact.setAttribute('opacity',0);
@@ -147,8 +151,8 @@ window.EventDeskSaikoroBoard = (() => {
       for (const [shape,spread,opacity] of [[die.shadow,1,.92],[die.core,.56,.82]]) {
         shape.setAttribute('cx',x + (12+jump*.23)*spread);
         shape.setAttribute('cy',floor+4);
-        shape.setAttribute('rx',(79+jump*.15)*spread);
-        shape.setAttribute('ry',(24+jump*.1)*spread);
+        shape.setAttribute('rx',(79+jump*.15)*spread*scale);
+        shape.setAttribute('ry',(24+jump*.1)*spread*scale);
         shape.setAttribute('opacity',opacity/(1+jump*.012));
       }
       faces.forEach((face,digit) => {
@@ -179,35 +183,67 @@ window.EventDeskSaikoroBoard = (() => {
           [2,[3+5*light,12+19*light,37+56*light]]]) {
           stops[index].setAttribute('stop-color','rgb('+rgb.map(Math.round).join(',')+')');
         }
-        const a=times(project(rotate(q,face.right)),RADIUS);
-        const b=times(project(rotate(q,face.up)),-RADIUS);
+        const a=times(project(rotate(q,face.right)),radius);
+        const b=times(project(rotate(q,face.up)),-radius);
         mark.setAttribute('transform','matrix('+[...a,...b,...center].map(v=>v.toFixed(3)).join(' ')+')');
       });
     }
     function hide(die,hidden) {
+      die.shown=!hidden;
       for (const part of [die.body,die.shadow,die.core,die.contact]) part.setAttribute('visibility',hidden?'hidden':'visible');
     }
+    function stopPreparation() {
+      if (prepFrame) cancelAnimationFrame(prepFrame);
+      prepFrame=0;
+    }
     function cancel() {
+      stopPreparation();
       if (frame) cancelAnimationFrame(frame);
       frame=0;
       if (pending) { pending.resolve(false); pending=null; }
       host.dataset.rolling='false';
     }
-    function place(digits, confirmed) {
+    function arrange(count) {
+      const positions=[];
       dice.forEach((die,i)=>{
-        hide(die,i>=digits.length);
+        const x=lanes[count][i];
+        if (x!==null) positions.push({die,x,radius:count===3?68:RADIUS,startX:die.shown?die.x:x,startRadius:die.shown?die.radius:0});
+        if (x===null || !die.shown) delete die.body.dataset.topDigit;
+        hide(die,x===null);
+      });
+      preparedCount=count;
+      return positions;
+    }
+    function place(digits, confirmed) {
+      stopPreparation();
+      arrange(digits.length).forEach(({die,x,radius},i)=>{
         delete die.body.dataset.topDigit;
-        if (i>=digits.length) return;
-        draw(die,die.resting[Number(digits[i])],digits.length===1?300:i?414:186,0);
+        draw(die,die.resting[Number(digits[i])],x,0,0,1,radius);
         if (confirmed) die.body.dataset.topDigit=String(digits[i]);
       });
       host.dataset.restingDigits=confirmed?digits.join(''):'';
       svg.setAttribute('aria-label',confirmed?'Dice landed on '+digits.join(', '):'Two ten-sided dice ready to roll');
     }
     function reset() { cancel(); place([2,7],false); }
+    function fitProgress(elapsed) {
+      const t=Math.max(0,Math.min(1,elapsed/300));
+      return t*t*(3-2*t);
+    }
+    function prepareRoll(count) {
+      if (pending || count===preparedCount || ![1,2,3].includes(count)) return;
+      stopPreparation();
+      const positions=arrange(count), start=performance.now();
+      function tick(stamp) {
+        const f=reducedMotion?.matches?1:fitProgress(stamp-start);
+        positions.forEach(({die,startX,x,startRadius,radius})=>
+          draw(die,die.q,startX+(x-startX)*f,0,0,1,startRadius+(radius-startRadius)*f));
+        prepFrame=f<1?requestAnimationFrame(tick):0;
+      }
+      tick(start);
+    }
     function validated(digits) {
-      if (!Array.isArray(digits) || digits.length<1 || digits.length>2 ||
-          !digits.every(d => /^[0-9]$/.test(String(d)))) throw new Error('Expected one or two saved dice digits.');
+      if (!Array.isArray(digits) || digits.length<1 || digits.length>3 ||
+          !digits.every(d => /^[0-9]$/.test(String(d)))) throw new Error('Expected one to three saved dice digits.');
       return digits.map(String);
     }
     function setRestingDigits(values) {
@@ -219,18 +255,18 @@ window.EventDeskSaikoroBoard = (() => {
     function play(values,{onImpact}={}) {
       if (pending) return pending.promise;
       const digits=validated(values);
+      stopPreparation();
       if (reducedMotion?.matches) { place(digits,true); return Promise.resolve(true); }
       const start=performance.now();
-      const shots=digits.map((digit,i)=>{
-        const die=dice[i], sign=i?-1:1;
-        hide(die,false); delete die.body.dataset.topDigit;
-        return {die,startX:die.x,endX:digits.length===1?300:i?414:186,initial:die.q,target:die.resting[Number(digit)],
+      const shots=arrange(digits.length).map((lane,i)=>{
+        const die=lane.die, sign=i%2?-1:1;
+        delete die.body.dataset.topDigit;
+        return {...lane,initial:die.q,target:die.resting[Number(digits[i])],
           axis:unit([sign*(.55+Math.random()*.5),Math.random()*.9-.45,.34+Math.random()*.5]),
           crossAxis:unit([Math.random()*.6-.3,sign*(.6+Math.random()*.4),-.65]),
-          reach:(Math.random()*.35+.7)*sign*27, duration:1640+Math.random()*170, impact:0,
+          reach:(Math.random()*.35+.7)*sign*(digits.length===3?9:27), duration:1640+Math.random()*170, impact:0,
           turns:1+Math.floor(Math.random()*2), peak:75+Math.random()*18};
       });
-      if (shots.length===1) hide(dice[1],true);
       host.dataset.restingDigits='';
       host.dataset.rolling='true';
       svg.setAttribute('aria-label','Dice rolling');
@@ -250,8 +286,10 @@ window.EventDeskSaikoroBoard = (() => {
           const base=interpolate(shot.initial,shot.target,travel);
           const rotation=multiply(axisAngle(shot.crossAxis,TAU*travel),
             multiply(axisAngle(shot.axis,TAU*shot.turns*travel),base));
-          draw(shot.die,rotation,shot.startX+(shot.endX-shot.startX)*travel+shot.reach*Math.sin(Math.PI*travel),
-            shot.peak*energy[hop]*arc, -9*Math.sin(Math.PI*travel), (t-contacts[1])*shot.duration/170);
+          const f=fitProgress(stamp-start);
+          draw(shot.die,rotation,shot.startX+(shot.x-shot.startX)*f+shot.reach*Math.sin(Math.PI*travel),
+            shot.peak*energy[hop]*arc, -9*Math.sin(Math.PI*travel), (t-contacts[1])*shot.duration/170,
+            shot.startRadius+(shot.radius-shot.startRadius)*f);
           const impacts=t===1?energy.length:hop;
           if (impacts>shot.impact) { shot.impact=impacts; onImpact?.(impacts-1); }
           if (t<1) finished=false;
@@ -264,7 +302,7 @@ window.EventDeskSaikoroBoard = (() => {
       return promise;
     }
     reset();
-    return {reset,setRestingDigits,play};
+    return {reset,setRestingDigits,prepareRoll,play};
   }
   return {create};
 })();

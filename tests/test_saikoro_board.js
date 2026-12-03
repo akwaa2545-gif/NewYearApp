@@ -53,15 +53,21 @@ test('Saikoro lands every saved digit on an upright physical D10 face, including
   const f = fixture(true);
   for (const digit of '0123456789') {
     await f.board.play([digit,digit]);
-    for (const body of f.bodies) f.checkLanded(body,digit);
-    const [left,right]=f.bodies.map(f.bounds);
+    const visible=f.bodies.filter(body=>body.attrs.visibility==='visible');
+    assert.equal(visible.length,2);
+    for (const body of visible) f.checkLanded(body,digit);
+    const [left,right]=visible.map(f.bounds);
     assert.ok(left.right < right.left);
     assert.equal(f.host.dataset.restingDigits,digit+digit);
+    await f.board.play([digit,digit,digit]);
+    for (const body of f.bodies) f.checkLanded(body,digit);
+    assert.equal(f.host.dataset.restingDigits,digit.repeat(3));
   }
   f.board.setRestingDigits(['0']);
-  f.checkLanded(f.bodies[0],'0');
-  assert.equal(f.bodies[1].attrs.visibility,'hidden');
-  const single=f.bounds(f.bodies[0]);
+  f.checkLanded(f.bodies[1],'0');
+  assert.equal(f.bodies[0].attrs.visibility,'hidden');
+  assert.equal(f.bodies[2].attrs.visibility,'hidden');
+  const single=f.bounds(f.bodies[1]);
   assert.ok(Math.abs((single.right+single.left)/2-300)<12,'The final single die is centered on the tray');
 });
 
@@ -93,7 +99,7 @@ test('Saikoro dice rise, tumble over multiple axes, bounce, and settle once on t
   assert.deepEqual(impacts.sort(),[0,0,1,1,2,2,3,3]);
   assert.equal(f.host.dataset.rolling,'false');
   assert.equal(f.host.dataset.restingDigits,'90');
-  f.checkLanded(f.bodies[0],'9'); f.checkLanded(f.bodies[1],'0');
+  f.checkLanded(f.bodies[0],'9'); f.checkLanded(f.bodies[2],'0');
   const stopped=f.geometry(f.bodies[0]);
   f.at(3000);
   assert.equal(f.geometry(f.bodies[0]),stopped);
@@ -108,6 +114,53 @@ test('Saikoro cancels a dismissed roll and restores saved digits without replayi
   f.board.setRestingDigits(['0','8']);
   f.at(3000);
   assert.equal(f.host.dataset.restingDigits,'08');
-  f.checkLanded(f.bodies[0],'0'); f.checkLanded(f.bodies[1],'8');
+  f.checkLanded(f.bodies[0],'0'); f.checkLanded(f.bodies[2],'8');
   assert.throws(()=>f.board.play(['12']),/saved dice digits/);
+});
+
+test('Saikoro prepares a third die, rolls all three simultaneously in separate lanes and restores leading zeroes', async () => {
+  const f=fixture();
+  const independent=()=>{
+    const boxes=f.bodies.map(f.bounds);
+    for(const box of boxes) assert.ok(box.left>=0 && box.right<=600 && box.top>=0 && box.bottom<=324);
+    assert.ok(boxes[0].right+4<boxes[1].left && boxes[1].right+4<boxes[2].left,'All painted silhouettes stay in separate lanes');
+  };
+  f.board.setRestingDigits(['7','8']);
+  f.board.prepareRoll(3);
+  for(let ms=16;ms<=320;ms+=16){
+    f.at(ms); f.board.prepareRoll(3); independent();
+  }
+  assert.equal(f.host.dataset.restingDigits,'78');
+  f.checkLanded(f.bodies[0],'7'); f.checkLanded(f.bodies[2],'8');
+  assert.equal(f.bodies[1].dataset.topDigit,undefined);
+  let impacts=0;
+  const rest=f.bodies.map(f.bounds);
+  const roll=f.board.play(['0','9','0'],{onImpact:()=>{impacts++;}});
+  assert.strictEqual(roll,f.board.play(['2','2','2']));
+  for(let ms=336;ms<=2200;ms+=16){
+    f.at(ms); independent();
+    if(ms===704) f.bodies.forEach((body,i)=>assert.ok(f.bounds(body).bottom<rest[i].bottom-20));
+  }
+  assert.equal(await roll,true);
+  assert.equal(impacts,12);
+  assert.equal(f.host.dataset.restingDigits,'090');
+  [...'090'].forEach((digit,i)=>f.checkLanded(f.bodies[i],digit));
+  f.board.reset();
+  f.board.setRestingDigits(['0','0','7']);
+  [...'007'].forEach((digit,i)=>f.checkLanded(f.bodies[i],digit));
+  independent();
+});
+
+test('Saikoro can roll during preparation, cancel a triple, and prepare the legacy single die', async () => {
+  const f=fixture();
+  f.board.setRestingDigits(['3','4']); f.board.prepareRoll(3); f.at(64);
+  const roll=f.board.play(['1','1','1']); f.at(180);
+  f.board.reset(); f.at(3000);
+  assert.equal(await roll,false);
+  assert.equal(f.host.dataset.restingDigits,'');
+  assert.equal(f.bodies[1].attrs.visibility,'hidden');
+  f.board.setRestingDigits(['9','3']); f.board.prepareRoll(1); f.at(3400);
+  assert.deepEqual(f.bodies.map(b=>b.attrs.visibility),['hidden','visible','hidden']);
+  assert.equal(f.host.dataset.restingDigits,'93');
+  assert.throws(()=>f.board.play(['0','0','0','0']),/saved dice digits/);
 });

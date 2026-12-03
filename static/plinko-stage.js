@@ -133,7 +133,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, dice,
   }
 
   async function revealDiceRoll(next, offset) {
-    const digits = next.prefix.slice(offset, Math.min(offset + 2, next.id_length));
+    const digits = next.prefix.slice(offset, window.EventDeskDigitDraw.arcadeTurnEnd(offset));
     presentingRound = true;
     audio?.startDraw();
     await dice.play([...digits], {onImpact:audio?.diceImpact});
@@ -174,7 +174,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, dice,
     if (quick) {
       drop.disabled = submittingDrop || (spinKey() === null && !canBeginQuick());
       drop.textContent = dice ? 'ROLL DICE' : wheel ? 'SPIN NOW' : 'DROP BALL';
-      drop.title = dice ? 'Roll dice (Spacebar)' : wheel ? 'Spin wheel (Spacebar)' : pending ? 'Retry the current drop (Spacebar)' : 'Drop one ball (Spacebar)';
+      drop.title = dice ? 'Roll dice (Spacebar)' : wheel ? 'Start this turn’s spins (Spacebar)' : pending ? 'Retry the current drop (Spacebar)' : 'Start this turn’s ball drops (Spacebar)';
     }
     const length = draw?.id_length || (quickReady ? 7 : 0);
     stats.hidden = quick || !active;
@@ -198,11 +198,12 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, dice,
     if (!presentingRound) renderDigits(active ? draw.prefix : '', length, active);
     if (dice && playing && !working && !presentingRound) {
       const prefix = draw?.prefix || '';
-      const lastRoll = prefix.slice(prefix.length % 2 ? -1 : -2);
+      const lastRoll = window.EventDeskDigitDraw.lastArcadeDigits(prefix);
       if (resultDigit.dataset.landed !== lastRoll) {
         showLandedDice(lastRoll);
         if (lastRoll) dice.setRestingDigits([...lastRoll]);
       }
+      dice.prepareRoll(window.EventDeskDigitDraw.arcadeTurnEnd(prefix.length) - prefix.length);
     } else if (!dice && quick && active && !working && draw.prefix && resultDigit.textContent !== draw.prefix.at(-1)) {
       setScoreboardDigit(resultDigit, draw.prefix.at(-1));
     }
@@ -489,7 +490,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, dice,
       if (start && (!await act('start', pending?.body || {prize_id:prizeId}) || draw?.status !== 'active')) return;
       let visibleDraw = shownDraw();
       if (!visibleDraw) return;
-      const roundEnd = Math.min(visibleDraw.id_length, visibleDraw.round + 2 - visibleDraw.round % 2);
+      const roundEnd = Math.min(visibleDraw.id_length, window.EventDeskDigitDraw.arcadeTurnEnd(visibleDraw.round));
       while (visibleDraw.round < roundEnd && spinKey() !== null) {
         const action = draw.status === 'completed' ? 'reveal' : 'drop';
         const command = pending || {action, body:{draw_id:visibleDraw.id, round:visibleDraw.round}};

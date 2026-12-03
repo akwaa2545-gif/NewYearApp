@@ -69,6 +69,7 @@ PRIZE_SEQUENCE_PATTERNS = (
     r'Samsung.*Mini LED.*Smart TV', r'Apple Watch Series 12',
 )
 EMPLOYEE_ID_WIDTH = 7
+DICE_TURN_ENDS = (2, 4, EMPLOYEE_ID_WIDTH)
 PHOTO_MAX_BYTES = 256 * 1024
 PHOTO_PROXY_SLOTS = threading.BoundedSemaphore(4)
 PHOTO_RATE_LIMIT = 120
@@ -1709,11 +1710,12 @@ def _advance_plinko_draw(db, row, draw, actor, game):
     selected_code = snapshot.get('selected_code')
     remaining = [code for code in candidates if code.startswith(draw['prefix'])]
     rounds, index = draw['rounds'], draw['round']
-    # SAIKORO's two dice settle together. Persist the pair as one idempotent roll.
     stop = EMPLOYEE_ID_WIDTH
-    if selected_code is not None:
-        reveal_count = 2 if game == 'lucky_dice' else 1
-        stop = min(index + reveal_count, EMPLOYEE_ID_WIDTH)
+    if game == 'lucky_dice':
+        # Each roll is atomic. An older draw already at six digits reveals only its last die.
+        stop = next(end for end in DICE_TURN_ENDS if end > index)
+    elif selected_code is not None:
+        stop = index + 1
     while index < stop:
         if selected_code is None:
             slots = plinko_slots(remaining, index)

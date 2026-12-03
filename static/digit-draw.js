@@ -3,6 +3,14 @@
 // The draw service supplies the ID. These settings control only its presentation.
 window.EventDeskDigitDraw = (() => {
   const WIDTH = 7;
+  const arcadeTurnEnds = [2, 4, WIDTH];
+  function arcadeTurnEnd(revealed) {
+    return arcadeTurnEnds.find(end => end > revealed) ?? WIDTH;
+  }
+  function lastArcadeDigits(prefix) {
+    const start = arcadeTurnEnds.findLast(end => end < prefix.length) ?? 0;
+    return prefix.slice(start);
+  }
   const ROWS_PER_TURN = 10;
   const config = Object.freeze({
     firstStopMs: 5000,
@@ -196,5 +204,5 @@ window.EventDeskDigitDraw = (() => {
     reset();
     return {reset, pending, show, play, isSpinning:() => frame !== null};
   }
-  return {create, normalize, config, displayDigits};
+  return {create, normalize, config, displayDigits, arcadeTurnEnd, lastArcadeDigits};
 })();

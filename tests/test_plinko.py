@@ -121,7 +121,7 @@ class PlinkoDrawTests(unittest.TestCase):
         self.assertFalse(hidden['winner'].get('draw_digit_options'))
         self.assertNotIn(winner['employee_id'], json.dumps(hidden))
 
-    def test_dice_rolls_are_atomic_pairs_from_one_private_saved_employee(self):
+    def test_dice_rolls_are_atomic_groups_from_one_private_saved_employee(self):
         game = 'lucky_dice'
         employees = ('0012345', '9705432', '9815076')
         self.employees(*employees, '9100000')
@@ -144,11 +144,10 @@ class PlinkoDrawTests(unittest.TestCase):
             with self.assertRaisesRegex(app.PlinkoDrawError, 'in progress'):
                 self.start()
             self.check_in('9100000')
-            for offset in (0, 2, 4, 6):
-                if offset < 6:
-                    with self.assertRaises(app.PlinkoDrawError) as skipped:
-                        app.drop_plinko_digit(draw['id'], offset + 2, 'test', game)
-                    self.assertEqual(skipped.exception.code, 'round_conflict')
+            for offset, end in ((0, 2), (2, 4), (4, 7)):
+                with self.assertRaises(app.PlinkoDrawError) as skipped:
+                    app.drop_plinko_digit(draw['id'], offset + 2, 'test', game)
+                self.assertEqual(skipped.exception.code, 'round_conflict')
                 with self.assertRaises(app.PlinkoDrawError) as wrong_game:
                     app.drop_plinko_digit(draw['id'], offset, 'test', 'lucky_wheel')
                 self.assertEqual(wrong_game.exception.code, 'invalid_round')
@@ -156,7 +155,6 @@ class PlinkoDrawTests(unittest.TestCase):
                     rolls = list(pool.map(lambda _: app.drop_plinko_digit(draw['id'], offset, 'test', game)['draw'], range(3)))
                 draw = rolls[0]
                 self.assertTrue(all(retry == draw for retry in rolls))
-                end = min(offset + 2, 7)
                 self.assertEqual(draw['round'], end)
                 self.assertEqual(draw['prefix'], target[:end])
                 self.assertEqual(app.get_plinko_state(game)['draw'], draw)
@@ -189,9 +187,43 @@ class PlinkoDrawTests(unittest.TestCase):
         self.assertEqual(empty.exception.code, 'no_eligible')
         self.check_in('0123456')
         draw = app.start_plinko_draw(self.motorcycle, 'test', game)['draw']
-        for offset in (0, 2, 4, 6):
+        for offset, end in ((0, 2), (2, 4), (4, 7)):
             draw = app.drop_plinko_digit(draw['id'], offset, 'test', game)['draw']
+            self.assertEqual(draw['round'], end)
         self.assertEqual(draw['winner']['employee_id'], '0123456')
+        for stale_offset in (0, 2, 4, 6):
+            self.assertEqual(app.drop_plinko_digit(draw['id'], stale_offset, 'test', game)['draw'], draw)
+
+    def test_six_saved_dice_digits_finish_on_the_original_winner_once(self):
+        game = 'lucky_dice'
+        target = '9708642'
+        self.employees(target)
+        self.check_in(target)
+        draw = app.start_plinko_draw(self.motorcycle, 'test', game)['draw']
+        for offset in (0, 2):
+            draw = app.drop_plinko_digit(draw['id'], offset, 'test', game)['draw']
+        # Reproduce an existing six-digit draw saved by the previous 2/2/2/1 release.
+        history = draw['rounds'] + [
+            {'index': i, 'slots': [{'digit': target[i]}], 'selected_digit': target[i],
+             'forced': True, 'remaining_count': 1, 'drawn_at': draw['started_at']} for i in (4, 5)]
+        with app.db_connection() as db:
+            db.execute('UPDATE plinko_draws SET rounds_json=? WHERE id=?', (json.dumps(history), draw['id']))
+        restored = app.get_plinko_state(game)['draw']
+        self.assertEqual(restored['prefix'], target[:6])
+        with patch.object(app.secrets, 'randbelow', side_effect=AssertionError('Winner already selected')):
+            self.assertEqual(app.drop_plinko_digit(draw['id'], 4, 'test', game)['draw'], restored)
+            self.assertEqual(app.start_plinko_draw(self.motorcycle, 'test', game)['draw'], restored)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                rolls = list(pool.map(lambda _: app.drop_plinko_digit(draw['id'], 6, 'test', game)['draw'], range(3)))
+            completed = rolls[0]
+            self.assertTrue(all(roll == completed for roll in rolls))
+            self.assertEqual(completed['winner']['employee_id'], target)
+            self.assertEqual(completed['rounds'][:-1], history)
+            self.assertEqual(app.get_plinko_state(game)['draw'], completed)
+            for stale_offset in (0, 2, 4, 6):
+                self.assertEqual(app.drop_plinko_digit(draw['id'], stale_offset, 'test', game)['draw'], completed)
+        with app.db_connection() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 1)
 
     def test_wheel_reveals_saved_id_using_each_positions_full_eligible_pool(self):
         iphone = app.save_prize({'name': 'iPhone 18 Pro Max'}, 'test')['id']

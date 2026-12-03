@@ -110,6 +110,7 @@
 .is-saikoro-view .saikoro-result-face {
   position: relative;
   flex: 0 1 auto;
+  min-width: 0;
   height: 100%;
   max-width: 46%;
   aspect-ratio: 3 / 4;

@@ -579,6 +579,8 @@ window.EventDeskPlinkoBoard = (() => {
     const launcher = svg.querySelector('.plinko-launcher');
     const track = launcher.querySelector('.plinko-launcher-balls');
     const count = launcher.querySelector('.plinko-launcher-count');
+    // The upper-right seat feeds down into the standby seat beside the outlet.
+    const seats = [[CENTER, QUICK_START_Y], [378, 188], [377, 159]];
     const balls = Array.from({length:MAGAZINE_CAPACITY}, () => {
       const element = node('g', {class:'plinko-launcher-ball', visibility:'hidden'});
       element.append(node('circle', {r:BALL_RADIUS, fill:ref('ball'), stroke:'#ffe184', 'stroke-width':'1'}));
@@ -611,16 +613,15 @@ window.EventDeskPlinkoBoard = (() => {
       const animate = loadedRound !== null && round === loadedRound + 1 && !reducedMotion.matches;
       loadedRound = round;
       const remaining = MAGAZINE_CAPACITY - round;
-      const chamber = Math.min(remaining, round % 2 ? 1 : 2);
-      const feeding = animate && round % 2 === 0 && chamber > 0;
+      const chamber = window.EventDeskDigitDraw.arcadeTurnEnd(round) - round;
+      const feeding = animate && chamber > 0 && window.EventDeskDigitDraw.arcadeTurnEnd(round - 1) === round;
       launcher.classList.toggle('is-feeding', feeding);
       count.textContent = `${remaining}/${MAGAZINE_CAPACITY}`;
       const motions = balls.map((ball, index) => {
         const offset = index - round;
         ball.element.setAttribute('visibility', offset < 0 ? 'hidden' : 'visible');
         if (offset < 0) return;
-        if (offset === 0) return place(ball, CENTER, QUICK_START_Y, animate, feeding ? 90 : 0);
-        if (offset < chamber) return place(ball, 378, 188, animate, feeding ? 145 : 0);
+        if (offset < chamber) return place(ball, ...seats[offset], animate, feeding ? 90 + 50 * offset : 0);
         return place(ball, 426 + (offset - chamber) * 28, 179, animate, feeding ? 140 : 0);
       });
       const loading = Promise.allSettled(motions);
@@ -634,8 +635,10 @@ window.EventDeskPlinkoBoard = (() => {
     function release(round) {
       balls[round].element.setAttribute('visibility', 'hidden');
       count.textContent = `${MAGAZINE_CAPACITY - round - 1}/${MAGAZINE_CAPACITY}`;
-      if (round % 2 === 0 && balls[round + 1]) {
-        place(balls[round + 1], CENTER, QUICK_START_Y, !reducedMotion.matches, 150)?.catch(() => {});
+      const turnEnd = window.EventDeskDigitDraw.arcadeTurnEnd(round);
+      for (let next = round + 1; next < turnEnd; next++) {
+        const seat = next - round - 1;
+        place(balls[next], ...seats[seat], !reducedMotion.matches, 150 + 50 * seat)?.catch(() => {});
       }
     }
 

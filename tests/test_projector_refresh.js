@@ -319,7 +319,7 @@ test('arcade preview keeps a decorative digit when new check-ins make its old la
   assert.deepEqual(shown, locked);
 });
 
-async function playPairedDraw(gameName) {
+async function playArcadeDraw(gameName, legacy = false) {
   const f = fixture();
   const digits = '0789912', requests = [], landings = [];
   const available = [[{digit:'0'},{digit:'9'}], [{digit:'7'}], [{digit:'8'},{digit:'9'}]];
@@ -328,13 +328,13 @@ async function playPairedDraw(gameName) {
   }));
   f.context.sessionStorage = f.context.localStorage;
   f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
-  let serverRound = 0, releaseBall, releaseFade, releaseSecond, renderedSlots = [];
+  let serverRound = 0, releaseBall, releaseFade, releaseSecond, releaseLast, renderedSlots = [];
   const response = round => ({
     prize_id:7, can_start:false, draw:{
       id:'q-demo', prize_id:7, round, id_length:7, status:round === 7 ? 'completed' : 'active',
       eligible_count:3, remaining_count:round ? 2 : 3, prefix:digits.slice(0, round),
       winner:round === 7 ? {employee_id:digits} : null,
-      slots:available[round] || [],
+      slots:completedSteps[round]?.slots || [],
       rounds:completedSteps.slice(0, round)
     }
   });
@@ -352,6 +352,7 @@ async function playPairedDraw(gameName) {
       landings.push([digit, forced]);
       if (landings.length === 1) return new Promise(resolve => { releaseBall = resolve; });
       if (landings.length === 2) return new Promise(resolve => { releaseSecond = resolve; });
+      if (landings.length === 7) return new Promise(resolve => { releaseLast = resolve; });
     }
   };
   f.context.window.EventDeskPlinkoBoard = {create:() => board};
@@ -362,7 +363,7 @@ async function playPairedDraw(gameName) {
     if (path === '/api/plinko/drop') {
       const round = JSON.parse(options.body).round;
       requests.push(round);
-      serverRound = round < 2 ? round + 1 : 7;
+      serverRound = legacy && round >= 2 ? 7 : round + 1;
     }
     return {ok:true, headers:{get:() => null}, json:async () => response(serverRound)};
   };
@@ -419,11 +420,15 @@ async function playPairedDraw(gameName) {
   await f.node('plinkoDrop').listeners.click();
   assert.equal(game.draw().prefix, '0789');
   assert.equal(game.draw().winner, null);
+  const lastTurn = f.node('plinkoDrop').listeners.click();
+  for (let attempt = 0; attempt < 15 && !releaseLast; attempt++) await f.settle();
+  assert.ok(releaseLast, 'press three automatically begins the seventh digit');
+  assert.equal(f.node('plinkoId').children[6].textContent, '–');
+  assert.equal(f.node('plinkoDrop').disabled, true);
   await f.node('plinkoDrop').listeners.click();
-  assert.equal(game.draw().prefix, '078991');
-  assert.equal(game.draw().winner, null);
-  await f.node('plinkoDrop').listeners.click();
-  assert.deepEqual(requests, [0, 1, 2]);
+  assert.deepEqual(requests, legacy ? [0,1,2] : [0,1,2,3,4,5,6]);
+  releaseLast();
+  await lastTurn;
   assert.deepEqual(landings.slice(2), [['8', false], ['9', true], ['9', true], ['1', true], ['2', true]]);
   assert.equal(game.draw().winner.employee_id, digits);
   assert.equal(celebrations, 1);
@@ -442,19 +447,20 @@ async function playPairedDraw(gameName) {
 }
 
 for (const gameName of ['Quick Plinko', 'Lucky Wheel']) {
-  test(`${gameName} plays four locked rounds with shuffled display digits`, () => playPairedDraw(gameName));
+  test(`${gameName} plays three locked turns with shuffled display digits`, () => playArcadeDraw(gameName));
+  test(`${gameName} finishes a legacy saved reveal in three turns`, () => playArcadeDraw(gameName, true));
 }
 
-test('Saikoro rolls the saved digit pairs together, locks duplicate input, and resumes the last pair', async () => {
+test('Saikoro rolls 2, 2, and 3 saved digits together, locks input, and restores its ready dice', async () => {
   const f = fixture();
-  const id = '9800012', requests = [], rolls = [];
+  const id = '9800012', requests = [], rolls = [], readyCounts = [];
   let end = 0, finishRoll, celebrations = 0, keyHandler;
   f.context.sessionStorage = f.context.localStorage;
   f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
   f.context.document.addEventListener = (name, handler) => { if (name === 'keydown') keyHandler = handler; };
   f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'receipt',
     beginRequest() {}, completeOperation:async () => true, update() {}};
-  f.context.dice = {reset() {}, setRestingDigits() {}, play(digits) {
+  f.context.dice = {reset() {}, setRestingDigits() {}, prepareRoll(count) { readyCounts.push(count); }, play(digits) {
     rolls.push(Array.from(digits).join(''));
     return new Promise(resolve => { finishRoll = resolve; });
   }};
@@ -464,7 +470,7 @@ test('Saikoro rolls the saved digit pairs together, locks duplicate input, and r
       assert.equal(body.game, 'lucky_dice');
       assert.equal(body.round, end);
       requests.push(end);
-      end = Math.min(7, end + 2);
+      end = end === 0 ? 2 : end === 2 ? 4 : 7;
     } else assert.equal(path, '/api/plinko?game=lucky_dice');
     return {ok:true, headers:{get:() => null}, json:async () => ({prize_id:8, draw:{
       id:'dice-fixture', prize_id:8, round:end, id_length:7, prefix:id.slice(0,end),
@@ -484,7 +490,8 @@ test('Saikoro rolls the saved digit pairs together, locks duplicate input, and r
   game.show(selection);
   assert.equal(f.node('plinkoDrop').textContent, 'ROLL DICE');
   const key = repeat => keyHandler({code:'Space',repeat,target:{},preventDefault() {}});
-  for (const [i, expected] of ['98','00','01','2'].entries()) {
+  for (const [i, expected] of ['98','00','012'].entries()) {
+    assert.equal(readyCounts.at(-1), expected.length);
     finishRoll = null;
     if (i === 1) key(false); else void f.node('plinkoDrop').listeners.click();
     key(true);
@@ -496,18 +503,16 @@ test('Saikoro rolls the saved digit pairs together, locks duplicate input, and r
     assert.equal(f.node('plinkoId').children[i*2].textContent, '–');
     finishRoll();
     await f.settle();
-    if (i < 3) {
-      assert.equal(f.node('plinkoResultDigit').dataset.landed, expected);
+    assert.equal(f.node('plinkoResultDigit').dataset.landed, expected);
+    if (i < 2) {
       assert.equal(game.draw().prefix, id.slice(0, (i+1)*2));
-    }
-    if (i === 0) {
       game = create();
       await game.sync(); game.show(selection);
-      assert.equal(game.draw().prefix, '98');
-      assert.equal(f.node('plinkoResultDigit').dataset.landed, '98');
+      assert.equal(game.draw().prefix, id.slice(0, (i+1)*2));
+      assert.equal(f.node('plinkoResultDigit').dataset.landed, expected);
     }
   }
-  assert.deepEqual(requests, [0,2,4,6]);
+  assert.deepEqual(requests, [0,2,4]);
   assert.equal(game.draw().winner.employee_id, id);
   assert.equal(celebrations, 1);
 });
