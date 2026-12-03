@@ -26,21 +26,25 @@
   letter-spacing: .045em;
 }
 
-.plinko-launcher-rotor {
-  transform-box: view-box;
-  transform-origin: 350px 169px;
-  animation: plinko-launcher-preload 10s linear infinite;
+.plinko-launcher-count {
+  fill: #dbfaff;
+  font: 800 15px/1 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .08em;
+  paint-order: stroke fill;
+  stroke: #1b5e95;
+  stroke-width: 1.8px;
 }
 
+.plinko-launcher-gate,
 .plinko-launcher-latch { transition: transform .14s ease-out; }
 
-.plinko-playfield:has(.plinko-ball-trail.is-moving) .plinko-launcher-rotor { animation-play-state: paused; }
+.plinko-launcher.is-feeding .plinko-launcher-gate { transform: translateY(-28px); }
+.plinko-launcher-led { filter: drop-shadow(0 0 3px #22bfff); }
+.plinko-launcher.is-feeding .plinko-launcher-led { stroke: #b2f7ff; }
+
 .plinko-playfield:has(.plinko-ball-trail.is-moving) .plinko-launcher-latch--left { transform: translateX(-10px); }
 .plinko-playfield:has(.plinko-ball-trail.is-moving) .plinko-launcher-latch--right { transform: translateX(10px); }
-
-@keyframes plinko-launcher-preload {
-  to { transform: rotate(360deg); }
-}
 
 .plinko-cabinet--quick .plinko-slot-floor { filter: drop-shadow(0 0 4px currentColor); }
 .plinko-cabinet--quick .plinko-result-slot { filter: saturate(1.22); }
@@ -129,13 +133,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plinko-launcher-rotor,
   .plinko-marquee-light,
   .plinko-frame-light,
   .plinko-neon-core,
   .plinko-peg.is-hit,
   .plinko-result-slot.is-landed .plinko-slot-flash { animation: none; }
 
-  .plinko-launcher-latch, .plinko-slot-flash, .plinko-slot-edge, .plinko-slot-floor { transition: none; }
+  .plinko-launcher-gate, .plinko-launcher-latch, .plinko-slot-flash, .plinko-slot-edge, .plinko-slot-floor { transition: none; }
   .plinko-ball-trail { display: none; }
 }

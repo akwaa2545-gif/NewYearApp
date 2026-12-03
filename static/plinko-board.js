@@ -7,8 +7,10 @@ window.EventDeskPlinkoBoard = (() => {
   const HEIGHT = 730;
   const CENTER = WIDTH / 2;
   const START_Y = 160;
+  const QUICK_START_Y = 194;
   const PEG_RADIUS = 7.05;
   const BALL_RADIUS = 12.9;
+  const MAGAZINE_CAPACITY = 7;
   const PEG_Y = [205, 251, 297, 343, 389, 435, 481, 523, 565];
   const BIN_TOP = 591;
   const BIN_BOTTOM = 669;
@@ -256,6 +258,15 @@ window.EventDeskPlinkoBoard = (() => {
       <pattern id="plinko-art-letter-bulbs" width="11" height="11" patternUnits="userSpaceOnUse">
         <circle cx="5.5" cy="5.5" r="4.4" fill="#fff07b" opacity=".75"/><circle cx="5.5" cy="5.5" r="2.4" fill="#fffde9"/>
       </pattern>
+      <linearGradient id="plinko-art-launcher-glass" x2="0" y2="1" gradientUnits="objectBoundingBox">
+        <stop stop-color="#72dfff" stop-opacity=".7"/><stop offset=".19" stop-color="#16498b"/>
+        <stop offset=".45" stop-color="#091736"/><stop offset=".82" stop-color="#0e3061"/>
+        <stop offset="1" stop-color="#47b9e9" stop-opacity=".76"/>
+      </linearGradient>
+      <clipPath id="plinko-art-magazine-window">
+        <rect x="167" y="157" width="388" height="46" rx="20"/>
+        <circle cx="350" cy="177" r="46"/>
+      </clipPath>
       <radialGradient id="plinko-art-launcher-well" cx=".49" cy=".69" r=".72">
         <stop stop-color="#6d2b05"/><stop offset=".59" stop-color="#1b0802"/>
         <stop offset=".82" stop-color="#120500"/><stop offset="1" stop-color="#c37b25"/>
@@ -286,40 +297,43 @@ window.EventDeskPlinkoBoard = (() => {
       <text class="plinko-marquee-title plinko-quick-title" fill="url(#plinko-art-letter-bulbs)" opacity=".8"><textPath href="#plinko-art-quick-title" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
       <path d="M275 203H425L386 303H314Z" fill="url(#plinko-art-beam)" opacity=".53"/>
       <g class="plinko-launcher">
-        <path d="M166 142Q350 116 534 142L512 182Q501 194 478 194H222Q199 194 188 182Z"
-              transform="translate(0 5)" fill="#27130e" opacity=".88"/>
-        <path d="M166 142Q350 116 534 142L512 182Q501 194 478 194H222Q199 194 188 182Z"
-              fill="url(#plinko-art-gold-face)" stroke="#ffe4a2" stroke-width="2.7"/>
-        <path d="M179 147Q350 125 521 147L502 178Q493 186 477 186H223Q207 186 198 178Z"
-              fill="url(#plinko-art-heading-rim)" stroke="#944507" stroke-width="1.6"/>
-        <path d="M192 150L279 152M208 171L279 177M421 152L508 150M421 177L492 171"
-              fill="none" stroke="#ffac13" stroke-linecap="round" stroke-width="9" filter="url(#plinko-art-glow)"/>
-        <path d="M192 150L279 152M208 171L279 177M421 152L508 150M421 177L492 171"
-              fill="none" stroke="#fff6b0" stroke-linecap="round" stroke-width="4"/>
-        <ellipse cx="351" cy="178" rx="60" ry="56" fill="#1a1115" opacity=".86"/>
-        <circle cx="350" cy="169" r="58" fill="url(#plinko-art-gold-edge)" stroke="#ffeeb5" stroke-width="2.7"/>
-        <circle cx="350" cy="169" r="48" fill="url(#plinko-art-gold-face)" stroke="#fff1a9" stroke-width="1.5"/>
-        <circle cx="350" cy="169" r="43" fill="url(#plinko-art-launcher-well)" stroke="#753505" stroke-width="3.6"/>
-        <g class="plinko-launcher-rotor" fill="none">
-          <circle cx="350" cy="169" r="36" stroke="#261004" stroke-width="6.2"/>
-          <circle cx="350" cy="169" r="35.5" stroke="#c78024" stroke-width="2"
-                  stroke-dasharray="2.5 7.64" opacity=".61"/>
-          <path d="M334 139A34 34 0 0 1 353 135M379 185A34 34 0 0 1 365 199M319 181A34 34 0 0 1 318 164"
-                stroke="url(#plinko-art-metal-reflection)" stroke-width="2.6" stroke-linecap="round"/>
-        </g>
-        <path d="M323 180L330 197M377 180L370 197" fill="none"
-              stroke="#ce832b" stroke-width="2.35" stroke-linecap="round" opacity=".82"/>
-        <path d="M314 146A43 43 0 0 1 384 144M306 174A44 44 0 0 0 324 204"
-              fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="3" stroke-linecap="round"/>
-        <path d="M308 193A48 48 0 0 0 392 193" fill="none" stroke="#f4a73b" stroke-width="4" opacity=".79"/>
-        <path class="plinko-launcher-latch plinko-launcher-latch--left" d="M327 197Q333 206 350 207V215Q334 214 324 205Z"
+        <rect x="155" y="155" width="410" height="57" rx="25" fill="#211005" opacity=".82"/>
+        <rect x="155" y="148" width="410" height="57" rx="25" fill="url(#plinko-art-gold-edge)" stroke="#fff0bc" stroke-width="2.4"/>
+        <rect x="165" y="154" width="392" height="46" rx="21" fill="#071631" stroke="#9f550a" stroke-width="2.4"/>
+        <rect x="167" y="157" width="388" height="42" rx="19" fill="url(#plinko-art-launcher-glass)" stroke="#79d6ff" stroke-width="1.9"/>
+        <path d="M177 160H545M177 197H545" stroke="#90edff" fill="none" stroke-width="1.8" opacity=".81"/>
+        <path d="M184 180H541" stroke="#81c4ff" fill="none" stroke-width="2.6" opacity=".19"/>
+        <path d="M165 156Q154 174 164 196L179 201Q171 177 183 151Z
+                 M548 151Q558 174 546 200L558 198Q571 178 560 157Z"
+              fill="url(#plinko-art-heading-rim)" stroke="#fff0ad" stroke-width="1.5"/>
+        <path d="M281 148Q267 176 278 201L293 204Q283 178 299 147Z
+                 M397 147Q408 175 393 203L409 203Q421 178 413 150Z"
+              fill="url(#plinko-art-gold-face)" stroke="#ffe49c" stroke-width="2"/>
+        <path d="M281 155L276 167M276 174L275 183M277 190L281 197
+                 M410 154L414 164M415 174L414 185M412 191L409 198"
+              stroke="#c0faff" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="351" cy="179" r="53" fill="#2d1307"/>
+        <circle cx="350" cy="177" r="51" fill="url(#plinko-art-gold-edge)" stroke="#ffe8a0" stroke-width="2.4"/>
+        <circle cx="350" cy="177" r="45" fill="url(#plinko-art-launcher-well)" stroke="#67d9ff" stroke-width="3"/>
+        <g class="plinko-launcher-balls" clip-path="url(#plinko-art-magazine-window)"></g>
+        <path d="M181 165H271M425 165H542M182 196H269M425 197H542
+                 M310 170A42 42 0 0 1 383 150M314 203A43 43 0 0 0 383 205"
+              fill="none" stroke="#b4efff" stroke-width="2.3" stroke-linecap="round" opacity=".83"/>
+        <path class="plinko-launcher-gate" d="M402 151H413V195L408 202L402 195Z"
+              fill="url(#plinko-art-gold-face)" stroke="#ffe4a9" stroke-width="1.5"/>
+        <path class="plinko-launcher-latch plinko-launcher-latch--left" d="M325 199Q334 207 350 208V215Q333 214 322 206Z"
               fill="url(#plinko-art-gold-face)" stroke="#ffe9a4" stroke-width="1.1"/>
-        <path class="plinko-launcher-latch plinko-launcher-latch--right" d="M373 197Q367 206 350 207V215Q366 214 376 205Z"
+        <path class="plinko-launcher-latch plinko-launcher-latch--right" d="M375 199Q366 207 350 208V215Q367 214 378 206Z"
               fill="url(#plinko-art-gold-face)" stroke="#ffe9a4" stroke-width="1.1"/>
-        <circle cx="315" cy="205" r="8" fill="#24bfff" filter="url(#plinko-art-glow)"/>
-        <circle cx="385" cy="205" r="8" fill="#24bfff" filter="url(#plinko-art-glow)"/>
-        <circle cx="315" cy="205" r="3.2" fill="#d3efff"/>
-        <circle cx="385" cy="205" r="3.2" fill="#d3efff"/>
+        <path d="M316 216Q350 228 384 216L376 242Q371 249 350 249Q328 249 324 242Z"
+              fill="url(#plinko-art-heading-rim)" stroke="#ffcf77" stroke-width="2"/>
+        <path d="M341 225L350 233L359 225M341 232L350 240L359 232" fill="none"
+              stroke="#b8f8ff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="plinko-launcher-led" d="M185 202H223M475 202H523M332 218H368"
+              fill="none" stroke="#44d9ff" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M318 112H382L398 125L390 143H310L302 125Z" fill="url(#plinko-art-gold-edge)" stroke="#fff0ae" stroke-width="2"/>
+        <path d="M320 116H380L392 126L385 139H315L308 126Z" fill="#091936" stroke="#40bcff" stroke-width="1.25"/>
+        <text class="plinko-launcher-count" x="350" y="134" text-anchor="middle"></text>
       </g>
     </g>`;
 
@@ -562,6 +576,73 @@ window.EventDeskPlinkoBoard = (() => {
     return {x:from.escapeX + (to.x - from.escapeX) * slide, y:clearY + (to.y - clearY) * fall};
   }
 
+  function createQuickLauncher(svg, ref, reducedMotion) {
+    const launcher = svg.querySelector('.plinko-launcher');
+    const track = launcher.querySelector('.plinko-launcher-balls');
+    const count = launcher.querySelector('.plinko-launcher-count');
+    const balls = Array.from({length:MAGAZINE_CAPACITY}, () => {
+      const element = node('g', {class:'plinko-launcher-ball', visibility:'hidden'});
+      element.append(node('circle', {r:BALL_RADIUS, fill:ref('ball'), stroke:'#ffe184', 'stroke-width':'1'}));
+      track.append(element);
+      return {element, angle:0};
+    });
+    let loadedRound = null;
+    let ready;
+
+    function place(ball, x, y, animate, delay = 0) {
+      if (ball.x === x && ball.y === y) return ball.motion?.finished;
+      const from = ball.element.style.transform;
+      if (animate) ball.angle += (x - ball.x) * 180 / (Math.PI * BALL_RADIUS);
+      ball.motion?.cancel();
+      ball.motion = null;
+      ball.x = x;
+      ball.y = y;
+      const to = `translate(${x}px,${y}px) rotate(${ball.angle}deg)`;
+      ball.element.style.transform = to;
+      if (animate && from) {
+        ball.motion = ball.element.animate([{transform:from}, {transform:to}], {
+          duration:250, delay, fill:'backwards', easing:'cubic-bezier(.24,.65,.33,1)'
+        });
+        return ball.motion.finished;
+      }
+    }
+
+    function load(round) {
+      if (round === loadedRound) return ready;
+      const animate = loadedRound !== null && round === loadedRound + 1 && !reducedMotion.matches;
+      loadedRound = round;
+      const remaining = MAGAZINE_CAPACITY - round;
+      const chamber = Math.min(remaining, round % 2 ? 1 : 2);
+      const feeding = animate && round % 2 === 0 && chamber > 0;
+      launcher.classList.toggle('is-feeding', feeding);
+      count.textContent = `${remaining}/${MAGAZINE_CAPACITY}`;
+      const motions = balls.map((ball, index) => {
+        const offset = index - round;
+        ball.element.setAttribute('visibility', offset < 0 ? 'hidden' : 'visible');
+        if (offset < 0) return;
+        if (offset === 0) return place(ball, CENTER, QUICK_START_Y, animate, feeding ? 90 : 0);
+        if (offset < chamber) return place(ball, 378, 188, animate, feeding ? 145 : 0);
+        return place(ball, 426 + (offset - chamber) * 28, 179, animate, feeding ? 140 : 0);
+      });
+      const loading = Promise.allSettled(motions);
+      ready = loading;
+      loading.then(() => {
+        if (ready === loading) launcher.classList.remove('is-feeding');
+      });
+      return ready;
+    }
+
+    function release(round) {
+      balls[round].element.setAttribute('visibility', 'hidden');
+      count.textContent = `${MAGAZINE_CAPACITY - round - 1}/${MAGAZINE_CAPACITY}`;
+      if (round % 2 === 0 && balls[round + 1]) {
+        place(balls[round + 1], CENTER, QUICK_START_Y, !reducedMotion.matches, 150)?.catch(() => {});
+      }
+    }
+
+    return {load, release};
+  }
+
   function create(root, {quick = false} = {}) {
     const prefix = `plinko-art-${++cabinetCount}-`;
     const ref = name => `url(#${prefix}${name})`;
@@ -576,7 +657,8 @@ window.EventDeskPlinkoBoard = (() => {
     const ball = svg.querySelector('.plinko-ball');
     const trail = svg.querySelector('.plinko-ball-trail');
     drawLamps(svg, ref, quick);
-    const startY = quick ? 194 : START_Y;
+    const startY = quick ? QUICK_START_Y : START_Y;
+    const launcher = quick ? createQuickLauncher(svg, ref, reducedMotion) : null;
 
     const pegRows = (quick ? [269, 318, 367, 416, 465, 514, 563] : PEG_Y).map((y, rowIndex) => {
       const count = rowIndex % 2 === 0 ? 9 : 10;
@@ -623,14 +705,15 @@ window.EventDeskPlinkoBoard = (() => {
       trail.removeAttribute('points');
     }
 
-    function render(options) {
+    function render(options, {round = 0} = {}) {
+      const launcherReady = launcher?.load(round);
       const digitOrder = options.map(({digit}) => String(digit));
       const sameDigits = digitOrder.join('') === [...slotElements.keys()].join('');
-      if (sameDigits && finishMorph) return morphReady;
+      if (sameDigits && finishMorph) return Promise.all([launcherReady, morphReady]);
       reset();
-      if (digitOrder.length) parkBall();
-      if (sameDigits) return;
-      if (quick) return renderQuickCompartments(digitOrder);
+      if (digitOrder.length && !quick) parkBall();
+      if (sameDigits) return launcherReady;
+      if (quick) return Promise.all([launcherReady, renderQuickCompartments(digitOrder)]);
 
       const before = new Map([...slotElements].map(([digit, {element}]) => [digit, element.getBBox()]));
       slotElements = new Map(digitOrder.map((digit, index) =>
@@ -706,10 +789,11 @@ window.EventDeskPlinkoBoard = (() => {
       return morphReady;
     }
 
-    function play(digit, {forced = false, onPegHit} = {}) {
+    function play(digit, {forced = false, onPegHit, round = 0} = {}) {
       const selected = slotElements.get(String(digit));
       if (!selected) return Promise.resolve(null);
       reset();
+      launcher?.release(round);
       const {element, x, entryX, mouthWidth} = selected;
       if ((forced && !quick) || reducedMotion.matches) {
         if (!quick || !forced) parkBall();

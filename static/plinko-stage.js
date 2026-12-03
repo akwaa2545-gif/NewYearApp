@@ -167,7 +167,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       const key = JSON.stringify([active ? draw.round : null, slots]);
       if (slotKey !== key) {
         slotKey = key;
-        boardReady = board.render(slots);
+        boardReady = board.render(slots, {round:active ? draw.round : 0});
       }
     } else slotKey = '';
   }
@@ -314,7 +314,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
         if (resultDigit) resultDigit.textContent = '';
         if (!forced) audio?.startDraw();
-        const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
+        const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit, round:before.round});
         if (resultDigit) setScoreboardDigit(resultDigit, round.selected_digit);
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
