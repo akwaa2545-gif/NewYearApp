@@ -778,23 +778,7 @@ body {
   inset-inline: 0;
   display: grid;
   justify-items: center;
-  gap: .55cqh;
 }
-.energy-readout {
-  display: flex;
-  align-items: center;
-  gap: .65em;
-  margin: 0;
-  padding: .3em 1em;
-  border-radius: 2em;
-  background: linear-gradient(90deg, #12355c, #082754 70%, #194774);
-  color: #ecf9ff;
-  font: 650 1.85cqh/1.3 "Segoe UI", sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-#energyMessage { color: #ffe3a2; }
-#energyMessage:empty { display: none; }
-#energyMessage:not(:empty) + span { padding-left: .7em; border-left: 1px solid #87b8d9; }
 .energy-button {
   position: relative;
   isolation: isolate;
@@ -926,7 +910,6 @@ body {
 .is-draw-view .prize-visual img { scale: 1.46; }
 .is-draw-view:not(.is-standard-draw):has(.is-revealed:not([hidden])) .prize-visual img { scale: 1.5; }
 .is-revealed .energy-controls { inset: auto 2% 2% auto; }
-.is-revealed .energy-readout { display: none; }
 @keyframes winner-seat { from { translate: 0 .65cqh; } }
 @media (prefers-reduced-motion: reduce) {
   .energy-particles, .circuit-current, .id-draw-wrap::after { display: none; }

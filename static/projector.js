@@ -854,8 +854,6 @@ function renderView() {
   button.textContent = !helperReady ? 'Refresh to draw' : retry ? 'Retry draw'
     : energy.held && energy.charged ? 'Release to draw' : charging ? 'Charging' : 'Hold to charge';
   button.classList.toggle('is-held', energy.held);
-  text('energyMessage', energy.phase === 'gathering' ? 'Gathering eligible employees'
-    : charging ? (energy.held && energy.charged ? 'Energy ready' : 'Charging the reels') : !latestState.eligible ? 'Waiting for check-in' : '');
   const repeat = byId('repeatProjectorDraw');
   repeat.hidden = switching || entering || !revealed || retry || !stage.classList.contains('is-revealed');
   repeat.disabled = busy || !Number(latestState.eligible) || (!helperReady || status?.offline === true);
@@ -944,8 +942,6 @@ function render(state) {
   lastRenderedSequence = sequence; lastRenderedPhase = phase;
   currentPhase = state.phase;
   document.body.dataset.theme = ['gold', 'indigo', 'emerald'].includes(state.theme) ? state.theme : 'gold';
-  const eligible = Number(state.eligible || 0);
-  text('eligibleCount', `${eligible.toLocaleString()} eligible employee${eligible === 1 ? '' : 's'}`);
   document.title = `Projector | ${state.event_name || 'EventDesk'}`;
   boardPrizes = Array.isArray(state.prizes) ? [...state.prizes].sort((left, right) => prizeNumber(right) - prizeNumber(left)) : [];
   boardSelected = state.prize || '';

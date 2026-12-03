@@ -943,9 +943,14 @@ test('winner label rotation preserves the reward card and image elements', () =>
 
 test('same-sequence eligibility and prize changes refresh the display', async () => {
   const f = fixture(); f.render(f.state());
-  f.render(f.state({eligible:11, prizes:[{id:1, name:'Updated prize', quantity:3, has_image:false, winners:[]}]}));
+  const selected = f.state({sequence:2, phase:'ready_for_next', prize:'Updated prize', eligible:0,
+    prizes:[{id:1, name:'Updated prize', quantity:3, has_image:false, winners:[]}]});
+  f.render(selected);
+  assert.equal(f.node('confirmProjectorDraw').disabled, true);
+  f.render({...selected, eligible:11});
   await f.settle();
-  assert.equal(f.node('eligibleCount').textContent, '11 eligible employees');
+  assert.equal(f.node('confirmProjectorDraw').disabled, false);
+  assert.doesNotMatch(fs.readFileSync('static/projector.html', 'utf8'), /energy-readout|id="eligibleCount"/);
   assert.equal(f.node('prizeBoardRows').children[0].title, 'Updated prize');
   assert.equal(f.node('prizeBoardRows').children[0].children.at(-1).style.display, 'none');
   assert.equal(f.requests.filter(path => path === '/api/draw/eligible-ids').length, 0);

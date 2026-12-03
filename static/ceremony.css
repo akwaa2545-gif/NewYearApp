@@ -381,12 +381,6 @@
   box-shadow: inset 0 .21cqh .32cqh #fff9d8,inset 0 -.3cqh .63cqh #975b26,0 .37cqh 0 #774413,0 .7cqh 1.3cqh #030d29,0 0 1.5cqh #ffd2795f;
 }
 .energy-button::before { border-color: #fff4c6; }
-.energy-readout { font-size: 1.8cqh; }
-.is-draw-view:not(.is-arcade-playing) .energy-readout {
-  position: absolute; right: 2cqw; top: 1.9cqh; max-width: 26cqw;
-  flex-wrap: wrap; justify-content: center; padding: .65em 1.15em;
-  border: 1px solid #ceaa69; border-radius: 1.4cqh; background: linear-gradient(140deg,#142d64,#091838);
-}
 .energy-controls::after {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   left: 50%; bottom: -.8cqh; width: 35cqw; height: 3.8cqh;
@@ -471,11 +465,6 @@
 }
 .is-arcade-playing .id-draw-wrap { top: 49%; }
 .is-arcade-playing .energy-controls { top: 63%; }
-.is-arcade-playing .energy-readout {
-  position: absolute; bottom: 35cqh; width: 94%; min-height: 6.1cqh; justify-content: center;
-  border: .19cqh solid #dab368; border-radius: 1.3cqh; font-size: 2.4cqh;
-  background: linear-gradient(155deg,#192e64,#091b40 65%); color: #ffecbd;
-}
 .is-arcade-playing .energy-controls::after { width: 95%; }
 .is-arcade-playing .energy-button { min-width: 88%; }
 .plinko-stage { --plinko-center: 49%; --plinko-width: min(42.2cqw,69cqh); }
