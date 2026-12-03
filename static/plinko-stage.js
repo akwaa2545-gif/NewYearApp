@@ -9,6 +9,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   const stage = element('plinkoStage'), machine = element('plinkoMachine');
   const drop = element('plinkoDrop'), retry = element('plinkoRetry');
   const progress = element('plinkoId'), message = element('plinkoMessage');
+  const resultDigit = quick ? element('plinkoResultDigit') : null;
   const stats = element('plinkoStats'), remaining = element('plinkoRemaining'), drawProgress = element('plinkoDrawProgress');
   const board = wheel || window.EventDeskPlinkoBoard.create(element('plinkoBoard'), {quick});
   const gameName = quick ? 'Quick Plinko' : wheel ? 'Lucky Wheel' : 'Plinko';
@@ -23,7 +24,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   let selectedId = null, entranceTimer = null, entered = false, startAttempted = false;
   let fixedAttempt = '', presentingRound = false;
   let submittingDrop = false, savedReveal = null;
-  let readySlots = [], eligibleCount = 0;
+  let readySlots = [];
   let boardReady;
   if (quick) {
     try { savedReveal = JSON.parse(sessionStorage.getItem(revealKey)); } catch (_) {}
@@ -125,12 +126,12 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       drop.title = pending ? 'Retry the current drop (Spacebar)' : 'Drop one ball (Spacebar)';
     }
     const length = draw?.id_length || (quickReady ? 7 : 0);
-    stats.hidden = !active && !quickReady;
-    if (active || quickReady) {
-      const round = active ? draw.prefix.length + 1 : 1;
+    stats.hidden = quick || !active;
+    if (!stats.hidden) {
+      const round = draw.prefix.length + 1;
       drawProgress.textContent = `${round} / ${length}`;
       drawProgress.setAttribute('aria-label', `Digit ${round} of ${length}`);
-      remaining.textContent = (active ? draw.remaining_count : eligibleCount).toLocaleString();
+      remaining.textContent = draw.remaining_count.toLocaleString();
     }
     if (!working && !active && !completed && !pending) {
       if (!message.textContent || message.dataset.availability === 'true') {
@@ -165,7 +166,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       startAttempted = false;
       slotKey = '';
       board.reset();
-      board.showResult?.();
+      if (resultDigit) resultDigit.textContent = '';
       message.textContent = '';
     }
     selected = visible;
@@ -202,7 +203,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     prizeId = result.prize_id;
     canStart = result.can_start;
     startMessage = result.start_message || '';
-    eligibleCount = result.eligible_count || 0;
     readySlots = result.slots || [];
     if (result.draw) {
       if (!draw || result.draw.id !== draw.id || result.draw.round >= draw.round) draw = result.draw;
@@ -279,7 +279,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       if (quick && action === 'drop' && !replay) rememberReveal({id:body.draw_id, round:body.round});
       if (quick && action !== 'start' && !replay) {
         await boardReady;
-        board.showResult?.();
+        resultDigit.textContent = '';
       }
       const result = action === 'reveal' ? null : await request(action, body);
       const next = result?.draw ?? draw;
@@ -291,11 +291,11 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
         if (!forced) audio?.startDraw();
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
-        if (quick) board.showResult?.(round.selected_digit);
+        if (resultDigit) resultDigit.textContent = round.selected_digit;
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
         await pause(quick ? 320 : (forced ? 420 : 680));
-        await transfer(slot, before.prefix.length);
+        await transfer(resultDigit ?? slot, before.prefix.length);
         if (quick) {
           const count = before.round + 1;
           renderDigits(next.prefix.slice(0, count), next.id_length, count < next.id_length);

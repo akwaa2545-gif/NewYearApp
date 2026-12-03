@@ -325,6 +325,31 @@
         </dl>
         <p id="plinkoIdLabel" class="plinko-id-label" hidden>Lucky employee ID</p>
         <div id="plinkoId" class="plinko-id" aria-label="Employee ID"></div>
+        <svg class="plinko-result" viewBox="122 98 456 119">
+          <defs>
+            <pattern id="plinko-result-led-dots" width="3.4" height="3.4" patternUnits="userSpaceOnUse">
+              <circle cx="1.7" cy="1.7" r=".9" fill="#ff4c14" opacity=".55"/>
+            </pattern>
+            <linearGradient id="plinko-result-quick-led" x2="0" y2="1" gradientUnits="objectBoundingBox">
+              <stop stop-color="#230208"/><stop offset=".63" stop-color="#520805"/><stop offset="1" stop-color="#230107"/>
+            </linearGradient>
+          </defs>
+          <path d="M133 133Q134 116 157 112Q350 84 543 112Q566 116 567 133L574 188Q575 209 553 209H147Q125 209 126 188Z"
+                transform="translate(0 5)" fill="#532607"/>
+          <path d="M133 133Q134 116 157 112Q350 84 543 112Q566 116 567 133L574 188Q575 209 553 209H147Q125 209 126 188Z"
+                fill="url(#plinko-panel-gold)" stroke="#ffeaa1" stroke-width="3"/>
+          <path d="M147 135Q148 125 163 121Q350 95 537 121Q552 125 553 135L559 184Q561 193 550 193H150Q139 193 141 184Z"
+                fill="url(#plinko-result-quick-led)" stroke="#ffb14b" stroke-width="3"/>
+          <path d="M147 135Q148 125 163 121Q350 95 537 121Q552 125 553 135L559 184Q561 193 550 193H150Q139 193 141 184Z"
+                fill="url(#plinko-result-led-dots)" stroke="#ff4518" stroke-width="1.5"/>
+          <path d="M152 127Q350 103 548 127" fill="none" stroke="#fff0a6" stroke-width="2" opacity=".76"/>
+          <text class="plinko-led-label" x="350" y="133" text-anchor="middle">LANDED RESULT</text>
+          <g class="plinko-led-readout" fill="#ffe552">
+            <text class="plinko-led-chevron" aria-hidden="true" x="269" y="176" text-anchor="middle">»</text>
+            <text class="plinko-led-chevron" aria-hidden="true" x="431" y="176" text-anchor="middle">«</text>
+            <text id="plinkoResultDigit" class="plinko-led-digit" aria-live="polite" x="350" y="185" text-anchor="middle"></text>
+          </g>
+        </svg>
         <div id="wheelKey" class="wheel-key" aria-label="Available wheel digits" hidden></div>
         <button id="plinkoDrop" class="primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>Drop ball</button>
         <p id="plinkoMessage" class="plinko-message" role="status"></p>

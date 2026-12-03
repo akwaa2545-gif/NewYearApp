@@ -202,6 +202,7 @@ window.EventDeskPlinkoBoard = (() => {
         <path d="${NEON_RAIL}"
           fill="none" stroke="#fff5ff" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" opacity=".91"/>
         <g class="plinko-frame-lights"></g>
+        <g class="plinko-legacy-launcher">
         <path d="M292 114 L306 166 Q309 188 329 188 H371 Q392 188 394 166 L408 114Z"
           fill="url(#plinko-art-gold-face)" stroke="#ffe391" stroke-width="2"/>
         <path d="M306 121 L319 168 Q322 177 332 177 H368 Q379 177 382 168 L394 121Z"
@@ -209,6 +210,7 @@ window.EventDeskPlinkoBoard = (() => {
         <path d="M316 129 L326 163 Q330 171 338 171 H362 Q370 171 374 163 L384 129Z"
           fill="#1c204f"/>
         <path d="M326 164 Q331 172 339 172 H361 Q369 172 374 164" fill="none" stroke="#fff399" stroke-width="3" filter="url(#plinko-art-glow)"/>
+        </g>
       </g>
 
       <g class="plinko-pegs" aria-hidden="true"></g>
@@ -254,12 +256,10 @@ window.EventDeskPlinkoBoard = (() => {
       <pattern id="plinko-art-letter-bulbs" width="11" height="11" patternUnits="userSpaceOnUse">
         <circle cx="5.5" cy="5.5" r="4.4" fill="#fff07b" opacity=".75"/><circle cx="5.5" cy="5.5" r="2.4" fill="#fffde9"/>
       </pattern>
-      <pattern id="plinko-art-led-dots" width="3.4" height="3.4" patternUnits="userSpaceOnUse">
-        <circle cx="1.7" cy="1.7" r=".9" fill="#ff4c14" opacity=".55"/>
-      </pattern>
-      <linearGradient id="plinko-art-quick-led" x2="0" y2="1" gradientUnits="objectBoundingBox">
-        <stop stop-color="#230208"/><stop offset=".63" stop-color="#520805"/><stop offset="1" stop-color="#230107"/>
-      </linearGradient>
+      <radialGradient id="plinko-art-launcher-well" cx=".49" cy=".69" r=".72">
+        <stop stop-color="#6d2b05"/><stop offset=".59" stop-color="#1b0802"/>
+        <stop offset=".82" stop-color="#120500"/><stop offset="1" stop-color="#c37b25"/>
+      </radialGradient>
       <radialGradient id="plinko-art-neon-fan">
         <stop stop-color="#2344b2"/><stop offset=".63" stop-color="#090d4a"/><stop offset="1" stop-color="#140f38"/>
       </radialGradient>
@@ -284,23 +284,30 @@ window.EventDeskPlinkoBoard = (() => {
       <text class="plinko-marquee-title plinko-quick-title" fill="url(#plinko-art-letters)" stroke="#86330a" stroke-width="7" transform="translate(0 4)"><textPath href="#plinko-art-quick-title" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
       <text class="plinko-marquee-title plinko-quick-title" fill="url(#plinko-art-letters)" stroke="#fff0a3" stroke-width="2.4" filter="url(#plinko-art-letter-bloom)"><textPath href="#plinko-art-quick-title" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
       <text class="plinko-marquee-title plinko-quick-title" fill="url(#plinko-art-letter-bulbs)" opacity=".8"><textPath href="#plinko-art-quick-title" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
-      <path d="M133 133Q134 116 157 112Q350 84 543 112Q566 116 567 133L574 188Q575 209 553 209H147Q125 209 126 188Z"
-            transform="translate(0 5)" fill="#532607"/>
-      <path d="M133 133Q134 116 157 112Q350 84 543 112Q566 116 567 133L574 188Q575 209 553 209H147Q125 209 126 188Z"
-            fill="url(#plinko-art-gold-face)" stroke="#ffeaa1" stroke-width="3"/>
-      <path d="M147 135Q148 125 163 121Q350 95 537 121Q552 125 553 135L559 184Q561 193 550 193H150Q139 193 141 184Z"
-            fill="url(#plinko-art-quick-led)" stroke="#ffb14b" stroke-width="3"/>
-      <path d="M147 135Q148 125 163 121Q350 95 537 121Q552 125 553 135L559 184Q561 193 550 193H150Q139 193 141 184Z"
-            fill="url(#plinko-art-led-dots)" stroke="#ff4518" stroke-width="1.5"/>
-      <path d="M152 127Q350 103 548 127" fill="none" stroke="#fff0a6" stroke-width="2" opacity=".76"/>
-      <text class="plinko-led-label" x="350" y="133" text-anchor="middle">LANDED RESULT</text>
-      <g class="plinko-led-readout" fill="#ffe552">
-        <text class="plinko-led-chevron" x="269" y="176" text-anchor="middle">»</text>
-        <text class="plinko-led-chevron" x="431" y="176" text-anchor="middle">«</text>
-        <text class="plinko-led-digit" x="350" y="183" text-anchor="middle"></text>
+      <path d="M275 203H425L386 303H314Z" fill="url(#plinko-art-beam)" opacity=".53"/>
+      <g class="plinko-launcher">
+        <path d="M166 142Q350 116 534 142L512 182Q501 194 478 194H222Q199 194 188 182Z"
+              transform="translate(0 5)" fill="#27130e" opacity=".88"/>
+        <path d="M166 142Q350 116 534 142L512 182Q501 194 478 194H222Q199 194 188 182Z"
+              fill="url(#plinko-art-gold-face)" stroke="#ffe4a2" stroke-width="2.7"/>
+        <path d="M179 147Q350 125 521 147L502 178Q493 186 477 186H223Q207 186 198 178Z"
+              fill="url(#plinko-art-heading-rim)" stroke="#944507" stroke-width="1.6"/>
+        <path d="M192 150L279 152M208 171L279 177M421 152L508 150M421 177L492 171"
+              fill="none" stroke="#ffac13" stroke-linecap="round" stroke-width="9" filter="url(#plinko-art-glow)"/>
+        <path d="M192 150L279 152M208 171L279 177M421 152L508 150M421 177L492 171"
+              fill="none" stroke="#fff6b0" stroke-linecap="round" stroke-width="4"/>
+        <ellipse cx="351" cy="178" rx="60" ry="56" fill="#1a1115" opacity=".86"/>
+        <circle cx="350" cy="169" r="58" fill="url(#plinko-art-gold-edge)" stroke="#ffeeb5" stroke-width="2.7"/>
+        <circle cx="350" cy="169" r="48" fill="url(#plinko-art-gold-face)" stroke="#fff1a9" stroke-width="1.5"/>
+        <circle cx="350" cy="169" r="43" fill="url(#plinko-art-launcher-well)" stroke="#753505" stroke-width="3.6"/>
+        <path d="M314 146A43 43 0 0 1 384 144M306 174A44 44 0 0 0 324 204"
+              fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M308 193A48 48 0 0 0 392 193" fill="none" stroke="#f4a73b" stroke-width="4" opacity=".79"/>
+        <circle cx="315" cy="205" r="8" fill="#24bfff" filter="url(#plinko-art-glow)"/>
+        <circle cx="385" cy="205" r="8" fill="#24bfff" filter="url(#plinko-art-glow)"/>
+        <circle cx="315" cy="205" r="3.2" fill="#d3efff"/>
+        <circle cx="385" cy="205" r="3.2" fill="#d3efff"/>
       </g>
-      <path d="M245 211H455L385 323H315Z" fill="url(#plinko-art-beam)" opacity=".61"/>
-      <path d="M300 210L331 274M350 210V292M400 210L369 274" stroke="#7be6ff" stroke-width="2" opacity=".32"/>
     </g>`;
 
   function node(tag, attributes = {}) {
@@ -556,8 +563,7 @@ window.EventDeskPlinkoBoard = (() => {
     const ball = svg.querySelector('.plinko-ball');
     const trail = svg.querySelector('.plinko-ball-trail');
     drawLamps(svg, ref, quick);
-    const resultDigit = svg.querySelector('.plinko-led-digit');
-    const startY = quick ? 226 : START_Y;
+    const startY = quick ? 194 : START_Y;
 
     const pegRows = (quick ? [269, 318, 367, 416, 465, 514, 563] : PEG_Y).map((y, rowIndex) => {
       const count = rowIndex % 2 === 0 ? 9 : 10;
@@ -771,13 +777,7 @@ window.EventDeskPlinkoBoard = (() => {
       });
     }
 
-    function showResult(digit) {
-      if (!resultDigit) return;
-      resultDigit.textContent = digit ?? '';
-      svg.classList.toggle('has-led-result', digit != null);
-    }
-
-    return {render, play, reset, showResult};
+    return {render, play, reset};
   }
 
   return {create};

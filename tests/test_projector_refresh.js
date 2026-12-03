@@ -250,7 +250,7 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
     selected_digit:digit, slots:available[index] || [{digit}], remaining_count:index < 2 ? 2 : 1
   }));
   f.context.sessionStorage = f.context.localStorage;
-  let serverRound = 0, releaseBall, releaseFade, releaseSecond, resultShown, renderedSlots = [];
+  let serverRound = 0, releaseBall, releaseFade, releaseSecond, renderedSlots = [];
   const response = round => ({
     prize_id:7, can_start:false, draw:{
       id:'q-demo', prize_id:7, round, id_length:7, status:round === 7 ? 'completed' : 'active',
@@ -266,7 +266,6 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
       renderedSlots = slots;
       if (landings.length === 1) return new Promise(resolve => { releaseFade = resolve; });
     },
-    showResult:digit => { resultShown = digit; },
     play(digit, {forced}) {
       assert(renderedSlots.some(slot => slot.digit === digit), 'The updated compartments are ready before the ball drops');
       landings.push([digit, forced]);
@@ -294,14 +293,15 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
   await game.sync();
   game.show(selected);
   assert.deepEqual(requests, []);
+  assert.equal(f.node('plinkoStats').hidden, true);
   const completion = f.node('plinkoDrop').listeners.click();
   await f.node('plinkoDrop').listeners.click();
   await f.settle();
-  assert.equal(resultShown, undefined);
+  assert.equal(f.node('plinkoResultDigit').textContent, '');
   releaseBall();
   for (let attempt = 0; attempt < 10 && !releaseFade; attempt++) await f.settle();
   assert.deepEqual(requests, [0]);
-  assert.equal(resultShown, '0');
+  assert.equal(f.node('plinkoResultDigit').textContent, '0');
   assert.equal(f.node('plinkoId').children[0].textContent, '0');
   assert.equal(f.node('plinkoDrop').disabled, true);
   releaseFade();
@@ -315,7 +315,7 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
   await completion;
   assert.deepEqual(requests, [0, 1]);
   assert.deepEqual(landings, [['0', false], ['7', true]]);
-  assert.equal(resultShown, '7');
+  assert.equal(f.node('plinkoResultDigit').textContent, '7');
   assert.equal(game.draw().prefix, '07');
   assert.equal(f.node('plinkoDrop').disabled, false);
   game = create();
