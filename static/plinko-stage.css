@@ -270,11 +270,11 @@
   height: 100%;
   z-index: -1;
   overflow: visible;
-  filter: drop-shadow(0 .7cqh 1.1cqh #030b2fbb);
 }
 
+.plinko-panel-shadow { filter: drop-shadow(0 .7cqh 1.1cqh #030b2fbb); }
+
 .plinko-panel-underlight { filter: drop-shadow(0 0 5px #009eff) drop-shadow(0 0 10px #00cfff); }
-.plinko-panel-lamps { filter: drop-shadow(0 0 3px #ff932c); }
 
 .plinko-result { display: none; }
 

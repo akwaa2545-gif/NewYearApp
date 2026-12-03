@@ -254,6 +254,60 @@
         <div class="quick-wheel-cabinet">
           <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">
           <div class="wheel-face"><svg class="weighted-dial" id="wheelDial" viewBox="-100 -100 200 200" role="img" aria-label="Lucky Wheel"></svg><i class="wheel-hub" aria-hidden="true"></i></div>
+          <svg class="wheel-lights" viewBox="0 0 683 1007" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="wheel-lamp-halo">
+                <stop offset=".23" stop-color="#fffde8"/><stop offset=".43" stop-color="#fff2ac" stop-opacity=".96"/>
+                <stop offset=".56" stop-color="#ffd960" stop-opacity=".72"/><stop offset=".74" stop-color="#ffac30" stop-opacity=".35"/>
+                <stop offset="1" stop-color="#ff861b" stop-opacity="0"/>
+              </radialGradient>
+              <circle id="wheel-lamp-flare" r="15" fill="url(#wheel-lamp-halo)"/>
+            </defs>
+            <circle class="arcade-neon" cx="341.5" cy="526.7" r="256.5" fill="none" stroke="#5ad9ff" stroke-width="2.7"/>
+            <g class="arcade-lamp" style="--lamp-phase:0">
+              <use href="#wheel-lamp-flare" x="99" y="258"/><use href="#wheel-lamp-flare" x="295" y="106"/><use href="#wheel-lamp-flare" x="622" y="194"/>
+              <use href="#wheel-lamp-flare" x="365" y="212"/><use href="#wheel-lamp-flare" x="575" y="398"/><use href="#wheel-lamp-flare" x="484" y="752"/>
+              <use href="#wheel-lamp-flare" x="121" y="684"/><use href="#wheel-lamp-flare" x="171" y="316"/><use href="#wheel-lamp-flare" x="69" y="400"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.125">
+              <use href="#wheel-lamp-flare" x="82" y="227"/><use href="#wheel-lamp-flare" x="345" y="105"/><use href="#wheel-lamp-flare" x="605" y="227"/>
+              <use href="#wheel-lamp-flare" x="325" y="212"/><use href="#wheel-lamp-flare" x="594" y="443"/><use href="#wheel-lamp-flare" x="441" y="774"/>
+              <use href="#wheel-lamp-flare" x="95" y="641"/><use href="#wheel-lamp-flare" x="213" y="290"/><use href="#wheel-lamp-flare" x="69" y="362"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.25">
+              <use href="#wheel-lamp-flare" x="66" y="193"/><use href="#wheel-lamp-flare" x="396" y="106"/><use href="#wheel-lamp-flare" x="586" y="257"/>
+              <use href="#wheel-lamp-flare" x="286" y="215"/><use href="#wheel-lamp-flare" x="605" y="492"/><use href="#wheel-lamp-flare" x="392" y="790"/>
+              <use href="#wheel-lamp-flare" x="77" y="593"/><use href="#wheel-lamp-flare" x="256" y="272"/><use href="#wheel-lamp-flare" x="611" y="362"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.375">
+              <use href="#wheel-lamp-flare" x="91" y="166"/><use href="#wheel-lamp-flare" x="441" y="111"/><use href="#wheel-lamp-flare" x="545" y="259"/>
+              <use href="#wheel-lamp-flare" x="247" y="222"/><use href="#wheel-lamp-flare" x="388" y="263"/><use href="#wheel-lamp-flare" x="607" y="544"/>
+              <use href="#wheel-lamp-flare" x="339" y="795"/><use href="#wheel-lamp-flare" x="69" y="543"/><use href="#wheel-lamp-flare" x="300" y="263"/>
+              <use href="#wheel-lamp-flare" x="611" y="400"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.5">
+              <use href="#wheel-lamp-flare" x="127" y="147"/><use href="#wheel-lamp-flare" x="483" y="120"/><use href="#wheel-lamp-flare" x="513" y="245"/>
+              <use href="#wheel-lamp-flare" x="209" y="231"/><use href="#wheel-lamp-flare" x="431" y="274"/><use href="#wheel-lamp-flare" x="598" y="594"/>
+              <use href="#wheel-lamp-flare" x="286" y="790"/><use href="#wheel-lamp-flare" x="71" y="491"/><use href="#wheel-lamp-flare" x="612" y="657"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.625">
+              <use href="#wheel-lamp-flare" x="166" y="132"/><use href="#wheel-lamp-flare" x="525" y="133"/><use href="#wheel-lamp-flare" x="479" y="232"/>
+              <use href="#wheel-lamp-flare" x="174" y="244"/><use href="#wheel-lamp-flare" x="473" y="293"/><use href="#wheel-lamp-flare" x="581" y="641"/>
+              <use href="#wheel-lamp-flare" x="237" y="775"/><use href="#wheel-lamp-flare" x="83" y="443"/><use href="#wheel-lamp-flare" x="69" y="737"/>
+              <use href="#wheel-lamp-flare" x="612" y="696"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.75">
+              <use href="#wheel-lamp-flare" x="206" y="120"/><use href="#wheel-lamp-flare" x="563" y="149"/><use href="#wheel-lamp-flare" x="443" y="223"/>
+              <use href="#wheel-lamp-flare" x="141" y="258"/><use href="#wheel-lamp-flare" x="512" y="320"/><use href="#wheel-lamp-flare" x="555" y="684"/>
+              <use href="#wheel-lamp-flare" x="193" y="752"/><use href="#wheel-lamp-flare" x="103" y="396"/><use href="#wheel-lamp-flare" x="69" y="697"/>
+              <use href="#wheel-lamp-flare" x="611" y="737"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.875">
+              <use href="#wheel-lamp-flare" x="249" y="111"/><use href="#wheel-lamp-flare" x="598" y="167"/><use href="#wheel-lamp-flare" x="405" y="216"/>
+              <use href="#wheel-lamp-flare" x="547" y="355"/><use href="#wheel-lamp-flare" x="522" y="722"/><use href="#wheel-lamp-flare" x="154" y="721"/>
+              <use href="#wheel-lamp-flare" x="134" y="351"/><use href="#wheel-lamp-flare" x="69" y="657"/>
+            </g>
+          </svg>
           <svg class="quick-wheel-pointer" id="quickWheelPointer" viewBox="0 0 74 79" aria-hidden="true">
             <defs>
               <linearGradient id="wheelPointerMetal" x2="100%" y2="90%">
@@ -375,39 +429,49 @@
               <circle r="3.2" cx="-1" cy="-1" fill="#fff"/>
             </g>
           </defs>
-          <path id="plinko-panel-base" d="M133 385Q144 370 284 370Q416 370 426 385V406Q419 421 281 421Q154 421 133 406Z"
-                fill="url(#plinko-panel-metal)" stroke="#f5bf60" stroke-width="1.8"/>
-          <path d="M133 385Q144 370 284 370Q416 370 426 385Q424 401 280 401Q156 401 133 385Z"
-                fill="url(#plinko-panel-gold)" stroke="#fff0ad" stroke-width="1.7"/>
-          <path d="M138 396Q160 412 280 412Q407 412 422 397" fill="none" stroke="#ffdd88" stroke-width="2.2"/>
-          <use href="#plinko-panel-outline" transform="translate(0 8)" fill="#150c20" stroke="#10091a" stroke-width="6"/>
-          <use href="#plinko-panel-outline" fill="url(#plinko-panel-gold)" stroke="#fff2b1" stroke-width="2.7"/>
-          <use href="#plinko-panel-outline" transform="translate(8 6) scale(.964 .968)" fill="url(#plinko-panel-metal)" stroke="#713905" stroke-width="3"/>
-          <use href="#plinko-panel-outline" transform="translate(22 14) scale(.9 .926)" fill="url(#plinko-panel-glass)" stroke="#fff3bd" stroke-width="2.7"/>
-          <use href="#plinko-panel-outline" transform="translate(27 18) scale(.878 .904)" fill="none" stroke="url(#plinko-panel-rail)" stroke-width="3.4"/>
+          <g class="plinko-panel-shadow">
+            <path id="plinko-panel-base" d="M133 385Q144 370 284 370Q416 370 426 385V406Q419 421 281 421Q154 421 133 406Z"
+                  fill="url(#plinko-panel-metal)" stroke="#f5bf60" stroke-width="1.8"/>
+            <path d="M133 385Q144 370 284 370Q416 370 426 385Q424 401 280 401Q156 401 133 385Z"
+                  fill="url(#plinko-panel-gold)" stroke="#fff0ad" stroke-width="1.7"/>
+            <path d="M138 396Q160 412 280 412Q407 412 422 397" fill="none" stroke="#ffdd88" stroke-width="2.2"/>
+            <use href="#plinko-panel-outline" transform="translate(0 8)" fill="#150c20" stroke="#10091a" stroke-width="6"/>
+            <use href="#plinko-panel-outline" fill="url(#plinko-panel-gold)" stroke="#fff2b1" stroke-width="2.7"/>
+            <use href="#plinko-panel-outline" transform="translate(8 6) scale(.964 .968)" fill="url(#plinko-panel-metal)" stroke="#713905" stroke-width="3"/>
+            <use href="#plinko-panel-outline" transform="translate(22 14) scale(.9 .926)" fill="url(#plinko-panel-glass)" stroke="#fff3bd" stroke-width="2.7"/>
+            <use href="#plinko-panel-outline" transform="translate(27 18) scale(.878 .904)" fill="none" stroke="url(#plinko-panel-rail)" stroke-width="3.4"/>
+          </g>
           <path d="M220 81L120 63M220 81L148 50M220 81L179 36M220 81L200 28M220 81L240 28M220 81L261 36M220 81L292 50M220 81L320 63"
-                fill="none" stroke="#16a9ff" stroke-width="2.3" class="plinko-panel-underlight"/>
+                fill="none" stroke="#16a9ff" stroke-width="2.3" class="plinko-panel-underlight arcade-neon"/>
           <path d="M220 22L227 39L246 39L231 51L237 70L220 58L203 70L209 51L194 39L213 39Z"
                 fill="url(#plinko-panel-metal)" stroke="#fff5aa" stroke-width="2.4"/>
           <path d="M71 335L143 378Q158 382 171 382H382Q398 382 404 369"
-                fill="none" stroke="#28cdff" stroke-width="4" class="plinko-panel-underlight"/>
+                fill="none" stroke="#28cdff" stroke-width="4" class="plinko-panel-underlight arcade-neon"/>
           <g class="plinko-panel-lamps">
-            <use href="#plinko-panel-lamp" x="37" y="82"/><use href="#plinko-panel-lamp" x="403" y="82"/>
-            <use href="#plinko-panel-lamp" x="74" y="68"/><use href="#plinko-panel-lamp" x="366" y="68"/>
-            <use href="#plinko-panel-lamp" x="113" y="56"/><use href="#plinko-panel-lamp" x="327" y="56"/>
-            <use href="#plinko-panel-lamp" x="150" y="43"/><use href="#plinko-panel-lamp" x="290" y="43"/>
-            <use href="#plinko-panel-lamp" x="183" y="25"/><use href="#plinko-panel-lamp" x="257" y="25"/>
-            <use href="#plinko-panel-lamp" x="220" y="13"/>
-            <use href="#plinko-panel-lamp" x="20" y="117"/><use href="#plinko-panel-lamp" x="420" y="117"/>
-            <use href="#plinko-panel-lamp" x="20" y="160"/><use href="#plinko-panel-lamp" x="420" y="160"/>
-            <use href="#plinko-panel-lamp" x="20" y="203"/><use href="#plinko-panel-lamp" x="420" y="203"/>
-            <use href="#plinko-panel-lamp" x="20" y="246"/><use href="#plinko-panel-lamp" x="420" y="246"/>
-            <use href="#plinko-panel-lamp" x="20" y="289"/><use href="#plinko-panel-lamp" x="420" y="289"/>
-            <use href="#plinko-panel-lamp" x="51" y="320"/><use href="#plinko-panel-lamp" x="420" y="333"/>
-            <use href="#plinko-panel-lamp" x="98" y="348"/><use href="#plinko-panel-lamp" x="403" y="365"/>
-            <use href="#plinko-panel-lamp" x="144" y="376"/><use href="#plinko-panel-lamp" x="191" y="379"/>
-            <use href="#plinko-panel-lamp" x="241" y="379"/><use href="#plinko-panel-lamp" x="292" y="379"/>
-            <use href="#plinko-panel-lamp" x="343" y="379"/><use href="#plinko-panel-lamp" x="385" y="376"/>
+            <g class="arcade-lamp" style="--lamp-phase:0">
+              <use href="#plinko-panel-lamp" x="220" y="13"/><use href="#plinko-panel-lamp" x="420" y="289"/><use href="#plinko-panel-lamp" x="20" y="289"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.125">
+              <use href="#plinko-panel-lamp" x="257" y="25"/><use href="#plinko-panel-lamp" x="420" y="333"/><use href="#plinko-panel-lamp" x="403" y="365"/><use href="#plinko-panel-lamp" x="20" y="246"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.25">
+              <use href="#plinko-panel-lamp" x="290" y="43"/><use href="#plinko-panel-lamp" x="327" y="56"/><use href="#plinko-panel-lamp" x="385" y="376"/><use href="#plinko-panel-lamp" x="20" y="203"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.375">
+              <use href="#plinko-panel-lamp" x="366" y="68"/><use href="#plinko-panel-lamp" x="343" y="379"/><use href="#plinko-panel-lamp" x="20" y="160"/><use href="#plinko-panel-lamp" x="20" y="117"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.5">
+              <use href="#plinko-panel-lamp" x="403" y="82"/><use href="#plinko-panel-lamp" x="292" y="379"/><use href="#plinko-panel-lamp" x="241" y="379"/><use href="#plinko-panel-lamp" x="37" y="82"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.625">
+              <use href="#plinko-panel-lamp" x="420" y="117"/><use href="#plinko-panel-lamp" x="420" y="160"/><use href="#plinko-panel-lamp" x="191" y="379"/><use href="#plinko-panel-lamp" x="74" y="68"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.75">
+              <use href="#plinko-panel-lamp" x="420" y="203"/><use href="#plinko-panel-lamp" x="144" y="376"/><use href="#plinko-panel-lamp" x="113" y="56"/><use href="#plinko-panel-lamp" x="150" y="43"/>
+            </g>
+            <g class="arcade-lamp" style="--lamp-phase:0.875">
+              <use href="#plinko-panel-lamp" x="420" y="246"/><use href="#plinko-panel-lamp" x="98" y="348"/><use href="#plinko-panel-lamp" x="51" y="320"/><use href="#plinko-panel-lamp" x="183" y="25"/>
+            </g>
           </g>
         </svg>
         <dl id="plinkoStats" class="plinko-stats" hidden>
@@ -442,7 +506,7 @@
             </g>
             <g id="reel-wings"><use href="#reel-lead"/><use href="#reel-lead" transform="translate(1000) scale(-1 1)"/></g>
           </defs>
-          <use href="#reel-wings" class="circuit-track"/>
+          <use href="#reel-wings" class="circuit-track arcade-neon"/>
           <use href="#reel-wings" class="circuit-current"/>
         </svg>
         <p class="id-draw-label">Employee ID <span>· 7 digits</span></p>

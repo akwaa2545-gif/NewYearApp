@@ -49,19 +49,60 @@
 .plinko-cabinet--quick .plinko-slot-floor { filter: drop-shadow(0 0 4px currentColor); }
 .plinko-cabinet--quick .plinko-result-slot { filter: saturate(1.22); }
 
-.plinko-marquee-light,
-.plinko-frame-light,
-.plinko-neon-core {
-  animation: plinko-bulb-glint var(--bulb-period, 3.9s) ease-in-out infinite;
-  animation-delay: var(--bulb-delay, 0s);
+/* The two cabinets and their shared scoreboard use the same lamp timing.
+   Only the light inside each socket changes opacity; its metal rim stays lit. */
+.plinko-stage, #drawStage {
+  --lamp-period: 4.8s;
+  --neon-period: 16s;
 }
+.wheel-lights { display: none; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-quick-wheel-view .is-plinko-playing .wheel-lights {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* The original wheel photograph already supplies the resting light. */
+    --lamp-rest: .035;
+  }
+  .plinko-stage:has(.plinko-ball-trail.is-moving, .wheel-rotor.is-spinning) {
+    --lamp-period: 3.2s;
+    --lamp-rest: .62;
+    --neon-period: 9s;
+  }
+  #drawStage:is([data-energy="charging"], [data-energy="pulse"]),
+  #drawStage:has(#projectorDigits.is-rolling) { --neon-period: 9s; }
+  #drawStage.is-revealed { --neon-period: 6s; }
 
-.plinko-frame-light { --bulb-period: 3.2s; }
-.plinko-neon-core { --bulb-period: 5s; }
-
-@keyframes plinko-bulb-glint {
-  0%, 100% { opacity: .84; }
-  41%, 65% { opacity: 1; }
+  .is-plinko-playing .arcade-lamp {
+    animation: arcade-chase var(--lamp-period) ease-in-out infinite;
+    animation-delay: calc((var(--lamp-phase, 0) - 1) * var(--lamp-period));
+  }
+  :is(.is-plinko-playing, #drawStage:not([hidden])) .arcade-neon {
+    animation: arcade-spectrum var(--neon-period) ease-in-out var(--neon-delay, 0s) infinite;
+  }
+  .plinko-panel-underlight { --neon-delay: -4s; }
+  #drawStage.is-revealed .circuit-current {
+    animation: arcade-winner-current 2.4s ease-in-out 3;
+  }
+}
+@keyframes arcade-chase {
+  0%, 60%, 100% { opacity: var(--lamp-rest, .48); }
+  23% { opacity: 1; }
+  39% { opacity: .86; }
+}
+@keyframes arcade-spectrum {
+  0%, 100% { stroke: #438fff; }
+  19% { stroke: #5cefff; }
+  41% { stroke: #ab85ff; }
+  61% { stroke: #ff8fc9; }
+  80% { stroke: #ffda82; }
+}
+@keyframes arcade-winner-current {
+  0% { opacity: 0; stroke-dashoffset: 0; }
+  34%, 62% { opacity: .86; }
+  100% { opacity: 0; stroke-dashoffset: -292; }
 }
 
 .plinko-ball-trail {
@@ -133,9 +174,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plinko-marquee-light,
-  .plinko-frame-light,
-  .plinko-neon-core,
   .plinko-peg.is-hit,
   .plinko-result-slot.is-landed .plinko-slot-flash { animation: none; }
 

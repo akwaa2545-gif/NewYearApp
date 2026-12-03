@@ -22,7 +22,7 @@
     animation: hall-glint 22s ease-in-out -14s infinite;
   }
   .presentation:has(#drawStage.is-revealed:not([hidden])) .hall-winner-light {
-    animation: hall-winner-bloom 3.4s ease-out both;
+    animation: hall-winner-bloom 4.8s ease-in-out both;
   }
 }
 @keyframes hall-reflections {
@@ -46,7 +46,9 @@
 }
 @keyframes hall-winner-bloom {
   from { opacity: 0; }
-  27% { opacity: .92; }
+  20% { opacity: .92; }
+  45% { opacity: .52; }
+  68% { opacity: .82; }
   to { opacity: .5; }
 }
 

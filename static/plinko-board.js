@@ -199,7 +199,7 @@ window.EventDeskPlinkoBoard = (() => {
           fill="none" stroke="#2d103e" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
         <path class="plinko-neon-core" d="${NEON_RAIL}"
           fill="none" stroke="url(#plinko-art-neon)" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" filter="url(#plinko-art-neon-bloom)"/>
-        <path d="${NEON_RAIL}"
+        <path class="arcade-neon" d="${NEON_RAIL}"
           fill="none" stroke="url(#plinko-art-neon)" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
         <path d="${NEON_RAIL}"
           fill="none" stroke="#fff5ff" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" opacity=".91"/>
@@ -279,7 +279,7 @@ window.EventDeskPlinkoBoard = (() => {
       <path d="M590 420L623 442L735 583V687Q660 709 580 700L606 671Z" fill="url(#plinko-art-depth)" stroke="#d8983a" stroke-width="2"/>
       <path d="M613 540L708 567L735 602V685Q667 710 579 700L611 675Z" fill="url(#plinko-art-rail)" stroke="#ffd98a" stroke-width="1.6"/>
       <path d="M25 688Q81 712 350 712Q659 712 734 690" fill="none" stroke="#1dcfff" stroke-width="6" filter="url(#plinko-art-glow)"/>
-      <path d="M25 688Q81 712 350 712Q659 712 734 690" fill="none" stroke="#a8faff" stroke-width="2.3"/>
+      <path class="arcade-neon" d="M25 688Q81 712 350 712Q659 712 734 690" fill="none" stroke="#a8faff" stroke-width="2.3"/>
       <use href="#plinko-art-fan" transform="translate(0 8)" fill="url(#plinko-art-depth)" stroke="#351b2a" stroke-width="5"/>
       <use href="#plinko-art-fan" fill="url(#plinko-art-heading-rim)" stroke="#fff2bf" stroke-width="2.3"/>
       <use href="#plinko-art-fan" transform="translate(14 9) scale(.96 .91)" fill="url(#plinko-art-neon-fan)" stroke="#fbc54b" stroke-width="2"/>
@@ -288,7 +288,7 @@ window.EventDeskPlinkoBoard = (() => {
                  M584 155L696 49L501 128ZM574 137L641 16L484 116ZM540 115L585 0L465 108Z" fill="#284bcb"/>
         <path d="M100 143L8 75L197 140ZM155 138L50 35L217 131ZM600 143L692 75L503 140ZM545 138L650 35L483 131Z" fill="#8a22c6"/>
         <path d="M119 151L20 119L183 149ZM580 151L679 119L517 149Z" fill="#08cffa"/>
-        <path d="M131 141L70 28M177 125L109 6M569 141L630 28M523 125L591 6" fill="none" stroke="#ffd764" stroke-width="6" filter="url(#plinko-art-glow)"/>
+        <path class="arcade-neon" style="--neon-delay:-7s" d="M131 141L70 28M177 125L109 6M569 141L630 28M523 125L591 6" fill="none" stroke="#ffd764" stroke-width="6" filter="url(#plinko-art-glow)"/>
         <g class="plinko-fan-lights"></g>
       </g>
       <path d="M51 51Q145 9 350 9Q557 9 647 51" fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="4"/>
@@ -348,7 +348,7 @@ window.EventDeskPlinkoBoard = (() => {
       for (let index = 0; index < 12; index++) {
         const fraction = index / 11;
         const x = CENTER + side * (218 + 67 * fraction);
-        addLamp('.plinko-frame-lights', x, 144 + 508 * fraction, (quick ? 8.4 : 6.4) + fraction * 1.65, index);
+        addLamp('.plinko-frame-lights', x, 144 + 508 * fraction, (quick ? 8.4 : 6.4) + fraction * 1.65, side < 0 ? index : 32 - index);
       }
     }
     for (let index = 0; index < 25; index++) {
@@ -358,7 +358,7 @@ window.EventDeskPlinkoBoard = (() => {
       addLamp('.plinko-marquee-lights', 60 + fraction * 580, 104 + curve * 14, 5.3, 24 - index);
     }
     for (let index = 0; index < 9; index++) {
-      addLamp('.plinko-base-lights', 43 + index * 77, 687 + 11 * Math.sin(index * Math.PI / 8), 5.3, index);
+      addLamp('.plinko-base-lights', 43 + index * 77, 687 + 11 * Math.sin(index * Math.PI / 8), 5.3, 12 + index);
     }
     if (quick) {
       for (const side of [-1, 1]) {
@@ -374,8 +374,7 @@ window.EventDeskPlinkoBoard = (() => {
       const halo = node('circle', {cx:x, cy:y, r:radius * (marquee ? 3.0 : 2.45), fill:ref(marquee ? 'marquee-halo' : 'lamp-halo')});
       const lamp = node('circle', {cx:x, cy:y, r:radius, fill:ref('bulb')});
       const lights = node('g', {
-        class:marquee ? 'plinko-marquee-light' : 'plinko-frame-light',
-        style:`--bulb-delay: ${index * -.16}s`});
+        class:'arcade-lamp', style:`--lamp-phase:${(index % 8) / 8}`});
       lights.append(halo, lamp);
       svg.querySelector(layer).append(ring, lights);
     }
