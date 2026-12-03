@@ -52,13 +52,13 @@ function startAppBackground() {
 }
 
 function staffRoundInProgress() {
-  return staffProjectorState?.plinko_active === true || staffProjectorState?.wheel_active === true ||
+  return ['plinko','wheel','dice'].some(game => staffProjectorState?.[game + '_active'] === true) ||
     ['spinning','winner_selected'].includes(staffProjectorState?.phase);
 }
 
 function staffDrawBlocked(prize) {
-  return staffRoundInProgress() && !(staffProjectorState.plinko_active && isStaffPlinko(prize))
-    && !(staffProjectorState.wheel_active && isStaffWheel(prize));
+  const game = staffArcadeGame(prize);
+  return staffRoundInProgress() && !(game && staffProjectorState[game + '_active']);
 }
 
 function updateDrawAvailability() {
@@ -67,14 +67,13 @@ function updateDrawAvailability() {
   const changing = staffPrizeSelectionPending || state.drawing || state.winnerHistorySaving || state.rewardReordering;
   const busy = changing || state.prizeImageUploading || status?.offline === true;
   const selectedPrize = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
-  const plinko = isStaffPlinko(selectedPrize);
-  const wheel = isStaffWheel(selectedPrize);
+  const game = staffArcadeGame(selectedPrize);
   if (button) {
     const waiting = staffDrawBlocked(selectedPrize) && !status?.uncertain;
     button.disabled = busy || !selectedPrize || waiting;
     button.title = waiting ? 'Finish the current draw on the projector first.' : '';
-    button.textContent = status?.uncertain ? 'Retry same draw' : plinko ? 'Open Quick Plinko'
-      : wheel ? 'Open Lucky Wheel' : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
+    const arcadeLabel = {plinko:'Open Quick Plinko', wheel:'Open Lucky Wheel', dice:'Open Lucky Dice'}[game];
+    button.textContent = status?.uncertain ? 'Retry same draw' : arcadeLabel || (selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw');
   }
   document.querySelectorAll('.reward-card-tile').forEach(card => {
     card.disabled = changing;
@@ -1570,14 +1569,9 @@ function createWorkspace(hostId, mode) {
   state.workspaces[mode] = workspace;
 }
 
-function isStaffPlinko(prize) {
-  return prize != null && staffProjectorState?.plinko_prize_id != null
-    && String(prize.id) === String(staffProjectorState.plinko_prize_id);
-}
-
-function isStaffWheel(prize) {
-  return prize != null && staffProjectorState?.wheel_prize_id != null
-    && String(prize.id) === String(staffProjectorState.wheel_prize_id);
+function staffArcadeGame(prize) {
+  if (prize?.id == null) return null;
+  return ['plinko','wheel','dice'].find(game => String(staffProjectorState?.[game + '_prize_id']) === String(prize.id));
 }
 
 async function drawWinner(event) {
@@ -1588,9 +1582,9 @@ async function drawWinner(event) {
   const selected = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   if (!selected) return;
   if (staffDrawBlocked(selected) && !window.EventDeskStorage?.current().uncertain) return;
-  const wheel = isStaffWheel(selected);
-  if ((wheel || isStaffPlinko(selected)) && !window.EventDeskStorage?.current().uncertain) {
-    openProjectorWindow(selected.id, wheel ? 'wheel' : 'plinko');
+  const game = staffArcadeGame(selected);
+  if (game && !window.EventDeskStorage?.current().uncertain) {
+    openProjectorWindow(selected.id, game);
     return;
   }
   let prizeId = selected.id;

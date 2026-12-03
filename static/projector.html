@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/plinko.css">
   <link rel="stylesheet" href="/static/plinko-stage.css">
   <link rel="stylesheet" href="/static/ceremony.css">
+  <link rel="stylesheet" href="/static/saikoro.css">
   <script defer src="/static/activity.js"></script>
   <script defer src="/static/storage-status.js"></script>
   <script defer src="/static/digit-draw.js"></script>
@@ -16,6 +17,7 @@
   <script defer src="/static/projector-energy.js"></script>
   <script defer src="/static/plinko-board.js"></script>
   <script defer src="/static/weighted-wheel.js"></script>
+  <script defer src="/static/saikoro-board.js"></script>
   <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
@@ -251,6 +253,10 @@
     <section id="plinkoStage" class="plinko-stage" aria-label="Quick Plinko draw" hidden>
       <div id="plinkoMachine" class="plinko-machine" hidden>
         <div id="plinkoBoard"></div>
+        <div class="saikoro-cabinet">
+          <img class="saikoro-scenery" src="/static/assets/saikoro-cabinet.svg" width="800" height="690" alt="Lucky Dice — Saikoro">
+          <div id="saikoroDice" class="saikoro-dice"></div>
+        </div>
         <div class="quick-wheel-cabinet">
           <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">
           <div class="wheel-face"><svg class="weighted-dial" id="wheelDial" viewBox="-100 -100 200 200" role="img" aria-label="Lucky Wheel"></svg><i class="wheel-hub" aria-hidden="true"></i></div>

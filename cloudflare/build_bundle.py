@@ -37,6 +37,7 @@ PROJECTOR_ASSETS = (
     'assets/tokin-stage-floor.png',
     'assets/tokin-grand-platform.png',
     'assets/lucky-wheel-cabinet.png',
+    'assets/saikoro-cabinet.svg', 'saikoro-board.js', 'saikoro.css',
     'assets/lucky-doors-cabinet.png',
     'assets/gold-stage-podium.png',
     'weighted-wheel.js', 'plinko-board.js',

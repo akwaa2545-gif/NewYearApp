@@ -236,6 +236,21 @@ test('only the MD gift uses Quick Plinko even with the previous three-game map',
   }
 });
 
+test('an explicit dice prize opens ahead of an older completed game while a live game retains priority', () => {
+  let status = 'completed';
+  const stage = {busy:() => false, show() {}, sync() {}, draw:() => ({id:'q-old', prize_id:7, status,
+    winner:status === 'completed' ? {employee_id:'9700001',name:'Synthetic'} : null})};
+  const f = fixture({createPlinkoStage:() => stage});
+  const prizes = [{id:7,name:'Special Gift from MD'},{id:2,name:'Grand Filano 2026'}]
+    .map(p=>({...p,quantity:1,has_image:false,winners:[]}));
+  f.run("staffArcadeRequest = '2'");
+  f.render(f.state({prizes,prize:prizes[0].name,plinko_prize_id:7,dice_prize_id:2}));
+  assert.equal(f.run('selectedPrizeId'), 2);
+  status = 'active';
+  f.run('renderView()');
+  assert.equal(f.run('selectedPrizeId'), 7);
+});
+
 test('Plinko auto-starts once after entry and eligibility, and cancels a dismissed entrance', async () => {
   const f = fixture();
   const timers = new Map(), starts = [];
@@ -429,6 +444,73 @@ async function playPairedDraw(gameName) {
 for (const gameName of ['Quick Plinko', 'Lucky Wheel']) {
   test(`${gameName} plays four locked rounds with shuffled display digits`, () => playPairedDraw(gameName));
 }
+
+test('Saikoro rolls the saved digit pairs together, locks duplicate input, and resumes the last pair', async () => {
+  const f = fixture();
+  const id = '9800012', requests = [], rolls = [];
+  let end = 0, finishRoll, celebrations = 0, keyHandler;
+  f.context.sessionStorage = f.context.localStorage;
+  f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
+  f.context.document.addEventListener = (name, handler) => { if (name === 'keydown') keyHandler = handler; };
+  f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'receipt',
+    beginRequest() {}, completeOperation:async () => true, update() {}};
+  f.context.dice = {reset() {}, setRestingDigits() {}, play(digits) {
+    rolls.push(Array.from(digits).join(''));
+    return new Promise(resolve => { finishRoll = resolve; });
+  }};
+  f.context.fetch = async (path, options) => {
+    if (path === '/api/plinko/drop') {
+      const body = JSON.parse(options.body);
+      assert.equal(body.game, 'lucky_dice');
+      assert.equal(body.round, end);
+      requests.push(end);
+      end = Math.min(7, end + 2);
+    } else assert.equal(path, '/api/plinko?game=lucky_dice');
+    return {ok:true, headers:{get:() => null}, json:async () => ({prize_id:8, draw:{
+      id:'dice-fixture', prize_id:8, round:end, id_length:7, prefix:id.slice(0,end),
+      slots:[{digit:'0'}], status:end === 7 ? 'completed' : 'active',
+      winner:end === 7 ? {employee_id:id} : null,
+      rounds:Array.from(id.slice(0,end), (digit,index) => ({index,selected_digit:digit}))
+    }})};
+  };
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const selection = {visible:true, ready:true, selectedId:8, showEmployeeId:true};
+  let game;
+  f.context.rerender = () => game.show(selection);
+  f.context.celebrate = () => celebrations++;
+  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,dice,reducedMotion:{matches:true},getCsrf:() => 'csrf',onChange:rerender,onWinner:celebrate})");
+  game = create();
+  await game.sync();
+  game.show(selection);
+  assert.equal(f.node('plinkoDrop').textContent, 'ROLL DICE');
+  const key = repeat => keyHandler({code:'Space',repeat,target:{},preventDefault() {}});
+  for (const [i, expected] of ['98','00','01','2'].entries()) {
+    finishRoll = null;
+    if (i === 1) key(false); else void f.node('plinkoDrop').listeners.click();
+    key(true);
+    void f.node('plinkoDrop').listeners.click();
+    await f.settle();
+    assert.equal(rolls.at(-1), expected);
+    assert.equal(requests.length, i+1);
+    assert.equal(f.node('plinkoDrop').disabled, true);
+    assert.equal(f.node('plinkoId').children[i*2].textContent, '–');
+    finishRoll();
+    await f.settle();
+    if (i < 3) {
+      assert.equal(f.node('plinkoResultDigit').dataset.landed, expected);
+      assert.equal(game.draw().prefix, id.slice(0, (i+1)*2));
+    }
+    if (i === 0) {
+      game = create();
+      await game.sync(); game.show(selection);
+      assert.equal(game.draw().prefix, '98');
+      assert.equal(f.node('plinkoResultDigit').dataset.landed, '98');
+    }
+  }
+  assert.deepEqual(requests, [0,2,4,6]);
+  assert.equal(game.draw().winner.employee_id, id);
+  assert.equal(celebrations, 1);
+});
 
 test('unchanged projector snapshots do not rebuild cards, even when server time advances', () => {
   const f = fixture();

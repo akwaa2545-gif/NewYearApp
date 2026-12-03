@@ -68,58 +68,51 @@ const wheelStage = wheelBoard && window.EventDeskPlinkoStage?.create({
   onWinner:celebrateWinner
 });
 
-const wheelDismissalKey = 'eventdesk-dismissed-quick-wheel';
-let dismissedWheelDraw = null;
-try { dismissedWheelDraw = sessionStorage.getItem(wheelDismissalKey); } catch (_) {}
+const diceBoard = window.EventDeskSaikoroBoard?.create(byId('saikoroDice'), reducedMotion);
+const diceStage = diceBoard && window.EventDeskPlinkoStage?.create({
+  quick:true, dice:diceBoard,
+  audio:projectorAudio, reducedMotion, getCsrf:() => projectorCsrf,
+  onChange:() => renderView(), onWinner:celebrateWinner
+});
 
-const plinkoDismissalKey = 'eventdesk-dismissed-quick-plinko';
-const prizeRequestParams = new URLSearchParams(location.search);
-const initialPrizeRequest = prizeRequestParams.get('plinko') || prizeRequestParams.get('wheel');
-let staffPlinkoRequest = initialPrizeRequest;
-let dismissedPlinkoDraw = null;
-try { dismissedPlinkoDraw = sessionStorage.getItem(plinkoDismissalKey); } catch (_) {}
-
-function isPlinko(id) {
-  const assigned = latestState?.plinko_prize_id;
-  return id != null && assigned != null && String(id) === String(assigned);
+const arcadeGames = [
+  {key:'plinko', stage:plinkoStage}, {key:'wheel', stage:wheelStage}, {key:'dice', stage:diceStage}
+];
+for (const game of arcadeGames) {
+  game.dismissalKey = 'eventdesk-dismissed-quick-' + game.key;
+  game.dismissed = null;
+  try { game.dismissed = sessionStorage.getItem(game.dismissalKey); } catch (_) {}
 }
+const prizeRequestParams = new URLSearchParams(location.search);
+let staffArcadeRequest = arcadeGames.map(game => prizeRequestParams.get(game.key)).find(Boolean);
 
-function isWheel(id) {
-  const assigned = latestState?.wheel_prize_id;
-  return id != null && assigned != null && String(id) === String(assigned);
+function arcadeForPrize(id) {
+  if (id == null) return null;
+  return arcadeGames.find(game => String(latestState?.[game.key + '_prize_id']) === String(id));
 }
 
 function isArcadePrize(id) {
-  return isPlinko(id) || isWheel(id);
+  return Boolean(arcadeForPrize(id));
 }
 
-function assignedWheelDraw() {
-  const draw = wheelStage?.draw();
-  return isWheel(draw?.prize_id) ? draw : null;
+function assignedArcadeDraw(game) {
+  const draw = game?.stage?.draw();
+  return draw && arcadeForPrize(draw.prize_id) === game ? draw : null;
 }
 
-function visibleWheelDraw() {
-  const draw = assignedWheelDraw();
-  if (draw?.status === 'active' || (draw?.status === 'completed' && String(draw.id) !== dismissedWheelDraw
-      && boardPrizes.some(prize => isWheel(prize.id) && latestState?.prize === prize.name))) return draw;
-  return null;
+function visibleArcadeDraw() {
+  let completed = null;
+  for (const game of arcadeGames) {
+    const draw = assignedArcadeDraw(game);
+    if (draw?.status === 'active') return draw;
+    if (draw?.status === 'completed' && String(draw.id) !== game.dismissed
+        && boardPrizes.some(prize => arcadeForPrize(prize.id) === game && latestState?.prize === prize.name)) completed = draw;
+  }
+  return completed;
 }
 
 function arcadeDrawBusy() {
-  return plinkoStage?.busy() || wheelStage?.busy() || assignedPlinkoDraw()?.status === 'active'
-    || assignedWheelDraw()?.status === 'active';
-}
-
-function assignedPlinkoDraw() {
-  const draw = plinkoStage?.draw();
-  return isPlinko(draw?.prize_id) ? draw : null;
-}
-
-function visiblePlinkoDraw() {
-  const draw = assignedPlinkoDraw();
-  if (draw?.status === 'active' || (draw?.status === 'completed' && String(draw.id) !== dismissedPlinkoDraw
-      && boardPrizes.some(prize => isPlinko(prize.id) && latestState?.prize === prize.name))) return draw;
-  return null;
+  return arcadeGames.some(game => game.stage?.busy() || assignedArcadeDraw(game)?.status === 'active');
 }
 
 function projectorBackgroundAllowed() { return projectorReady && projectorActivity?.isActive() === true; }
@@ -727,11 +720,10 @@ function openPrize(id, animateEntry = false) {
       || winnerHoldTimer !== null || projectorDigits?.isSpinning() || ['spinning','winner_selected'].includes(currentPhase)) return;
   byId('presentation').classList.toggle('has-poster-entry', animateEntry);
   rememberStandardDraw(null);
-  staffPlinkoRequest = null;
+  staffArcadeRequest = null;
   localPrizePreviewId = id; currentView = 'draw'; text('projectorMessage', '');
   renderView();
-  if (isPlinko(id)) void plinkoStage?.sync();
-  if (isWheel(id)) void wheelStage?.sync();
+  void arcadeForPrize(id)?.stage?.sync();
   return true;
 }
 function startShow() {
@@ -740,17 +732,13 @@ function startShow() {
 }
 function returnToPrizeBoard() {
   if (arcadeDrawBusy()) return;
-  const completedDraw = assignedPlinkoDraw();
-  if (isPlinko(selectedPrizeId) && completedDraw?.status === 'completed') {
-    dismissedPlinkoDraw = String(completedDraw.id);
-    try { sessionStorage.setItem(plinkoDismissalKey, dismissedPlinkoDraw); } catch (_) {}
+  const game = arcadeForPrize(selectedPrizeId);
+  const completed = assignedArcadeDraw(game);
+  if (completed?.status === 'completed') {
+    game.dismissed = String(completed.id);
+    try { sessionStorage.setItem(game.dismissalKey, game.dismissed); } catch (_) {}
   }
-  const completedWheel = assignedWheelDraw();
-  if (isWheel(selectedPrizeId) && completedWheel?.status === 'completed') {
-    dismissedWheelDraw = String(completedWheel.id);
-    try { sessionStorage.setItem(wheelDismissalKey, dismissedWheelDraw); } catch (_) {}
-  }
-  staffPlinkoRequest = null;
+  staffArcadeRequest = null;
   rememberStandardDraw(null);
   dismissedPrizeSequence = lastRenderedSequence;
   localPrizePreviewId = null;
@@ -796,16 +784,17 @@ function renderView() {
   const preview = boardPrizes.find(prize => prize.id === localPrizePreviewId);
   // The first snapshot can contain a saved selection or winner. Start on the board
   // and use later sequences for live staff selections.
-  const restoredDraw = visiblePlinkoDraw() || visibleWheelDraw();
+  const restoredDraw = visibleArcadeDraw();
   const restored = restoredDraw && boardPrizes.find(prize => String(prize.id) === String(restoredDraw.prize_id));
-  const requested = isArcadePrize(staffPlinkoRequest)
-    && boardPrizes.find(prize => String(prize.id) === String(staffPlinkoRequest));
+  const requested = isArcadePrize(staffArcadeRequest)
+    && boardPrizes.find(prize => String(prize.id) === String(staffArcadeRequest));
   const matchingRound = standardResume && lastRenderedSequence === standardResume.after + 1
     && ['spinning','winner_selected','winner_announced'].includes(latestState.phase);
   const resumed = standardResume && boardPrizes.find(prize => prize.id === standardResume.id
     && ((matchingRound && prize.name === latestState.prize) || awaitingStandardResult()
       || window.EventDeskStorage?.current().uncertain));
-  const selected = restored || requested || preview || resumed || (lastRenderedSequence > initialSequence && dismissedPrizeSequence !== lastRenderedSequence
+  const livePrize = restoredDraw?.status === 'active' && restored;
+  const selected = livePrize || requested || preview || restored || resumed || (lastRenderedSequence > initialSequence && dismissedPrizeSequence !== lastRenderedSequence
     && latestState.phase !== 'waiting'
     && boardPrizes.find(prize => prize.name === latestState.prize));
   if (posterSelection && !preview) {
@@ -816,12 +805,13 @@ function renderView() {
   byId('presentation').classList.toggle('is-welcome', currentView === 'welcome');
   byId('presentation').classList.toggle('is-overview', currentView === 'overview');
   byId('presentation').classList.toggle('is-draw-view', currentView === 'draw');
-  const wheelView = Boolean(wheelStage && isWheel(selected?.id));
-  const digitStage = wheelView ? wheelStage : isPlinko(selected?.id) ? plinkoStage : null;
+  const arcade = arcadeForPrize(selected?.id);
+  const digitStage = arcade?.stage;
   const plinkoView = Boolean(digitStage);
   byId('presentation').classList.toggle('is-standard-draw', Boolean(selected && !plinkoView));
   byId('presentation').classList.toggle('is-quick-plinko-view', plinkoView);
-  byId('presentation').classList.toggle('is-quick-wheel-view', wheelView);
+  byId('presentation').classList.toggle('is-quick-wheel-view', plinkoView && arcade.key === 'wheel');
+  byId('presentation').classList.toggle('is-saikoro-view', plinkoView && arcade.key === 'dice');
   byId('confirmProjectorDraw').hidden = plinkoView;
   if (!selected || plinkoView) {
     byId('repeatProjectorDraw').hidden = true;
@@ -829,8 +819,9 @@ function renderView() {
     byId('drawStage').dataset.energy = 'idle';
     byId('energyControls').hidden = true;
   }
-  if (digitStage !== plinkoStage) plinkoStage?.show({visible:false, ready:false});
-  if (digitStage !== wheelStage) wheelStage?.show({visible:false, ready:false});
+  for (const game of arcadeGames) {
+    if (game.stage !== digitStage) game.stage?.show({visible:false, ready:false});
+  }
   renderPrizeBoard();
   if (!selected) {
     byId('drawNavigation').hidden = true;
@@ -872,7 +863,7 @@ function renderView() {
   if (switching) byId('drawStage').hidden = true;
   if (plinkoView) {
     const ready = !switching && !entering && !leavingStage;
-    const result = wheelView ? assignedWheelDraw() : assignedPlinkoDraw();
+    const result = assignedArcadeDraw(arcade);
     const busy = !ready || digitStage.busy() || result?.status === 'active';
     byId('drawStage').hidden = byId('winnerStage').hidden = true;
     byId('showRewards').disabled = byId('prizeNext').disabled = busy;
@@ -1015,18 +1006,15 @@ async function loadState() {
   if (!response.ok) throw new Error('state');
   const state = await response.json();
   window.EventDeskStorage?.update(response.headers, state, observation);
-  if (latestState && state.plinko_prize_id !== latestState.plinko_prize_id) await plinkoStage?.sync();
-  const wheelChanged = latestState && state.wheel_prize_id !== latestState.wheel_prize_id;
+  const previous = latestState;
   render(state);
-  if (state.plinko_active || (state.plinko_prize_id != null &&
-      (isPlinko(selectedPrizeId) || isPlinko(staffPlinkoRequest) ||
-       (dismissedPlinkoDraw === null && boardPrizes.some(prize => isPlinko(prize.id) && prize.name === state.prize))))) {
-    await plinkoStage?.sync();
-  }
-  if (wheelChanged || state.wheel_active || (state.wheel_prize_id != null &&
-      (isWheel(selectedPrizeId) || isWheel(staffPlinkoRequest) ||
-       (dismissedWheelDraw === null && boardPrizes.some(prize => isWheel(prize.id) && prize.name === state.prize))))) {
-    await wheelStage?.sync();
+  for (const game of arcadeGames) {
+    const field = game.key + '_prize_id';
+    if ((previous && previous[field] !== state[field]) || state[game.key + '_active'] || (state[field] != null &&
+        (arcadeForPrize(selectedPrizeId) === game || arcadeForPrize(staffArcadeRequest) === game ||
+         (game.dismissed === null && boardPrizes.some(prize => arcadeForPrize(prize.id) === game && prize.name === state.prize))))) {
+      await game.stage?.sync();
+    }
   }
   if (projectorStatePollingAllowed()) setConnection('online', 'Live');
   return state;
@@ -1121,13 +1109,12 @@ byId('boardNext').addEventListener('click', () => { boardPage += 1; renderPrizeB
 byId('prizeNext').addEventListener('click', () => navigateStage(advancePrize));
 window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== window.opener) return;
-  const plinko = event.data?.type === 'eventdesk-open-plinko' && isPlinko(event.data.prizeId);
-  const wheel = event.data?.type === 'eventdesk-open-wheel' && isWheel(event.data.prizeId);
-  if ((!plinko && !wheel) || arcadeDrawBusy()) return;
-  staffPlinkoRequest = event.data.prizeId;
+  const game = arcadeForPrize(event.data?.prizeId);
+  if (!game || event.data?.type !== 'eventdesk-open-' + game.key || arcadeDrawBusy()) return;
+  staffArcadeRequest = event.data.prizeId;
   localPrizePreviewId = null;
   renderView();
-  void (wheel ? wheelStage : plinkoStage)?.sync();
+  void game.stage?.sync();
 });
 document.addEventListener('fullscreenchange', () => text('fullscreenToggle', document.fullscreenElement ? 'Exit full screen' : 'Full screen'));
 window.addEventListener('online', () => {

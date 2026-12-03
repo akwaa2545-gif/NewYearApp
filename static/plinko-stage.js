@@ -4,18 +4,19 @@
 // The stage presents server decisions. It does not choose digits or candidates.
 global.EventDeskPlinkoStage = Object.freeze({create});
 
-function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick = false}) {
+function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, dice, quick = false}) {
   const element = id => document.getElementById(id);
   const stage = element('plinkoStage'), machine = element('plinkoMachine');
   const drop = element('plinkoDrop'), retry = element('plinkoRetry');
   const progress = element('plinkoId'), message = element('plinkoMessage');
   const resultDigit = quick ? element('plinkoResultDigit') : null;
   const stats = element('plinkoStats'), remaining = element('plinkoRemaining'), drawProgress = element('plinkoDrawProgress');
-  const board = wheel || window.EventDeskPlinkoBoard.create(element('plinkoBoard'), {quick});
-  const gameName = wheel ? 'Lucky Wheel' : quick ? 'Quick Plinko' : 'Plinko';
+  const board = dice || wheel || window.EventDeskPlinkoBoard.create(element('plinkoBoard'), {quick});
+  const gameName = dice ? 'Lucky Dice' : wheel ? 'Lucky Wheel' : quick ? 'Quick Plinko' : 'Plinko';
+  const game = dice ? 'lucky_dice' : wheel ? 'lucky_wheel' : '';
   const api = '/api/plinko';
   const storage = window.EventDeskStorage;
-  const commandKey = wheel ? 'eventdesk-quick-wheel-pending-command' : quick ? 'eventdesk-quick-plinko-pending-command'
+  const commandKey = dice ? 'eventdesk-dice-pending-command' : wheel ? 'eventdesk-quick-wheel-pending-command' : quick ? 'eventdesk-quick-plinko-pending-command'
     : 'eventdesk-plinko-pending-command';
   const revealKey = wheel ? 'eventdesk-quick-wheel-reveal' : 'eventdesk-quick-plinko-reveal';
   let draw = null, canStart = false, startMessage = '', prizeId = null, selected = false, settled = false;
@@ -27,7 +28,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   let readySlots = [], displayedSlots = [];
   let boardReady;
   if (quick) {
-    try { savedReveal = JSON.parse(sessionStorage.getItem(revealKey)); } catch (_) {}
+    if (!dice) try { savedReveal = JSON.parse(sessionStorage.getItem(revealKey)); } catch (_) {}
     if (drop.parentElement !== machine) machine.append(drop);
   }
 
@@ -118,6 +119,32 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     else progress.setAttribute('aria-label', prefix ? `Employee ID ${prefix}` : 'Employee ID');
   }
 
+  function showLandedDice(digits) {
+    resultDigit.replaceChildren();
+    resultDigit.dataset.landed = digits;
+    resultDigit.setAttribute('aria-label', digits.split('').join(' '));
+    for (const digit of digits) {
+      const face = document.createElement('span');
+      face.className = 'saikoro-result-face plinko-scoreboard-digit';
+      face.dataset.plinkoDigit = digit;
+      setScoreboardDigit(face, digit);
+      resultDigit.append(face);
+    }
+  }
+
+  async function revealDiceRoll(next, offset) {
+    const digits = next.prefix.slice(offset, Math.min(offset + 2, next.id_length));
+    presentingRound = true;
+    audio?.startDraw();
+    await dice.play([...digits], {onImpact:audio?.diceImpact});
+    audio?.finishDraw();
+    showLandedDice(digits);
+    await pause(240);
+    await Promise.all(Array.from(resultDigit.children, (face, i) => transfer(face, offset + i)));
+    renderDigits(next.prefix, next.id_length);
+    audio?.lockDigit(Math.min(6, offset + digits.length - 1));
+  }
+
   function renderBoard(round, digits) {
     displayedSlots = digits.map(digit => ({digit}));
     boardReady = board.render(displayedSlots, {round});
@@ -146,8 +173,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     if (wheel) drop.disabled = spinKey() === null;
     if (quick) {
       drop.disabled = submittingDrop || (spinKey() === null && !canBeginQuick());
-      drop.textContent = wheel ? 'SPIN NOW' : 'DROP BALL';
-      drop.title = wheel ? 'Spin wheel (Spacebar)' : pending ? 'Retry the current drop (Spacebar)' : 'Drop one ball (Spacebar)';
+      drop.textContent = dice ? 'ROLL DICE' : wheel ? 'SPIN NOW' : 'DROP BALL';
+      drop.title = dice ? 'Roll dice (Spacebar)' : wheel ? 'Spin wheel (Spacebar)' : pending ? 'Retry the current drop (Spacebar)' : 'Drop one ball (Spacebar)';
     }
     const length = draw?.id_length || (quickReady ? 7 : 0);
     stats.hidden = quick || !active;
@@ -169,10 +196,17 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     progress.hidden = (!active && !quickReady) || !showId;
     element('plinkoIdLabel').hidden = progress.hidden;
     if (!presentingRound) renderDigits(active ? draw.prefix : '', length, active);
-    if (quick && active && !working && draw.prefix && resultDigit.textContent !== draw.prefix.at(-1)) {
+    if (dice && playing && !working && !presentingRound) {
+      const prefix = draw?.prefix || '';
+      const lastRoll = prefix.slice(prefix.length % 2 ? -1 : -2);
+      if (resultDigit.dataset.landed !== lastRoll) {
+        showLandedDice(lastRoll);
+        if (lastRoll) dice.setRestingDigits([...lastRoll]);
+      }
+    } else if (!dice && quick && active && !working && draw.prefix && resultDigit.textContent !== draw.prefix.at(-1)) {
       setScoreboardDigit(resultDigit, draw.prefix.at(-1));
     }
-    if (active || quickReady) {
+    if (!dice && (active || quickReady)) {
       const round = active ? (draw.round ?? 0) : 0;
       const candidates = (active ? draw.slots : readySlots).map(slot => slot.digit);
       const previewKey = 'preview:' + selectedId + ':' + candidates.join('');
@@ -201,6 +235,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       slotKey = '';
       board.reset();
       if (resultDigit) resultDigit.textContent = '';
+      if (dice) delete resultDigit.dataset.landed;
       message.textContent = '';
     }
     selected = visible;
@@ -252,7 +287,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
 
   async function request(action, data) {
     const path = api + '/' + action, csrf = getCsrf();
-    const body = JSON.stringify(wheel ? {...data, game:'lucky_wheel'} : data);
+    const body = JSON.stringify(game ? {...data, game} : data);
     const key = JSON.stringify([path, 'POST', body, csrf]);
     if (!storage?.prepareOperation) throw new Error('Refresh this page before drawing.');
     if (storage.current().offline) throw new Error('Reconnect to the server to continue this draw.');
@@ -325,8 +360,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     display();
     onChange();
     try {
-      if (quick && action === 'drop' && !replay) rememberReveal({id:body.draw_id, round:body.round});
-      if (quick && action !== 'start' && !replay) {
+      if (!dice && quick && action === 'drop' && !replay) rememberReveal({id:body.draw_id, round:body.round});
+      if (!dice && quick && action !== 'start' && !replay) {
         await boardReady;
         if (resultDigit.textContent) await pause(180);
       }
@@ -334,7 +369,11 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       const next = result?.draw ?? draw;
       const round = action !== 'start' && before?.id === next.id && before.round === body.round && next.round > body.round
         ? next.rounds[body.round] : null;
-      if (round && selected && !replay) {
+      if (dice && round && selected && !replay) {
+        // The server has already persisted the roll even if the presentation is interrupted.
+        try { await revealDiceRoll(next, body.round); }
+        finally { accept(result); }
+      } else if (round && selected && !replay) {
         presentingRound = true;
         const forced = before.slots.length === 1;
         // If the preview lacks the saved digit, finish a fresh shuffle before release.
@@ -412,7 +451,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       if (pending && !storage?.current().offline) await act(pending.action, pending.body, true);
       if (pending || working) return;
       const version = mutation;
-      const response = await fetch(api + (wheel ? '?game=lucky_wheel' : ''), {credentials:'same-origin', cache:'no-store'});
+      const response = await fetch(api + (game ? '?game=' + game : ''), {credentials:'same-origin', cache:'no-store'});
       if (!response.ok) throw new Error('unavailable');
       if (working) return;
       const result = await response.json();

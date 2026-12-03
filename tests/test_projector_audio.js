@@ -118,6 +118,23 @@ test('charge uses one local rising cue on the effects bus and reset stops it', a
   assert.equal(charge.stopped, true);
 });
 
+test('dice impacts grow quieter with each bounce and respect the effects mix', async () => {
+  const f = fixture();
+  f.audio.open();
+  await f.unlock();
+  const peak = () => f.sources.at(-1).buffer.getChannelData(0).reduce((n, v) => Math.max(n, Math.abs(v)), 0);
+  f.audio.diceImpact(0);
+  const first = peak();
+  f.audio.diceImpact(2);
+  assert.equal(f.sources.at(-1).output, f.gains[1]);
+  assert.ok(peak() > 0 && peak() < first * .5);
+  f.preferences.saveVolumes({music:.4, effects:0});
+  f.audio.reloadVolumes();
+  const count = f.sources.length;
+  f.audio.diceImpact(0);
+  assert.equal(f.sources.length, count);
+});
+
 test('Plinko peg hits use a short local cue routed through the effects volume', async () => {
   const f = fixture(), {audio, gains, sources} = f;
   audio.open();

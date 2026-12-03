@@ -568,6 +568,20 @@ test('an awarded prize offers Draw again beyond its quantity', () => {
   assert.equal(f.node('spinButton').textContent, 'Retry same draw');
 });
 
+test('staff opens Lucky Dice only for the assigned motorcycle, including during a saved roll', async () => {
+  const f = fixture([]);
+  f.run("rewardData.prizes.push({id:23,name:'Grand Filano 2026',drawn:0});");
+  f.run("var opened = []; openProjectorWindow = (id, game) => opened.push([id,game]);");
+  f.run("renderProjectorState({sequence:5,phase:'preparing',dice_prize_id:23,dice_active:true,prize:'Grand Filano 2026'});");
+  assert.equal(f.node('spinButton').textContent, 'Open Lucky Dice');
+  assert.equal(f.node('spinButton').disabled, false);
+  await f.run('drawWinner({preventDefault(){}})');
+  assert.equal(f.run('JSON.stringify(opened)'), '[[23,"dice"]]');
+  f.run('state.selectedPrizeId = 1; updateDrawAvailability();');
+  assert.equal(f.node('spinButton').disabled, true);
+  assert.equal(f.calls.length, 0);
+});
+
 test('staff can reopen the active MD Plinko and select the next reward without interrupting it', async () => {
   const f = fixture([]);
   const card = f.node('rewardCard');

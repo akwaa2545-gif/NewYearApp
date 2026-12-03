@@ -191,6 +191,29 @@ window.EventDeskProjectorAudio = (() => {
       mode = 'settled';
     }
 
+    function diceImpact(bounce) {
+      if (!active || !enabled || !volumes.effects || context?.state !== 'running' || bounce > 2) return;
+      const key = 'dice-impact-' + bounce;
+      if (!buffers.has(key)) {
+        const clip = context.createBuffer(1, Math.ceil(context.sampleRate * .09), context.sampleRate);
+        const samples = clip.getChannelData(0);
+        const volume = .21 * .47 ** bounce;
+        for (let i = 0; i < samples.length; i++) {
+          const t = i / context.sampleRate;
+          // A short edge click followed by the lower resonance of the tray.
+          const click = (Math.random() * 2 - 1) * Math.exp(-t * 560);
+          const knock = Math.sin(2 * Math.PI * 540 * t) + .3 * Math.sin(2 * Math.PI * 1480 * t);
+          samples[i] = volume * (click + knock * Math.exp(-t * 80)) * Math.min(1, t * 1600);
+        }
+        buffers.set(key, clip);
+      }
+      const cue = play(key, effectsGain);
+      if (cue) {
+        cues.add(cue);
+        cue.onended = () => { cues.delete(cue); cue.disconnect(); };
+      }
+    }
+
     function playShine(rate) {
       if (shine || !active || !enabled || !volumes.effects || window.document?.hidden || context?.state !== 'running') return;
       if (!buffers.has('shine')) {
@@ -261,7 +284,7 @@ window.EventDeskProjectorAudio = (() => {
       ramp(effectsGain.gain, volumes.effects, .045);
     }
 
-    return {open, close, unlock, toggle, reloadVolumes, startDraw, startCharge, stopCharge, reelTick, lockDigit, pegHit, idleShine, finishDraw, celebrate, reset};
+    return {open, close, unlock, toggle, reloadVolumes, startDraw, startCharge, stopCharge, reelTick, lockDigit, pegHit, diceImpact, idleShine, finishDraw, celebrate, reset};
   }
 
   return {create, readVolumes, saveVolumes, volumeKey};

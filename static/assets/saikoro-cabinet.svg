@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="690" viewBox="0 0 800 690">
+  <defs>
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        .marquee-lights use { animation: warm-filament 3.6s ease-in-out infinite; }
+        .marquee-lights use:nth-child(4n+1) { animation-delay: -.9s; }
+        .marquee-lights use:nth-child(4n+2) { animation-delay: -1.8s; }
+        .marquee-lights use:nth-child(4n+3) { animation-delay: -2.7s; }
+      }
+      @keyframes warm-filament { 0%, 100% { opacity: .73; } 45%, 60% { opacity: 1; } }
+    </style>
+    <linearGradient id="gold" x2="1" y2=".18" gradientUnits="objectBoundingBox">
+      <stop stop-color="#502509"/><stop offset=".024" stop-color="#ffd785"/><stop offset=".052" stop-color="#8b450f"/>
+      <stop offset=".13" stop-color="#ffdc7a"/><stop offset=".155" stop-color="#fffce5"/><stop offset=".21" stop-color="#ca780e"/>
+      <stop offset=".32" stop-color="#87501a"/><stop offset=".408" stop-color="#fff2ac"/><stop offset=".455" stop-color="#fffde6"/>
+      <stop offset=".5" stop-color="#d58927"/><stop offset=".653" stop-color="#824314"/><stop offset=".728" stop-color="#f8b94f"/>
+      <stop offset=".766" stop-color="#fff9c0"/><stop offset=".838" stop-color="#cd8324"/><stop offset=".929" stop-color="#69300b"/>
+      <stop offset=".972" stop-color="#ffe9a8"/><stop offset="1" stop-color="#915015"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" x2=".12" y2="1">
+      <stop stop-color="#fff7cd"/><stop offset=".13" stop-color="#c58127"/><stop offset=".29" stop-color="#fff2a4"/>
+      <stop offset=".46" stop-color="#f1b347"/><stop offset=".7" stop-color="#8d4510"/><stop offset=".84" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#5f2b08"/>
+    </linearGradient>
+    <linearGradient id="letters" x2=".16" y2="1">
+      <stop stop-color="#fffcea"/><stop offset=".24" stop-color="#fff2a9"/><stop offset=".47" stop-color="#ffe76c"/>
+      <stop offset=".54" stop-color="#f3aa2c"/><stop offset=".76" stop-color="#ffcb52"/><stop offset="1" stop-color="#fff4ad"/>
+    </linearGradient>
+    <linearGradient id="red" x2="1" y2=".1">
+      <stop stop-color="#41102a"/><stop offset=".09" stop-color="#800e15"/><stop offset=".24" stop-color="#e12a17"/>
+      <stop offset=".37" stop-color="#ff7550"/><stop offset=".42" stop-color="#ffc487"/><stop offset=".51" stop-color="#ef3b21"/>
+      <stop offset=".7" stop-color="#b71318"/><stop offset=".92" stop-color="#710e18"/><stop offset="1" stop-color="#bd4326"/>
+    </linearGradient>
+    <linearGradient id="lintel" x1=".1" x2=".18" y2="1">
+      <stop stop-color="#ffb85b"/><stop offset=".13" stop-color="#ff5633"/><stop offset=".36" stop-color="#c6211c"/>
+      <stop offset=".65" stop-color="#9b101d"/><stop offset=".78" stop-color="#f73c21"/><stop offset=".96" stop-color="#7c0f1a"/>
+      <stop offset="1" stop-color="#ffb957"/>
+    </linearGradient>
+    <radialGradient id="enamel" cx=".48" cy=".1" r=".95">
+      <stop stop-color="#354d91"/><stop offset=".25" stop-color="#152e78"/><stop offset=".62" stop-color="#0b174c"/>
+      <stop offset=".84" stop-color="#101540"/><stop offset="1" stop-color="#030b23"/>
+    </radialGradient>
+    <linearGradient id="base" x2="1" y2=".09">
+      <stop stop-color="#0d1129"/><stop offset=".04" stop-color="#123375"/><stop offset=".105" stop-color="#2768bc"/>
+      <stop offset=".18" stop-color="#17295e"/><stop offset=".32" stop-color="#0c1950"/><stop offset=".47" stop-color="#394782"/>
+      <stop offset=".59" stop-color="#172951"/><stop offset=".73" stop-color="#0c1b47"/><stop offset=".89" stop-color="#263c77"/>
+      <stop offset=".97" stop-color="#121c43"/><stop offset="1" stop-color="#050b20"/>
+    </linearGradient>
+    <radialGradient id="mirror" cx=".49" cy=".44" r=".68">
+      <stop stop-color="#3388d9"/><stop offset=".26" stop-color="#173f92"/><stop offset=".58" stop-color="#141f69"/>
+      <stop offset=".8" stop-color="#343f93"/><stop offset=".92" stop-color="#95738b"/><stop offset="1" stop-color="#e9bb76"/>
+    </radialGradient>
+    <linearGradient id="neon" x2="1" y2=".14">
+      <stop stop-color="#b24de9"/><stop offset=".22" stop-color="#55dfff"/><stop offset=".48" stop-color="#d4feff"/>
+      <stop offset=".76" stop-color="#8ea6ff"/><stop offset="1" stop-color="#de77ef"/>
+    </linearGradient>
+    <radialGradient id="shine"><stop stop-color="#ffffec"/><stop offset=".18" stop-color="#ffffa7"/>
+      <stop offset=".44" stop-color="#ffc34c" stop-opacity=".65"/><stop offset="1" stop-color="#ff9b22" stop-opacity="0"/></radialGradient>
+    <radialGradient id="paper" cx=".48" cy=".42" r=".65"><stop stop-color="#fff8d1"/>
+      <stop offset=".32" stop-color="#ffe3a0"/><stop offset=".63" stop-color="#ffb449"/><stop offset=".87" stop-color="#dd6423"/>
+      <stop offset="1" stop-color="#a13914"/></radialGradient>
+    <pattern id="waves" width="76" height="32" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#e5ab49" stroke-width="2.6">
+        <path id="wave" d="M-38 32a38 38 0 0 1 76 0m-68 0a30 30 0 0 1 60 0m-52 0a22 22 0 0 1 44 0m-36 0a14 14 0 0 1 28 0m-20 0a6 6 0 0 1 12 0"/>
+        <use href="#wave" x="76"/><path d="M0 32a38 38 0 0 1 76 0m-68 0a30 30 0 0 1 60 0m-52 0a22 22 0 0 1 44 0m-36 0a14 14 0 0 1 28 0" transform="translate(0 16)"/>
+      </g>
+    </pattern>
+    <pattern id="dais-waves" href="#waves" patternTransform="scale(1.64)"/>
+    <pattern id="grain" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 1h2m1 2h1" stroke="#ffffec" opacity=".16" stroke-width=".65"/>
+    </pattern>
+    <pattern id="letter-bulbs" width="12" height="13" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6.5" r="2.6" fill="#fffdeb"/><circle cx="6" cy="6.5" r="3.4" fill="none" stroke="#ffe08f" stroke-width=".8"/>
+    </pattern>
+    <filter id="blur" x="-.4" y="-.8" width="1.8" height="2.6"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="shadow" x="-.1" y="-.12" width="1.2" height="1.28"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#160b24" flood-opacity=".72"/></filter>
+    <path id="title-arc" d="M147 122Q400 45 653 122"/>
+    <path id="peak" d="M20 107Q279-38 512 10Q686 34 780 107L763 127Q722 128 715 151Q709 171 695 180Q400 205 105 180Q88 169 82 151Q74 128 36 127Z"/>
+    <path id="base-face" d="M74 491Q398 553 726 491V610C726 646 580 674 400 674S74 646 74 610Z"/>
+    <clipPath id="peak-mask"><use href="#peak"/></clipPath>
+    <clipPath id="face-mask"><use href="#base-face"/></clipPath>
+    <g id="blossom">
+      <path id="petal" d="M0 1C-8-6-12-18-4-23L0-19 4-23C12-18 8-6 0 1Z"/>
+      <use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+      <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+      <circle r="4" fill="#ffe4a1"/>
+    </g>
+    <g id="lamp"><circle r="15" fill="url(#shine)"/><circle r="6" fill="url(#edge)"/>
+      <circle r="4.4" fill="#fff8b6"/><circle cx="-1" cy="-1.3" r="2.4" fill="#fffff0"/></g>
+    <g id="post">
+      <path d="M150 205h39l-27 266-50-3Z" fill="url(#red)" stroke="#963c21" stroke-width="2"/>
+      <path d="M153 208l-32 251" fill="none" stroke="#ffc56d" stroke-width="2" opacity=".75"/>
+      <path d="M149 207h44l-3 20q-21 5-44-1Z" fill="url(#gold)" stroke="#ffe9b4" stroke-width="1.7"/>
+      <path d="M113 413q24 7 54 2l-5 39q-28 7-54-1Z" fill="url(#gold)" stroke="#fff1b4" stroke-width="1.4"/>
+      <path d="M108 450q26 7 57 2l4 30q-34 10-70-4Z" fill="url(#gold)" stroke="#edbb62" stroke-width="1.8"/>
+      <path d="M99 476q35 9 71 3v8q-36 10-73-2Z" fill="url(#edge)"/>
+    </g>
+    <g id="lantern">
+      <path d="M0 0v22" stroke="#6e320d" stroke-width="3"/><path d="M-1 0v20" stroke="#fff1aa" stroke-width="1"/>
+      <path d="M-7 25q0-16 7-16t7 16" fill="none" stroke="#e0a34c" stroke-width="2"/>
+      <rect x="-27" y="27" width="54" height="72" rx="21" fill="url(#paper)" stroke="#8c451c" stroke-width="2"/>
+      <path d="M-24 38q22-7 48 0m-50 6q23-5 52 0m-53 7q24-4 54 0m-54 7q25-3 54 0m-54 7q26-2 54 0m-54 7q26 0 54 0m-53 7q24 4 52 0m-50 7q23 6 48 0m-43 6q20 5 38 0" fill="none" stroke="#cb651c" opacity=".55" stroke-width="1.5"/>
+      <path d="M-14 29q13-4 28 0v-5q-14-4-28 0Zm0 64q13 4 28 0v6q-14 4-28 0Z" fill="url(#gold)" stroke="#672a10" stroke-width="1"/>
+      <circle cy="103" r="3" fill="#eeb751"/><path d="M0 105v13m-2-11-1 10m5-10 1 10" stroke="#da332e" stroke-width="2"/>
+      <use href="#blossom" transform="translate(0 62) scale(.55)" fill="#e4464c" stroke="#bd302f" stroke-width="1.1"/>
+    </g>
+    <g id="side-fan">
+      <path d="M116 168 48 111 114 148 62 92 126 141 80 77 141 138 98 64 157 138 119 55l52 94Z" fill="#533ca5"/>
+      <path d="M124 158 52 111l78 38Zm14-9L80 77l68 67Zm22-7-37-84 45 85Z" fill="#c866d4"/>
+      <path d="M127 158 55 113m87 34L85 82m76 61-35-80" stroke="#ffb4dc" stroke-width="2" opacity=".7"/>
+    </g>
+  </defs>
+  <!-- Torii columns and hanging paper lanterns behind the illuminated stage. -->
+  <g filter="url(#shadow)"><use href="#post"/><use href="#post" transform="translate(800) scale(-1 1)"/></g>
+  <use href="#lantern" transform="translate(110 205)"/><use href="#lantern" transform="translate(690 205)"/>
+  <!-- Lacquered crossbeam and raised metal mouldings. -->
+  <path d="M32 162Q396 217 768 162L752 199Q699 219 620 209Q402 184 180 209Q101 219 48 199Z" fill="url(#lintel)" stroke="#71270e" stroke-width="3"/>
+  <path d="M48 193Q107 212 176 202Q402 176 624 202Q697 212 752 193l-13 15q-54 17-117 8-220-27-444 0-67 9-117-8Z" fill="url(#red)"/>
+  <path d="M33 162Q400 213 767 162M61 207Q112 223 179 214Q400 188 621 214Q690 223 739 207" stroke="url(#gold)" stroke-width="4" fill="none"/>
+  <!-- Crown enamel, radiating fans, and inset marquee bulbs. -->
+  <use href="#peak" transform="translate(0 5)" fill="#5c3016" stroke="#4e2511" stroke-width="9"/>
+  <use href="#peak" fill="url(#enamel)" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+  <g clip-path="url(#peak-mask)">
+    <use href="#side-fan"/><use href="#side-fan" transform="translate(800) scale(-1 1)"/>
+    <path d="M90 150Q390 218 710 150v49H90Z" fill="url(#waves)" opacity=".52"/>
+  </g>
+  <path d="M19 104Q400-95 781 104" fill="none" stroke="#fff0a1" stroke-width="2.4"/>
+  <path d="M20 108Q400-91 780 108" fill="none" stroke="url(#edge)" stroke-width="10"/>
+  <path d="M23 105Q399-92 777 105" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  <g class="marquee-lights">
+    <use href="#lamp" x="26" y="103"/><use href="#lamp" x="78" y="79"/><use href="#lamp" x="134" y="57"/>
+    <use href="#lamp" x="193" y="38"/><use href="#lamp" x="255" y="24"/><use href="#lamp" x="325" y="14"/>
+    <use href="#lamp" x="400" y="9"/><use href="#lamp" x="475" y="14"/><use href="#lamp" x="545" y="24"/>
+    <use href="#lamp" x="607" y="38"/><use href="#lamp" x="666" y="57"/><use href="#lamp" x="722" y="79"/><use href="#lamp" x="774" y="103"/>
+  </g>
+  <g font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="75" text-anchor="middle" stroke-linejoin="round">
+    <text transform="translate(0 6)" fill="#7c2807" stroke="#692607" stroke-width="8"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
+    <text fill="url(#letters)" stroke="#a3490b" stroke-width="7" paint-order="stroke"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
+    <text fill="url(#letters)" stroke="#fff0ac" stroke-width="1.6"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
+    <text fill="url(#letter-bulbs)" opacity=".9"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
+  </g>
+  <g fill="#ffb4bc" stroke="#cf3959" stroke-width="2.3">
+    <use href="#blossom" transform="translate(121 136) rotate(-10) scale(1.13)"/>
+    <use href="#blossom" transform="translate(679 136) rotate(10) scale(1.13)"/>
+  </g>
+  <path d="M227 122H573l17 23-17 24H227l-17-24Z" fill="#3f220e" stroke="#44240d" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M227 120H573l17 23-17 24H227l-17-24Z" fill="url(#enamel)" stroke="url(#gold)" stroke-width="4.5"/>
+  <path d="M235 143h33m264 0h33" stroke="url(#gold)" stroke-width="3"/>
+  <text x="403" y="155" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-style="italic" font-weight="800" letter-spacing="6" fill="#ffdf8e">SAIKORO</text>
+  <!-- Deep mirrored dais. The moving dice are rendered independently above this deck. -->
+  <ellipse cx="400" cy="648" rx="328" ry="32" fill="#051539" opacity=".57" filter="url(#blur)"/>
+  <use href="#base-face" fill="url(#base)" stroke="#211329" stroke-width="3"/>
+  <g clip-path="url(#face-mask)">
+    <path d="M74 563Q104 547 149 573T228 590Q272 575 322 612Q369 643 408 617Q468 582 505 605T602 585Q650 562 678 565T726 548v103q-328 87-652 0Z" fill="url(#dais-waves)" opacity=".93"/>
+    <path d="M74 490H726v185H74Z" fill="url(#grain)" opacity=".35"/>
+  </g>
+  <path d="M74 609c3 37 155 61 326 61s324-24 326-61v9c-4 35-142 63-326 63s-321-28-326-63Z" fill="url(#gold)" stroke="#fcd687" stroke-width="1.6"/>
+  <path d="M74 487C74 458 218 432 400 432s326 25 326 55v32c0 33-144 63-326 63s-326-30-326-63Z" fill="url(#gold)" stroke="url(#edge)" stroke-width="2"/>
+  <ellipse cx="400" cy="485" rx="326" ry="62" fill="url(#gold)" stroke="#ffdf82" stroke-width="2.5"/>
+  <ellipse cx="400" cy="485" rx="292" ry="52" fill="url(#mirror)" stroke="#fff0c1" stroke-width="1.5"/>
+  <g stroke="url(#neon)" fill="none">
+    <ellipse cx="400" cy="485" rx="289" ry="51" stroke-width="8" filter="url(#blur)" opacity=".75"/>
+    <ellipse cx="400" cy="485" rx="289" ry="51" stroke-width="3"/>
+    <ellipse cx="400" cy="485" rx="261" ry="45" opacity=".55"/>
+    <path d="M126 485h548M190 513h423M193 458h417M400 435v101m-144-91 41 84m249-82-42 83" opacity=".45"/>
+  </g>
+  <path d="M74 489c0 33 145 62 326 62s326-29 326-62" fill="none" stroke="#fff5c8" stroke-width="2.3"/>
+  <g fill="url(#shine)" pointer-events="none">
+    <ellipse cx="218" cy="540" rx="47" ry="7"/><ellipse cx="538" cy="543" rx="26" ry="5"/>
+  </g>
+  <path d="M77 519c6 33 149 60 323 60s317-27 323-60" fill="none" stroke="#ab651d" stroke-width="2.6"/>
+  <!-- Enameled Mount Fuji crest at the front of the prize stage. -->
+  <path d="M306 675q0-99 94-119 94 20 94 119Z" fill="url(#gold)" stroke="#cc8d42" stroke-width="4"/>
+  <path d="M316 672q0-84 84-104 84 20 84 104Z" fill="url(#enamel)" stroke="#753c1e" stroke-width="2"/>
+  <circle cx="401" cy="609" r="24" fill="#e93925"/>
+  <path d="M325 639q44-8 69-41l8-7 8 9q26 27 63 40l-45-6-23-12-19 6-18 4Z" fill="#edf7ff"/>
+  <path d="m345 638 37-16 13-17-5 17 11-10 3 6 9-9 17 17 26 11-48-7-34 5Z" fill="#83a1d0"/>
+  <g stroke="#ffd272" fill="none"><path d="M370 639q31 7 63 0m-57 9h51m-41-5-2 29m34-29 2 29" stroke-width="5"/><path d="M391 650h21" stroke-width="3"/></g>
+  <path d="M307 674q94 12 187 0" fill="none" stroke="url(#edge)" stroke-width="6"/>
+</svg>
