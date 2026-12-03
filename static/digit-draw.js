@@ -204,5 +204,5 @@ window.EventDeskDigitDraw = (() => {
     reset();
     return {reset, pending, show, play, isSpinning:() => frame !== null};
   }
-  return {create, normalize, config, displayDigits, arcadeTurnEnd, lastArcadeDigits};
+  return {create, normalize, config, displayDigits, reelTravel:distance, arcadeTurnEnd, lastArcadeDigits};
 })();

@@ -678,7 +678,7 @@ def order_reward_prizes(db, prizes):
 
 DIGIT_GAMES = {
     'plinko': ('Quick Plinko', 'q-', 'md_plinko_prize_id', re.compile(r'\bSpecial Gift (?:from|form) MD\b', re.I)),
-    'lucky_dice': ('Lucky Dice SAIKORO', 'qd-', 'filano_dice_prize_id', re.compile(r'\bGrand\s+Filano(?:\s+Hybrid)?\s+2026\b', re.I)),
+    'lucky_dice': ('Lucky Spin', 'qd-', 'filano_dice_prize_id', re.compile(r'\bGrand\s+Filano(?:\s+Hybrid)?\s+2026\b', re.I)),
     'lucky_wheel': ('Lucky Wheel', 'qw-', 'iphone_wheel_prize_id', re.compile(r'\biPhone 18 Pro Max\b', re.I)),
 }
 
@@ -3450,7 +3450,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                 filename = path[len('/static/'):]
                 if filename not in ('styles.css', 'app.js', 'theme-init.js', 'projector.css',
                                     'projector.js', 'projector-audio.js', 'projector-energy.js', 'digit-draw.css', 'digit-draw.js',
-                                    'saikoro-board.js', 'saikoro.css', 'assets/saikoro-cabinet.svg',
+                                    'lucky-spin-board.js', 'saikoro.css', 'assets/saikoro-cabinet.svg', 'assets/lucky-spin-lever.svg',
                                     'weighted-wheel.js', 'plinko-board.js', 'plinko.css', 'plinko-stage.js', 'plinko-stage.css',
                                     'assets/audio/festival-loop.wav', 'assets/audio/drum-roll.wav',
                                     'assets/audio/digit-lock.wav', 'assets/audio/victory.wav',
@@ -4078,7 +4078,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                     message = {'prize_exhausted':'Prize quantity has already been fully drawn.',
                                'plinko_required':'Open the projector to draw this prize using Quick Plinko.',
                                'wheel_required':'Open the projector to draw this prize using Lucky Wheel.',
-                               'dice_required':'Open the projector to draw this prize using Lucky Dice SAIKORO.',
+                               'dice_required':'Open the projector to draw this prize using Lucky Spin.',
                                'draw_in_progress':'A draw is already in progress. Wait for the winner.'}.get(state, 'No eligible employees are available.')
                     return self.fail_code(message, state, 409)
                 return self.respond({'winner': winner})

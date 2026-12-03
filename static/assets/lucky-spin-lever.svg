@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="180" viewBox="0 0 880 180">
+  <!-- The two halves are composited by the control. The moving half pivots at (279,124). -->
+  <defs>
+    <linearGradient id="brass" x2=".82" y2=".6" gradientUnits="objectBoundingBox">
+      <stop stop-color="#71380d"/><stop offset=".11" stop-color="#e6ab48"/>
+      <stop offset=".21" stop-color="#fff3b4"/><stop offset=".29" stop-color="#a45b13"/>
+      <stop offset=".44" stop-color="#e9af49"/><stop offset=".55" stop-color="#fff7c7"/>
+      <stop offset=".65" stop-color="#c4832a"/><stop offset=".83" stop-color="#69300d"/>
+      <stop offset=".94" stop-color="#f3c464"/><stop offset="1" stop-color="#98581d"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff8d7"/><stop offset=".17" stop-color="#cf9040"/>
+      <stop offset=".41" stop-color="#734016"/><stop offset=".61" stop-color="#e6aa49"/>
+      <stop offset=".79" stop-color="#fff1ae"/><stop offset="1" stop-color="#874111"/>
+    </linearGradient>
+    <linearGradient id="lacquer" x2=".12" y2=".97" gradientUnits="objectBoundingBox">
+      <stop stop-color="#233b74"/><stop offset=".15" stop-color="#426593"/>
+      <stop offset=".25" stop-color="#1c325e"/><stop offset=".64" stop-color="#091635"/>
+      <stop offset=".92" stop-color="#152b53"/><stop offset="1" stop-color="#223b66"/>
+    </linearGradient>
+    <linearGradient id="casting" x2="1" y2=".08" gradientUnits="objectBoundingBox">
+      <stop stop-color="#50290f"/><stop offset=".06" stop-color="#b58744"/>
+      <stop offset=".14" stop-color="#654319"/><stop offset=".48" stop-color="#a27736"/>
+      <stop offset=".68" stop-color="#e4ba70"/><stop offset=".85" stop-color="#7c5328"/><stop offset="1" stop-color="#3b2615"/>
+    </linearGradient>
+    <linearGradient id="rod" gradientUnits="userSpaceOnUse" x1="274" y1="98" x2="289.5" y2="104.3">
+      <stop stop-color="#3b210e"/><stop offset=".11" stop-color="#a66822"/>
+      <stop offset=".26" stop-color="#eab557"/><stop offset=".42" stop-color="#fffad8"/>
+      <stop offset=".54" stop-color="#fff0a1"/><stop offset=".66" stop-color="#d39435"/>
+      <stop offset=".88" stop-color="#8e500f"/><stop offset="1" stop-color="#4c280d"/>
+    </linearGradient>
+    <radialGradient id="ruby" cx=".33" cy=".25" r=".79" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffbe9b"/><stop offset=".13" stop-color="#ff7a62"/>
+      <stop offset=".29" stop-color="#ff3b31"/><stop offset=".52" stop-color="#da0c18"/>
+      <stop offset=".76" stop-color="#970e20"/><stop offset=".9" stop-color="#550c1e"/><stop offset="1" stop-color="#ba3e32"/>
+    </radialGradient>
+    <linearGradient id="gleam" x2=".6" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff9db"/><stop offset=".35" stop-color="#fff6da" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#fff4d4" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop offset=".24" stop-color="#070615" stop-opacity=".83"/>
+      <stop offset=".7" stop-color="#12152b" stop-opacity=".55"/><stop offset="1" stop-color="#171c55" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="floor-light" x2="1" y2="0"><stop stop-color="#2cbcff" stop-opacity="0"/>
+      <stop offset=".23" stop-color="#5df1ff"/><stop offset=".51" stop-color="#fcf8d1"/>
+      <stop offset=".74" stop-color="#ffd069"/><stop offset="1" stop-color="#ffa72b" stop-opacity="0"/></linearGradient>
+    <g id="rivet"><circle r="4" fill="#42240f"/><circle cy="-.4" r="3.1" fill="url(#brass)"/>
+      <path d="m-1.55 1.4 3.1-2.8" stroke="#6b421b" stroke-width=".9"/></g>
+  </defs>
+  <!-- Anchored control deck, gold-capped bearing, and floor contact. -->
+  <ellipse cx="182" cy="165" rx="183" ry="14" fill="url(#shadow)"/>
+  <path d="M18 143 37 104Q40 99 48 98L283 89Q298 88 307 100l20 35 5 21q-1 7-10 8l-274 4q-17 0-25-8Z"
+        fill="url(#casting)" stroke="#593512" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="m18 143 21-38q3-5 11-5l230-8q12-1 18 6l24 40 2 12-278 8Z"
+        fill="url(#lacquer)" stroke="url(#rim)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m25 146 17-33 9-6 220-7m-244 54 18 7 276-7" fill="none" stroke="#ffe491" stroke-width="1.6"/>
+  <path d="m48 113 188-3 10 8-9 22-198 3Z" fill="#071631" stroke="#a87d3a" stroke-width="1.1"/>
+  <path d="m49 115 187-3m-193 32 189-2" stroke="#9fbad3" stroke-width=".65" opacity=".65"/>
+  <use href="#rivet" x="37" y="144"/><use href="#rivet" x="56" y="104"/><use href="#rivet" x="312" y="146"/>
+  <path d="m45 160 270-3" fill="none" stroke="url(#floor-light)" stroke-width="2"/>
+  <path d="m248 136 8-27q7-19 26-20 18-1 27 19l9 30-7 10-52 1Z" fill="url(#brass)" stroke="#84521d" stroke-width="2.4"/>
+  <circle cx="279" cy="124" r="26" fill="url(#lacquer)" stroke="url(#rim)" stroke-width="3"/>
+  <circle cx="279" cy="124" r="19" fill="#432a18" stroke="#d7a358" stroke-width="2"/>
+  <!-- Free-standing handle, with cylinder highlights and a polished ruby grip. -->
+  <g transform="translate(440)">
+    <g transform="rotate(22 279 124)">
+      <path d="m271 125 2-87 12 0 2 87Z" fill="url(#rod)" stroke="#724418" stroke-width="1.6"/>
+      <path d="m276 117 .6-72" stroke="#fff1b7" stroke-width="1.5" opacity=".9"/>
+      <rect x="269" y="42" width="20" height="10" rx="3.5" fill="url(#brass)" stroke="#70431c" stroke-width="1.2"/>
+      <path d="M269 44h19m-18 5h17" stroke="#f9d888" opacity=".75"/>
+      <circle cx="279" cy="20" r="26" fill="url(#ruby)" stroke="#721725" stroke-width="2.1"/>
+      <path d="M257 12q5-17 23-16 5 1 8 4-16-3-26 13-5 3-5-1Z" fill="url(#gleam)"/>
+      <path d="M264 37q14 13 29-4" fill="none" stroke="#ffb676" stroke-width="1.55" opacity=".63"/>
+    </g>
+    <circle cx="279" cy="124" r="17" fill="url(#brass)" stroke="#673710" stroke-width="2"/>
+    <circle cx="279" cy="124" r="10.5" fill="#0d2648" stroke="url(#rim)" stroke-width="1.8"/>
+    <circle cx="279" cy="124" r="4.3" fill="url(#brass)"/>
+  </g>
+</svg>

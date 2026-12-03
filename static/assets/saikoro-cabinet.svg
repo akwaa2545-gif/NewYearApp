@@ -134,20 +134,21 @@
     <use href="#lamp" x="607" y="38"/><use href="#lamp" x="666" y="57"/><use href="#lamp" x="722" y="79"/><use href="#lamp" x="774" y="103"/>
   </g>
   <g font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="75" text-anchor="middle" stroke-linejoin="round">
-    <text transform="translate(0 6)" fill="#7c2807" stroke="#692607" stroke-width="8"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
-    <text fill="url(#letters)" stroke="#a3490b" stroke-width="7" paint-order="stroke"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
-    <text fill="url(#letters)" stroke="#fff0ac" stroke-width="1.6"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
-    <text fill="url(#letter-bulbs)" opacity=".9"><textPath href="#title-arc" startOffset="50%">LUCKY DICE</textPath></text>
+    <text transform="translate(0 6)" fill="#7c2807" stroke="#692607" stroke-width="8"><textPath href="#title-arc" startOffset="50%">LUCKY SPIN</textPath></text>
+    <text fill="url(#letters)" stroke="#a3490b" stroke-width="7" paint-order="stroke"><textPath href="#title-arc" startOffset="50%">LUCKY SPIN</textPath></text>
+    <text fill="url(#letters)" stroke="#fff0ac" stroke-width="1.6"><textPath href="#title-arc" startOffset="50%">LUCKY SPIN</textPath></text>
+    <text fill="url(#letter-bulbs)" opacity=".9"><textPath href="#title-arc" startOffset="50%">LUCKY SPIN</textPath></text>
   </g>
   <g fill="#ffb4bc" stroke="#cf3959" stroke-width="2.3">
     <use href="#blossom" transform="translate(121 136) rotate(-10) scale(1.13)"/>
     <use href="#blossom" transform="translate(679 136) rotate(10) scale(1.13)"/>
   </g>
-  <path d="M227 122H573l17 23-17 24H227l-17-24Z" fill="#3f220e" stroke="#44240d" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M227 120H573l17 23-17 24H227l-17-24Z" fill="url(#enamel)" stroke="url(#gold)" stroke-width="4.5"/>
-  <path d="M235 143h33m264 0h33" stroke="url(#gold)" stroke-width="3"/>
-  <text x="403" y="155" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-style="italic" font-weight="800" letter-spacing="6" fill="#ffdf8e">SAIKORO</text>
-  <!-- Deep mirrored dais. The moving dice are rendered independently above this deck. -->
+  <g fill="none" stroke="url(#gold)" stroke-linecap="round">
+    <path d="M233 146q53-5 103-3l33 3m-104 7q44-6 88-3m95 0q44-3 88 3m-104-7 33-3q50-2 103 3" stroke-width="2.5"/>
+    <circle cx="400" cy="145" r="23" fill="url(#enamel)" stroke-width="3"/>
+    <use href="#blossom" transform="translate(400 145) scale(.7)" fill="url(#letters)" stroke="#a05a1c" stroke-width="1.4"/>
+  </g>
+  <!-- Deep mirrored dais beneath the mechanical reels. -->
   <ellipse cx="400" cy="648" rx="328" ry="32" fill="#051539" opacity=".57" filter="url(#blur)"/>
   <use href="#base-face" fill="url(#base)" stroke="#211329" stroke-width="3"/>
   <g clip-path="url(#face-mask)">

@@ -68,15 +68,15 @@ const wheelStage = wheelBoard && window.EventDeskPlinkoStage?.create({
   onWinner:celebrateWinner
 });
 
-const diceBoard = window.EventDeskSaikoroBoard?.create(byId('saikoroDice'), reducedMotion);
-const diceStage = diceBoard && window.EventDeskPlinkoStage?.create({
-  quick:true, dice:diceBoard,
+const spinBoard = window.EventDeskLuckySpinBoard?.create(byId('luckySpinReels'), reducedMotion);
+const spinStage = spinBoard && window.EventDeskPlinkoStage?.create({
+  quick:true, reels:spinBoard,
   audio:projectorAudio, reducedMotion, getCsrf:() => projectorCsrf,
   onChange:() => renderView(), onWinner:celebrateWinner
 });
 
 const arcadeGames = [
-  {key:'plinko', stage:plinkoStage}, {key:'wheel', stage:wheelStage}, {key:'dice', stage:diceStage}
+  {key:'plinko', stage:plinkoStage}, {key:'wheel', stage:wheelStage}, {key:'dice', stage:spinStage}
 ];
 for (const game of arcadeGames) {
   game.dismissalKey = 'eventdesk-dismissed-quick-' + game.key;

@@ -17,7 +17,7 @@
   <script defer src="/static/projector-energy.js"></script>
   <script defer src="/static/plinko-board.js"></script>
   <script defer src="/static/weighted-wheel.js"></script>
-  <script defer src="/static/saikoro-board.js"></script>
+  <script defer src="/static/lucky-spin-board.js"></script>
   <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
@@ -254,8 +254,12 @@
       <div id="plinkoMachine" class="plinko-machine" hidden>
         <div id="plinkoBoard"></div>
         <div class="saikoro-cabinet">
-          <img class="saikoro-scenery" src="/static/assets/saikoro-cabinet.svg" width="800" height="690" alt="Lucky Dice — Saikoro">
-          <div id="saikoroDice" class="saikoro-dice"></div>
+          <img class="saikoro-scenery" src="/static/assets/saikoro-cabinet.svg" width="800" height="690" alt="Lucky Spin">
+          <div id="luckySpinReels" class="saikoro-dice"></div>
+          <button id="luckySpinLever" type="button" aria-keyshortcuts="Space" hidden>
+            <span class="spin-lever-arm" aria-hidden="true"></span>
+            <span class="spin-lever-label">PULL TO SPIN</span>
+          </button>
         </div>
         <div class="quick-wheel-cabinet">
           <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">

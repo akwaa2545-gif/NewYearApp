@@ -118,20 +118,28 @@ test('charge uses one local rising cue on the effects bus and reset stops it', a
   assert.equal(charge.stopped, true);
 });
 
-test('dice impacts grow quieter with each bounce and respect the effects mix', async () => {
+test('Lucky Spin plays a quiet ratchet, lever and brakes on the effects bus', async () => {
   const f = fixture();
   f.audio.open();
   await f.unlock();
   const peak = () => f.sources.at(-1).buffer.getChannelData(0).reduce((n, v) => Math.max(n, Math.abs(v)), 0);
-  f.audio.diceImpact(0);
-  const first = peak();
-  f.audio.diceImpact(2);
+  f.audio.startReels();
+  const lever = f.sources.at(-1);
+  f.audio.reelMechanism('tick');
+  const tick = peak();
+  f.audio.reelMechanism('brake');
   assert.equal(f.sources.at(-1).output, f.gains[1]);
-  assert.ok(peak() > 0 && peak() < first * .5);
+  assert.notEqual(f.sources.at(-1).buffer, lever.buffer);
+  assert.ok(tick > 0 && peak() > tick);
   f.preferences.saveVolumes({music:.4, effects:0});
   f.audio.reloadVolumes();
   const count = f.sources.length;
-  f.audio.diceImpact(0);
+  f.audio.reelMechanism('tick');
+  assert.equal(f.sources.length, count);
+  f.preferences.saveVolumes({music:.4, effects:.7});
+  f.audio.reloadVolumes();
+  f.audio.finishDraw();
+  f.audio.reelMechanism('tick');
   assert.equal(f.sources.length, count);
 });
 

@@ -72,7 +72,7 @@ function updateDrawAvailability() {
     const waiting = staffDrawBlocked(selectedPrize) && !status?.uncertain;
     button.disabled = busy || !selectedPrize || waiting;
     button.title = waiting ? 'Finish the current draw on the projector first.' : '';
-    const arcadeLabel = {plinko:'Open Quick Plinko', wheel:'Open Lucky Wheel', dice:'Open Lucky Dice'}[game];
+    const arcadeLabel = {plinko:'Open Quick Plinko', wheel:'Open Lucky Wheel', dice:'Open Lucky Spin'}[game];
     button.textContent = status?.uncertain ? 'Retry same draw' : arcadeLabel || (selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw');
   }
   document.querySelectorAll('.reward-card-tile').forEach(card => {

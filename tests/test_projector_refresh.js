@@ -451,7 +451,7 @@ for (const gameName of ['Quick Plinko', 'Lucky Wheel']) {
   test(`${gameName} finishes a legacy saved reveal in three turns`, () => playArcadeDraw(gameName, true));
 }
 
-test('Saikoro rolls 2, 2, and 3 saved digits together, locks input, and restores its ready dice', async () => {
+test('Lucky Spin accepts click, drag and Space once per turn and restores each saved reel result', async () => {
   const f = fixture();
   const id = '9800012', requests = [], rolls = [], readyCounts = [];
   let end = 0, finishRoll, celebrations = 0, keyHandler;
@@ -460,7 +460,7 @@ test('Saikoro rolls 2, 2, and 3 saved digits together, locks input, and restores
   f.context.document.addEventListener = (name, handler) => { if (name === 'keydown') keyHandler = handler; };
   f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'receipt',
     beginRequest() {}, completeOperation:async () => true, update() {}};
-  f.context.dice = {reset() {}, setRestingDigits() {}, prepareRoll(count) { readyCounts.push(count); }, play(digits) {
+  f.context.reels = {reset() {}, setRestingDigits() {}, prepareRoll(count) { readyCounts.push(count); }, play(digits) {
     rolls.push(Array.from(digits).join(''));
     return new Promise(resolve => { finishRoll = resolve; });
   }};
@@ -484,22 +484,36 @@ test('Saikoro rolls 2, 2, and 3 saved digits together, locks input, and restores
   let game;
   f.context.rerender = () => game.show(selection);
   f.context.celebrate = () => celebrations++;
-  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,dice,reducedMotion:{matches:true},getCsrf:() => 'csrf',onChange:rerender,onWinner:celebrate})");
+  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,reels,reducedMotion:{matches:true},getCsrf:() => 'csrf',onChange:rerender,onWinner:celebrate})");
   game = create();
   await game.sync();
   game.show(selection);
-  assert.equal(f.node('plinkoDrop').textContent, 'ROLL DICE');
+  const lever = f.node('luckySpinLever');
+  lever.getBoundingClientRect = () => ({height:120});
+  lever.setPointerCapture = () => {};
+  const pointer = (type, y) => lever.listeners[type]({type, clientY:y, pointerId:8, button:0});
+  const click = () => lever.listeners.click({detail:1});
+  assert.match(lever.title, /pull down/i);
+  assert.match(fs.readFileSync('static/projector.html','utf8'), /id="luckySpinLever"[^>]*>[\s\S]*?PULL TO SPIN<\/span>/);
   const key = repeat => keyHandler({code:'Space',repeat,target:{},preventDefault() {}});
+  pointer('pointerdown', 100); pointer('pointermove', 150); pointer('pointercancel', 150); click();
+  pointer('pointerdown', 100); pointer('pointermove', 80); pointer('pointerup', 80); click();
+  assert.equal(requests.length, 0, 'A cancelled or upward drag must leave the round ready');
   for (const [i, expected] of ['98','00','012'].entries()) {
     assert.equal(readyCounts.at(-1), expected.length);
     finishRoll = null;
-    if (i === 1) key(false); else void f.node('plinkoDrop').listeners.click();
+    if (i === 0) click();
+    if (i === 1) {
+      pointer('pointerdown', 100); pointer('pointermove', 155); pointer('pointerup', 155);
+      click(); // The native click following a captured drag.
+    }
+    if (i === 2) key(false);
     key(true);
-    void f.node('plinkoDrop').listeners.click();
+    click();
     await f.settle();
     assert.equal(rolls.at(-1), expected);
     assert.equal(requests.length, i+1);
-    assert.equal(f.node('plinkoDrop').disabled, true);
+    assert.equal(lever.disabled, true);
     assert.equal(f.node('plinkoId').children[i*2].textContent, '–');
     finishRoll();
     await f.settle();
