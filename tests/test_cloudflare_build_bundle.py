@@ -111,6 +111,7 @@ class BuildBundleTests(unittest.TestCase):
             'projector-audio.js': 'text/javascript; charset=utf-8',
             'projector-energy.js': 'text/javascript; charset=utf-8',
             'assets/ceremony-hall.webp': 'image/webp',
+            'assets/ceremony-fireworks.mp4': 'video/mp4',
             'assets/ceremony-medal.svg': 'image/svg+xml',
             'assets/ceremony-podium.webp': 'image/webp',
             'assets/overview-podium.webp': 'image/webp',

@@ -297,10 +297,10 @@ test('scanner views make no background requests even during continuous activity'
   assert.equal(f.calls.length, 0);
 });
 
-test('paused projector board rotation cannot recreate uncached prize image requests', async () => {
+test('the projector board does not refresh winner cards on a separate timer', async () => {
   const f = fixture('projector'); await f.settle();
   f.run("boardPrizes = [{}]; renderPrizeBoard = () => fetch('/image');");
-  await f.tick(8000); assert.ok(f.calls.includes('/image'));
+  await f.tick(8000); assert.ok(!f.calls.includes('/image'));
   f.document.hidden = true; f.document.dispatch('visibilitychange'); const count = f.calls.length;
   await f.tick(300000); assert.equal(f.calls.length, count);
 });

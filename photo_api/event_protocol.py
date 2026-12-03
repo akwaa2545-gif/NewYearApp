@@ -31,7 +31,7 @@ POST_PATHS = frozenset('/api/' + name for name in (
     'projector/prize-image', 'winners/reroll', 'winners/remove', 'winners/history/clear',
     'wristbands/generate', 'wristbands/action',
     'prizes', 'settings', 'users', 'users/update', 'admin/employees',
-    'admin/attendance/remove', 'admin/draw-history/remove', 'import/inspect',
+    'admin/attendance/checkin-all', 'admin/attendance/remove', 'admin/draw-history/remove', 'import/inspect',
     'import/preview', 'import/commit', 'import',
 ))
 REQUEST_HEADERS = frozenset(('accept', 'cookie', 'origin', 'x-csrf-token', 'content-type',

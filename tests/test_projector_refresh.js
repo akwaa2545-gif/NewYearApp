@@ -6,6 +6,7 @@ const {webcrypto} = require('node:crypto');
 
 function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
   const nodes = new Map(), requests = [];
+  const motion = {matches:reducedMotion};
   const entries = new Map();
   const localStorage = {get length() { return entries.size; }, key:index => [...entries.keys()][index] ?? null,
     getItem:key => entries.get(key) ?? null, setItem:(key, value) => entries.set(key, value), removeItem:key => entries.delete(key)};
@@ -45,7 +46,7 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
   };
   const context = vm.createContext({document:{getElementById:node, createElement:element,
     body:element(), addEventListener() {}}, window:{addEventListener() {}, crypto:webcrypto, TextEncoder, localStorage},
-    location:{search:''}, URLSearchParams, matchMedia:() => ({matches:reducedMotion}),
+    location:{search:''}, URLSearchParams, matchMedia:() => motion,
     localStorage, sessionStorage:{getItem() {}, setItem() {}, removeItem() {}}, setInterval() {}, clearInterval() {}, setTimeout() { return 1; }, clearTimeout() {},
     fetch:async path => { requests.push(path); return {ok:true, status:200, json:async () => ({items:[]})}; },
   });
@@ -60,7 +61,7 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
     server_time:'2026-11-18T00:00:00Z', prize:'', winner:null,
     prizes:[{id:1, name:'Prize one', quantity:2, has_image:true,
       winners:[{employee_id:'0000001', name:'First'}, {employee_id:'0000002', name:'Second'}]}], ...extra});
-  return {node, requests, context, run, state, entries,
+  return {node, requests, context, run, state, entries, motion,
     render:value => run(`render(${JSON.stringify(value)})`),
     async settle() { for (let index = 0; index < 20; index++) await Promise.resolve(); },
   };
@@ -91,6 +92,70 @@ test('opening the projector directly gives the staff session request a secure UU
   assert.equal(f.run('projectorCanDraw'), false);
   await f.run('drawProjectorPrize({id:1})');
   assert.equal(calls.length, 3, 'staff projector stays read-only');
+});
+
+test('the fireworks background starts after projector access and respects visibility and reduced motion', async () => {
+  const f = fixture();
+  const video = f.node('projectorFireworksVideo');
+  const events = [];
+  video.paused = true;
+  video.play = async () => { video.paused = false; events.push('play'); };
+  video.pause = () => { video.paused = true; events.push('pause'); };
+  const documentEvents = {};
+  const windowEvents = {};
+  f.context.document.addEventListener = (name, callback) => { documentEvents[name] = callback; };
+  f.context.window.addEventListener = (name, callback) => { windowEvents[name] = callback; };
+  f.context.fetch = async path => ({ok:true, headers:{get:() => null}, json:async () => path === '/api/me'
+    ? {authenticated:true, role:'staff'} : f.state()});
+  let preferenceChanged;
+  f.motion.addEventListener = (name, callback) => { if (name === 'change') preferenceChanged = callback; };
+
+  assert.equal(video.src, undefined);
+  await f.run('initialize()');
+  assert.equal(video.src, undefined);
+  assert.ok(!events.includes('play'));
+  f.motion.matches = false;
+  preferenceChanged();
+  assert.equal(video.src, '/static/assets/ceremony-fireworks.mp4');
+  video.listeners.playing();
+  assert.equal(video.classList.contains('is-playing'), true);
+  f.render(f.state({sequence:2, phase:'spinning', prize:'Prize one', show_employee_id:false}));
+  f.render(f.state({sequence:2, phase:'winner_announced', prize:'Prize one',
+    winner:{name:'A winner'}, show_employee_id:false}));
+  assert.equal(video.classList.contains('is-playing'), true);
+  assert.equal(video.paused, false);
+  documentEvents.visibilitychange();
+  assert.equal(events.filter(event => event === 'play').length, 1);
+
+  f.context.document.hidden = true;
+  documentEvents.visibilitychange();
+  assert.equal(video.paused, true);
+  assert.equal(video.classList.contains('is-playing'), false);
+  f.context.document.hidden = false;
+  documentEvents.visibilitychange();
+  video.listeners.playing();
+  assert.equal(events.filter(event => event === 'play').length, 2);
+  assert.equal(video.classList.contains('is-playing'), true);
+
+  windowEvents.pagehide();
+  assert.equal(video.paused, true);
+  assert.equal(video.classList.contains('is-playing'), false);
+  windowEvents.pageshow();
+  assert.equal(events.filter(event => event === 'play').length, 3);
+  f.motion.matches = true;
+  preferenceChanged();
+  assert.equal(video.paused, true);
+  assert.equal(video.classList.contains('is-playing'), false);
+});
+
+test('the projector does not load the fireworks video when access is refused', async () => {
+  const f = fixture({reducedMotion:false});
+  const video = f.node('projectorFireworksVideo');
+  video.play = async () => { throw new Error('unauthorized video playback'); };
+  f.context.fetch = async () => ({ok:true, json:async () => ({authenticated:false})});
+  await f.run('initialize()');
+  assert.equal(video.src, undefined);
+  assert.equal(f.node('presentation').hidden, true);
 });
 
 test('the slot lever pulls once per draw and resets before the next draw', () => {
@@ -153,14 +218,14 @@ test('the projector finishes seven mechanical reels before showing an announced 
   f.render(f.state({...state, phase:'spinning'}));
   const digits = f.node('projectorDigits').children;
   advance(5000);
-  assert.equal(visibleDigit(digits[0]), '2');
+  assert.equal(digits.filter(cell => cell.classList.contains('is-locked')).length, 1);
   f.render(f.state({...state, phase:'winner_announced', winner}));
-  advance(21279);
+  advance(6000);
   assert.equal(f.node('repeatProjectorDraw').hidden, true);
   assert.equal(f.node('projectorDrawWinnerName').hidden, true);
   assert.equal(f.node('projectorWinnerMeta').hidden, true);
   assert.equal(f.node('drawStage').classList.contains('is-revealed'), false);
-  advance(21280);
+  advance(30000);
   assert.equal(digits.map(visibleDigit).join(''), winner.employee_id);
   assert.equal(f.node('projectorDrawWinnerName').hidden, false);
   assert.equal(f.node('drawStage').classList.contains('is-revealed'), true);
@@ -205,8 +270,109 @@ test('a next prize arriving during late reels waits for the saved winner reveal'
   assert.equal(f.node('projectorDrawWinnerName').hidden, false);
   assert.equal(f.node('projectorDrawWinnerName').textContent, winner.name);
   assert.equal(f.run('latestState.prize'), 'Prize one');
+  assert.equal(f.node('drawStage').classList.contains('is-reel-focus'), true);
   finishHold();
   assert.equal(f.run('latestState.prize'), 'Prize two');
+  assert.equal(f.node('drawStage').classList.contains('is-reel-focus'), false);
+});
+
+test('a three-second spin refreshes the pending winner as soon as the last reel locks', async () => {
+  const f = fixture({reducedMotion:false});
+  let frame;
+  f.context.performance = {now:() => 0};
+  f.context.requestAnimationFrame = callback => { frame = callback; return 1; };
+  f.context.cancelAnimationFrame = () => {};
+  f.run('statePollingEnabled = true;');
+  const spin = {sequence:2, phase:'spinning', prize:'Prize one', draw_employee_id:'0012345',
+    spin_started_at:'2026-12-03T00:00:00Z', reveal_at:'2026-12-03T00:00:03Z', spin_duration_ms:3000};
+  const winner = {name:'Test guest', employee_id:'0012345'};
+  f.context.fetch = async path => {
+    f.requests.push(path);
+    return {ok:true, headers:{get:() => null}, json:async () =>
+      f.state({...spin, phase:'winner_announced', winner})};
+  };
+  f.render(f.state());
+  f.render(f.state(spin));
+  const stage = f.node('drawStage');
+  assert.equal(stage.classList.contains('is-reel-focus'), true);
+  frame(2990);
+  f.render(f.state({...spin, phase:'winner_selected', winner}));
+  assert.equal(stage.classList.contains('is-reel-focus'), true);
+  assert.equal(f.node('projectorDrawWinnerName').hidden, true);
+  assert.equal(f.requests.includes('/api/projector/state'), false);
+  frame(3000);
+  assert.equal(f.run('projectorDigits.isSpinning()'), false);
+  assert.equal(stage.classList.contains('is-reel-focus'), true);
+  await f.settle();
+  assert.equal(f.requests.filter(path => path === '/api/projector/state').length, 1);
+  assert.equal(f.node('projectorDrawWinnerName').textContent, winner.name);
+  assert.equal(f.node('projectorDrawWinnerName').hidden, false);
+  assert.equal(stage.classList.contains('is-reel-focus'), true);
+});
+
+test('a fresh winner stays visible after the enlarged layout resets', () => {
+  const f = fixture();
+  let clock = 0, nextId = 0;
+  const timers = new Map();
+  f.context.setTimeout = (callback, delay) => {
+    timers.set(++nextId, {callback, at:clock + delay});
+    return nextId;
+  };
+  f.context.clearTimeout = id => timers.delete(id);
+  const step = ms => {
+    clock += ms;
+    for (const [id, timer] of timers) {
+      if (clock >= timer.at) {
+        timers.delete(id);
+        timer.callback();
+      }
+    }
+  };
+  const stage = f.node('drawStage');
+  const winner = {winner_id:4, name:'Test guest', employee_id:'0012345'};
+  const spin = {sequence:2, phase:'spinning', prize:'Prize one', draw_employee_id:winner.employee_id};
+  const result = f.state({...spin, phase:'winner_announced', winner});
+  f.render(f.state(spin));
+  step(5000);
+  assert.equal(stage.classList.contains('is-reel-focus'), true);
+  f.render(result);
+  step(2999);
+  f.render({...result, eligible:9});
+  assert.equal(stage.classList.contains('is-reel-focus'), true);
+  step(1);
+  assert.equal(stage.classList.contains('is-reel-focus'), false);
+  assert.equal(stage.classList.contains('is-revealed'), true);
+  assert.equal(f.node('projectorDrawWinnerName').textContent, winner.name);
+  assert.equal(f.node('projectorDrawWinnerName').hidden, false);
+  assert.equal(f.node('projectorDigits').children.map(visibleDigit).join(''), winner.employee_id);
+  f.render({...result, eligible:8});
+  assert.equal(stage.classList.contains('is-reel-focus'), false);
+
+  f.render(f.state({...spin, sequence:3}));
+  f.render({...result, sequence:3, winner:{...winner, winner_id:5}});
+  step(1000);
+  assert.equal(timers.size, 1);
+  f.render(f.state({...spin, sequence:4}));
+  assert.equal(timers.size, 0);
+  step(3000);
+  assert.equal(stage.classList.contains('is-reel-focus'), true);
+});
+
+test('explicit seven seconds and the original default use different reel timings', () => {
+  const spin = {sequence:2, phase:'spinning', prize:'Prize one', draw_employee_id:'0012345',
+    spin_started_at:'2026-12-03T00:00:00Z', reveal_at:'2026-12-03T00:00:07Z'};
+  for (const [duration, rolling] of [[7000,false], [null,true], [undefined,true]]) {
+    const f = fixture({reducedMotion:false});
+    let frame;
+    f.context.performance = {now:() => 0};
+    f.context.requestAnimationFrame = callback => { frame = callback; return 1; };
+    f.context.cancelAnimationFrame = () => {};
+    f.render(f.state());
+    f.render(f.state({...spin, spin_duration_ms:duration}));
+    frame(7000);
+    assert.equal(f.run('projectorDigits.isSpinning()'), rolling, String(duration));
+  }
+  assert.match(fs.readFileSync('static/index.html','utf8'), /id="projectorSpinSeconds"[^>]*min="3"/);
 });
 
 test('a reward order change cannot replay the previously saved winner', () => {
@@ -233,6 +399,8 @@ test('hiding the employee ID does not replay the same winner fanfare', () => {
   f.render(f.state({...saved, winner:{employee_id:'0000021', name:'Test guest'}}));
   f.render(f.state({...saved, show_employee_id:false, winner:{name:'Test guest'}}));
   assert.equal(celebrations, 1);
+  assert.equal(f.node('drawStage').classList.contains('is-reel-focus'), true);
+  assert.equal(f.node('slotCabinet').hidden, true);
   assert.equal(f.node('projectorDrawIdFallback').hidden, true);
 });
 
@@ -522,7 +690,7 @@ test('a new selection waits for the last spinning digit before moving the prize'
   f.run('openPrize(2)');
   assert.equal(f.node('projectorPrize').textContent,'Tablet');
   assert.equal(f.run('projectorDigits.isSpinning()'),true);
-  tick(20560);
+  tick(30000);
   assert.equal(f.node('projectorPrize').textContent,'Watch');
 });
 
@@ -545,7 +713,7 @@ test('an early next-prize selection waits for the current winner and fanfare', (
   tick(7000);
   f.render(f.state({sequence:1,phase:'winner_announced',prize:'Tablet',winner,prizes}));
   f.render(f.state({sequence:2,phase:'ready_for_next',prize:'Watch',prizes}));
-  tick(20560);
+  tick(30000);
   assert.equal(f.node('projectorPrize').textContent,'Tablet');
   assert.equal(f.node('projectorDrawWinnerName').hidden,false);
   assert.equal(f.node('projectorWinnerMeta').textContent,'Operations');
@@ -575,7 +743,7 @@ test('the next snapshot can recover the saved winner when the announcement was m
   tick(7000);
   f.render(f.state({sequence:2,phase:'ready_for_next',prize:'Watch',
     prizes:[{...prizes[0],winners:[history,winner]},prizes[1]]}));
-  tick(20560);
+  tick(30000);
   assert.equal(f.node('projectorPrize').textContent,'Tablet');
   assert.equal(f.node('projectorDrawWinnerName').textContent,'Guest');
   finishHold();
@@ -599,7 +767,7 @@ test('a draw arriving mid-slide starts only after its prize reaches the platform
   animation.onfinish();
   assert.equal(f.node('projectorPrize').textContent,'Watch');
   assert.equal(f.run('projectorDigits.isSpinning()'),true);
-  tick(20560);
+  tick(30000);
   assert.equal(f.node('projectorDrawWinnerName').textContent,'Guest');
 });
 
@@ -614,6 +782,8 @@ test('opening or refreshing restores the selected stage and any staff draw alrea
     f.render(saved);
     f.render({...saved, eligible:9});
     assert.equal(f.node('drawStage').hidden, false, phase);
+    assert.equal(f.node('drawStage').classList.contains('is-reel-focus'),
+      ['spinning','winner_selected'].includes(phase), phase);
     assert.equal(f.node('prizeBoard').hidden, true, phase);
     assert.equal(f.node('posterPrizes').children.length, 11);
     assert.equal(f.run('selectedPrizeId'), 1);
@@ -625,10 +795,11 @@ test('opening or refreshing restores the selected stage and any staff draw alrea
     }
     f.node('showRewards').listeners.click();
     assert.equal(f.node('prizeBoard').hidden, false, phase);
+    assert.equal(f.node('drawStage').classList.contains('is-reel-focus'), false, phase);
   }
 });
 
-test('clicking a projector prize shows it above seven zero digits', () => {
+test('clicking a projector prize shows it above seven question marks', () => {
   const f = fixture();
   f.render(f.state({sequence:2, phase:'ready_for_next'}));
   const posterPrize = f.node('posterPrizes').children[0];
@@ -636,10 +807,27 @@ test('clicking a projector prize shows it above seven zero digits', () => {
   posterPrize.listeners.click();
   assert.equal(f.node('prizeBoard').hidden, true);
   assert.equal(f.node('drawStage').hidden, false);
+  assert.equal(f.node('drawStage').classList.contains('is-reel-focus'), false);
   assert.equal(f.node('projectorPrize').textContent, 'Prize one');
-  assert.equal(f.node('projectorDigits').children.map(visibleDigit).join(''), '0000000');
+  assert.equal(f.node('projectorDigits').children.map(visibleDigit).join(''), '???????');
   f.render(f.state({sequence:3, phase:'ready_for_next'}));
   assert.equal(f.node('drawStage').hidden, false);
+});
+
+test('the projector keeps the same particles on the stage throughout a draw', () => {
+  const f = fixture();
+  const prize = 'Prize one';
+  const winner = {employee_id:'0926809', name:'Test winner'};
+  f.render(f.state({phase:'ready_for_next', prize}));
+  const host = f.node('energyParticles');
+  assert.equal(host.children.length, 22);
+  const particles = [...host.children];
+  f.render(f.state({sequence:2, phase:'spinning', prize, draw_employee_id:winner.employee_id}));
+  f.render(f.state({sequence:2, phase:'winner_announced', prize, winner}));
+  assert.deepEqual(host.children, particles);
+  assert.equal(f.node('slotCabinet').hidden, false);
+  f.render(f.state({sequence:3, phase:'winner_announced', prize, winner, show_employee_id:false}));
+  assert.equal(f.node('slotCabinet').hidden, true);
 });
 
 test('the draw nameplate carries the matching separate showcase rank badge', () => {
@@ -669,16 +857,28 @@ test('poster uses published reward photos and refreshes them after a change', ()
   assert.equal(f.node('posterPrizes').children[0].firstElementChild.firstElementChild.src, '/api/rewards/image?id=7&v=2&variant=display');
 });
 
-test('versioned overview pictures stay attached when a new winner is published', () => {
+test('each overview prize shows its latest winner without reloading the picture', () => {
   const f = fixture();
-  const prize = {id:7, name:'Reward', quantity:1, has_image:true, updated_at:'v1', winners:[]};
-  f.render(f.state({sequence:1, prizes:[prize]}));
+  const prize = {id:7, name:'Reward', quantity:2, has_image:true, updated_at:'v1', winners:[]};
+  const other = {id:8, name:'Other reward', quantity:1, has_image:false, winners:[{name:'Other winner'}]};
+  f.render(f.state({sequence:1, prizes:[prize, other]}));
   const poster = f.node('posterPrizes').firstElementChild;
   const image = poster.firstElementChild.firstElementChild;
-  f.render(f.state({sequence:2, prizes:[{...prize, winners:[{employee_id:'0000001', name:'New winner'}]}]}));
+  const winner = poster.children.find(child => child.className === 'poster-prize-winner');
+  assert.equal(winner.hidden, true);
+  assert.equal(f.node('posterPrizes').children[1].children.find(child =>
+    child.className === 'poster-prize-winner').textContent, 'Winner · Other winner');
+  f.render(f.state({sequence:2, prizes:[{...prize, winners:[
+    {employee_id:'0000001', name:'Old winner'}, {employee_id:'0000002', name:'New winner'},
+  ]}, other]}));
+  assert.equal(winner.hidden, false);
+  assert.equal(winner.textContent, 'Winner · New winner');
   assert.equal(f.node('posterPrizes').firstElementChild, poster);
   assert.equal(poster.firstElementChild.firstElementChild, image);
   assert.equal(image.src, '/api/rewards/image?id=7&v=v1&variant=display');
+  f.render(f.state({sequence:3, prizes:[prize, {...other, winners:[]}]}));
+  assert.equal(winner.hidden, true);
+  assert.equal(winner.textContent, '');
 });
 
 test('versioned reward photos stay stable across unrelated projector updates', () => {
@@ -1080,29 +1280,32 @@ test('standard prizes rest on their visible bottom edge while preserving the ful
   assert.equal(properties.get('--photo-bottom-gap'), '25%');
 });
 
-test('winner label rotation preserves the reward card and image elements', () => {
+test('the selected prize shows the latest winner while waiting for another draw', () => {
   const f = fixture(); f.render(f.state());
-  const card = f.node('prizeBoardRows').children[0], visual = card.children[1], image = visual.children[0];
-  assert.match(card.children[3].textContent, /First/);
-  f.run('boardWinnerIndex += 1; renderPrizeBoard();');
-  assert.equal(f.node('prizeBoardRows').children[0], card);
-  assert.equal(card.children[1].children[0], image);
-  assert.match(card.children[3].textContent, /Second/);
+  const card = f.node('prizeBoardRows').children[0];
+  assert.equal(card.children[3].textContent, 'Winner · Second');
+  f.run('openPrize(1)');
+  const label = f.node('projectorLatestWinner');
+  assert.equal(label.hidden, false);
+  assert.equal(label.textContent, 'Latest winner · Second');
+  f.render(f.state({sequence:2, phase:'spinning', prize:'Prize one', draw_employee_id:'0000003'}));
+  assert.equal(label.hidden, true);
 });
 
 test('same-sequence eligibility and prize changes refresh the display', async () => {
   const f = fixture(); f.render(f.state());
   f.render(f.state({eligible:11, prizes:[{id:1, name:'Updated prize', quantity:3, has_image:false, winners:[]}]}));
   await f.settle();
-  assert.equal(f.node('eligibleCount').textContent, '11 eligible employees');
+  assert.equal(f.node('eligibleCount').textContent, undefined);
+  assert.doesNotMatch(fs.readFileSync('static/projector.html', 'utf8'), /id="eligibleCount"/);
   assert.equal(f.node('prizeBoardRows').children[0].title, 'Updated prize');
-  assert.equal(f.node('prizeBoardRows').children[0].children.at(-1).style.display, 'none');
+  assert.equal(f.node('prizeBoardRows').children[0].children.at(-1).hidden, true);
   assert.equal(f.requests.filter(path => path === '/api/draw/eligible-ids').length, 0);
 });
 
 test('projector shows the saved seven-digit ID without polling the eligible ID list', () => {
   const f = fixture(), winner = {name:'Winner', employee_id:'0000042', department:'IT'};
-  assert.equal(f.node('projectorDigits').children.map(visibleDigit).join(''), '0000000');
+  assert.equal(f.node('projectorDigits').children.map(visibleDigit).join(''), '???????');
   f.render(f.state());
   f.render(f.state({sequence:2, phase:'spinning', prize:'Prize one',
     draw_employee_id:'0000042', show_employee_id:true}));

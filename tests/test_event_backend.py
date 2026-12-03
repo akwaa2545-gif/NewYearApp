@@ -99,6 +99,40 @@ class EventBackendTests(unittest.TestCase):
         self.assertLess(len(data), original.tell() // 2)
         self.assertEqual(result['changes'], [])
 
+    def test_bulk_checkin_requires_admin_and_replays_the_same_receipt(self):
+        path = '/api/admin/attendance/checkin-all'
+        staff_cookie, staff_csrf = self.staff()
+        staff_headers = [('Cookie', staff_cookie), ('X-CSRF-Token', staff_csrf)]
+        self.assertEqual(self.engine.handle(self.command(path, headers=staff_headers))['status'], 403)
+
+        password, salt = secrets.token_urlsafe(18), secrets.token_hex(16)
+        self.engine.config['admin_password'] = {'salt': salt, 'hash': app.password_hash(password, salt)}
+        login = self.engine.handle(self.command('/api/login', data={'password': password}))
+        self.assertEqual(login['status'], 200)
+        cookie = next(value.split(';')[0] for name, value in login['headers'] if name.lower() == 'set-cookie')
+        csrf = json.loads(base64.b64decode(login['body_base64']))['csrf']
+        headers = [('Cookie', cookie), ('X-CSRF-Token', csrf)]
+        self.assertEqual(self.engine.handle(self.command(path, headers=headers[:1]))['status'], 403)
+        self.assertEqual(self.engine.handle(self.command(path, data={'employee_id': '0000123'}, headers=headers))['status'], 400)
+
+        roster = 1710 if isinstance(self.store, SqlServerStore) else 12
+        with self.store.transaction() as tx:
+            tx.db.executemany('INSERT INTO employees(employee_id,name,department,qr_token) VALUES(?,?,?,?)',
+                [(f'BULK_{index:04}', 'Test Employee', 'Test', f'bulk-token-{index}') for index in range(roster - 1)])
+            tx.finish(None, None, {})
+        value = self.command(path, headers=headers, include_replica=False)
+        first = self.engine.handle(value)
+        retry = self.engine.handle(value)
+        self.assertEqual(first['status'], 200)
+        self.assertEqual(json.loads(base64.b64decode(first['body_base64'])), {'added': roster})
+        self.assertTrue(retry['receipt_found'])
+        self.assertEqual(retry['revision'], first['revision'])
+        self.assertEqual(retry['body_base64'], first['body_base64'])
+        repeated = self.engine.handle(self.command(path, headers=headers, include_replica=False))
+        self.assertEqual(json.loads(base64.b64decode(repeated['body_base64'])), {'added': 0})
+        with self.store.transaction() as tx:
+            self.assertEqual(tx.db.execute('SELECT COUNT(*) FROM event_checkins').fetchone()[0], roster)
+
     def test_operation_id_reuse_with_different_body_is_conflict(self):
         value = self.command()
         self.engine.handle(value)

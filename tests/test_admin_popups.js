@@ -4,7 +4,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const source = fs.readFileSync('static/app.js', 'utf8').replace(/\ninitialize\(\);\s*$/, '\n');
-const ids = ['adminEmployeeDialog','adminActivityDialog','adminAttendanceDialog','adminDrawDialog'];
+const bulkDialog = 'adminBulkCheckinDialog';
+const bulkPath = '/api/admin/attendance/checkin-all';
+const ids = ['adminEmployeeDialog','adminActivityDialog','adminAttendanceDialog','adminDrawDialog',bulkDialog];
 const removedCheckinIds = new Set(['adminAttendanceConfirm','adminConfirmWord']);
 
 function fixture(respond = async () => ({removed:1}), native = true, initialize = true) {
@@ -55,6 +57,7 @@ function fixture(respond = async () => ({removed:1}), native = true, initialize 
     adminActivityDialog:[],
     adminAttendanceDialog:['adminAttendanceScope','adminEmployeeId','adminAttendanceReason','adminAttendanceSubmit'],
     adminDrawDialog:['adminDrawReason','adminDrawConfirm','adminDrawSubmit'],
+    [bulkDialog]:['adminBulkCheckinSubmit'],
   };
   for(const id of ids) {
     const dialog=node(id); dialog.tagName='DIALOG'; dialog.fields=[node(id+'Close'),...groups[id].map(node)];
@@ -67,19 +70,19 @@ function fixture(respond = async () => ({removed:1}), native = true, initialize 
       dialog.close=()=>{dialog.open=false; dialog.emit('close');};
     }
   }
-  for(const [form,id] of [['adminAttendanceForm','adminAttendanceDialog'],['adminDrawForm','adminDrawDialog'],['adminAddEmployeeForm','adminEmployeeDialog']]) {
+  for(const [form,id] of [['adminAttendanceForm','adminAttendanceDialog'],['adminDrawForm','adminDrawDialog'],['adminAddEmployeeForm','adminEmployeeDialog'],['adminBulkCheckinForm',bulkDialog]]) {
     node(form).fields=node(id).fields.filter(n=>!n.id.endsWith('Close')); node(form).dialog=node(id);
   }
   node('adminAttendanceScope').value='all'; node('adminAttendanceScope').tagName='SELECT';
   node('adminAddEmployeeDraw').value='yes'; node('adminAddEmployeeDraw').tagName='SELECT';
-  for(const id of ['adminAttendanceSubmit','adminDrawSubmit','adminAddEmployeeSubmit']) node(id).tagName='BUTTON';
+  for(const id of ['adminAttendanceSubmit','adminDrawSubmit','adminAddEmployeeSubmit','adminBulkCheckinSubmit']) node(id).tagName='BUTTON';
   node('adminDialogScrim').hidden=true;
   const context=vm.createContext({document,window:{scrollTo(){},addEventListener(){}},console,
     history:{replaceState(){}},location:{hash:'#/admin'},setTimeout:()=>0,setInterval:()=>0,
     request:async(path,options)=>{requests.push({path,data:options?.data}); return respond(path,options?.data);}});
   vm.runInContext(fs.readFileSync('static/wristband-support.js', 'utf8'),context);
   vm.runInContext(source,context);
-  vm.runInContext("globalThis.refreshAdminFromSource=refreshAdmin; api=request; refreshAdmin=async()=>{}; refreshStats=async()=>{}; state.profile={role:'admin'}; state.view='admin'; state.adminChecked=4; state.adminDrawCount=2;",context);
+  vm.runInContext("globalThis.refreshAdminFromSource=refreshAdmin; globalThis.apiFromSource=api; api=request; refreshAdmin=async()=>{}; refreshStats=async()=>{}; state.profile={role:'admin'}; state.view='admin'; state.adminChecked=4; state.adminDrawCount=2;",context);
   if(initialize) vm.runInContext('initializeAdminDialogs()',context);
   const run=code=>vm.runInContext(code,context);
   function docEvent(type,target,extra={}) {
@@ -89,6 +92,7 @@ function fixture(respond = async () => ({removed:1}), native = true, initialize 
   return {node,run,document,requests,docEvent,
     open(id){node(id+'Open').focus(); return node(id+'Open').emit('click');},
     submit(kind) {context.submitEvent={preventDefault(){},currentTarget:node(kind==='attendance'?'adminAttendanceForm':'adminDrawForm')}; return run(kind==='attendance'?'removeAdminAttendance(submitEvent)':'removeAdminDrawHistory(submitEvent)');},
+    submitBulk() {context.submitEvent={preventDefault(){}}; return run('checkinAllAdminEmployees(submitEvent)');},
     flush:async()=>{for(let i=0;i<8;i++) await Promise.resolve();}};
 }
 
@@ -113,10 +117,105 @@ test('popups require Admin view and role and return focus on Close and Escape', 
   assert.equal(f.node(ids[2]).open,false); assert.equal(f.document.activeElement,f.node(ids[2]+'Open'));
 });
 
+test('bulk check-in appears as an explicit Admin action without a confirmation field', async () => {
+  const html = fs.readFileSync('static/index.html', 'utf8');
+  assert.match(html, /data-admin-dialog="adminBulkCheckinDialog"[^>]*>Check in all employees<\/button>/);
+  const form = html.match(/<form id="adminBulkCheckinForm"[\s\S]*?<\/form>/)?.[0];
+  assert.match(form, /type="submit">Check in all employees<\/button>/);
+  assert.doesNotMatch(form, /<(?:input|select|textarea)\b/);
+  const f = fixture();
+  f.run("state.profile={role:'staff'}");
+  f.open(bulkDialog);
+  assert.equal(f.node(bulkDialog).open, false);
+  await f.submitBulk();
+  assert.equal(f.requests.length, 0);
+});
+
+test('bulk check-in sends one request, waits for it, and refreshes counts after success', async () => {
+  let finish;
+  const f = fixture(() => new Promise(resolve => { finish = resolve; }));
+  f.run('var refreshed=[]; refreshAdmin=async()=>refreshed.push("admin"); refreshStats=async()=>refreshed.push("home");');
+  f.open(bulkDialog);
+  assert.equal(f.document.activeElement, f.node(bulkDialog + 'Title'));
+  const saving = f.submitBulk();
+  await f.submitBulk();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0].path, bulkPath);
+  assert.equal(JSON.stringify(f.requests[0].data), '{}');
+  assert.equal(f.node('adminBulkCheckinSubmit').getAttribute('aria-disabled'), 'true');
+  f.node(bulkDialog + 'Close').emit('click');
+  f.node(bulkDialog).emit('cancel');
+  assert.equal(f.node(bulkDialog).open, true);
+  finish({added: 4});
+  await saving;
+  assert.equal(f.node('adminBulkCheckinSubmit').getAttribute('aria-disabled'), 'false');
+  assert.equal(f.node('adminBulkCheckinMessage').textContent, '4 employees checked in.');
+  assert.equal(f.run('refreshed.join(",")'), 'admin,home');
+});
+
+test('bulk check-in keeps the popup open for a retry and handles no remaining employees', async () => {
+  let attempts = 0;
+  const f = fixture(async () => {
+    if (!attempts++) throw new Error('Try again.');
+    return {added: 0};
+  });
+  f.open(bulkDialog);
+  await f.submitBulk();
+  assert.equal(f.node('adminBulkCheckinMessage').textContent, 'Try again.');
+  assert.equal(f.node(bulkDialog).open, true);
+  await f.submitBulk();
+  assert.equal(f.requests.length, 2);
+  assert.equal(f.node('adminBulkCheckinMessage').textContent, 'Everyone is already checked in.');
+});
+
+test('an invalid bulk check-in response keeps the original request available for retry', async () => {
+  const f = fixture();
+  f.run([
+    'api=apiFromSource;',
+    'var keys=[], sent=[], completed=[], uncertain=[];',
+    'window.EventDeskStorage={prepareOperation:async key=>{keys.push(key); return "pending-bulk";},',
+    '  beginRequest(){}, operationUncertain:id=>uncertain.includes(id), markUncertain:id=>uncertain.push(id),',
+    '  completeOperation:async id=>completed.push(id), update(){}};',
+    'globalThis.fetch=async (_path, opts)=>{',
+    '  sent.push(opts.headers["X-EventDesk-Operation-Id"]);',
+    '  return {ok:true, status:200, headers:{get:name=>name==="Content-Type" ? "application/json" : "pending-bulk"},',
+    '    json:async()=>sent.length===1 ? {added:"invalid"} : {added:2}};',
+    '};',
+  ].join('\n'));
+  f.open(bulkDialog);
+  await f.submitBulk();
+  assert.match(f.node('adminBulkCheckinMessage').textContent, /Retry the same action/);
+  assert.equal(f.run('uncertain.join()'), 'pending-bulk');
+  assert.equal(f.run('completed.length'), 0);
+  await f.submitBulk();
+  assert.equal(f.run('keys.length === 2 && keys[0] === keys[1]'), true);
+  assert.equal(f.run('sent.join()'), 'pending-bulk,pending-bulk');
+  assert.equal(f.run('completed.join()'), 'pending-bulk');
+  assert.equal(f.node('adminBulkCheckinMessage').textContent, '2 employees checked in.');
+});
+
+test('leaving Admin prevents an old bulk result from replacing the current message', async () => {
+  let finish;
+  const f = fixture(() => new Promise(resolve => { finish = resolve; }));
+  f.open(bulkDialog);
+  const saving = f.submitBulk();
+  f.run("goView('home'); state.view='admin';");
+  assert.equal(f.node(bulkDialog).open, false);
+  f.open(bulkDialog);
+  assert.equal(f.node('adminBulkCheckinSubmit').getAttribute('aria-disabled'), 'false');
+  f.node('adminBulkCheckinMessage').textContent = 'New view';
+  finish({added: 4});
+  await saving;
+  assert.equal(f.node('adminBulkCheckinMessage').textContent, 'New view');
+});
+
 test('check-in removal has no typed confirmation, while winner clearing still requires it', () => {
   const html=fs.readFileSync('static/index.html','utf8');
   assert.equal(/id=["'](?:adminAttendanceConfirm|adminConfirmWord)["']/.test(html),false,
     'check-in reset must not show a typed confirmation field');
+  assert.match(html,/data-admin-dialog="adminDrawDialog"[^>]*>Remove all winners<\/button>/);
+  assert.match(html,/id="adminDrawDialogTitle">Remove all winners<\/h2>/);
+  assert.match(html,/id="adminDrawSubmit"[^>]*>Remove all winners<\/button>/);
   assert.match(html,/id=["']adminDrawConfirm["']/);
   const f=fixture(); f.open(ids[2]);
   assert.equal(f.document.activeElement,f.node('adminAttendanceScope'));
@@ -180,12 +279,14 @@ test('changing attendance counts still updates the removal snapshot without a co
   assert.match(f.node('adminAttendanceMessage').textContent,/5 check-ins removed/);
 });
 
-test('winner clear keeps confirmation rules, preserves failures, and permits explicit retry',async()=>{
+test('winner removal uses the direct route and preserves confirmation on failure',async()=>{
   const f=fixture(async()=>{throw new Error('Type RESET DRAW');}); f.open(ids[3]);
   f.node('adminDrawReason').value='Rehearsal'; f.node('adminDrawConfirm').value='wrong';
   await f.submit('draw');
+  assert.equal(f.requests[0].path,'/api/winners/history/clear');
   assert.equal(f.requests[0].data.confirmation,'wrong'); assert.equal(f.requests[0].data.expected_count,2);
   assert.equal(f.node('adminDrawReason').value,'Rehearsal'); assert.equal(f.node(ids[3]).open,true);
+  assert.equal(f.node('adminDrawSubmit').textContent,'Remove all winners');
   assert.equal(f.node('adminDrawMessage').textContent,'Type RESET DRAW');
   await f.submit('draw'); assert.equal(f.requests.length,2);
 });

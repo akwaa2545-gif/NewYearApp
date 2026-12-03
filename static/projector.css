@@ -99,7 +99,7 @@ body {
   box-shadow: inset 0 1px 1px #ffffff38, 0 .5cqh 1cqh rgb(20 40 63 / .22);
 }
 .is-revealed .id-digit { border-color: #ffe0a5; }
-.is-revealed .id-digit::before {
+.is-revealed .id-digit:not(#projectorDigits > .id-digit)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -613,6 +613,7 @@ body {
   --reel-width: 50.4%;
   --reel-shadow: inset 0 .27cqh .5cqh #a5f2ff4d, inset 0 -.55cqh .85cqh #030f35bf,
     0 .35cqh .18cqh #75400e, 0 .8cqh 1.2cqh #09255078;
+  --reel-lit-shadow: inset 0 0 0 15cqw #00876e66, var(--reel-shadow);
   --reel-highlight: rgb(230 249 255 / .43);
   position: absolute;
   top: 70.65%;
@@ -736,7 +737,43 @@ body {
   font-weight: 400;
 }
 #projectorDigits .id-digit.is-locked { border-color: #ffd675; }
+#drawStage.is-reel-focus #projectorDigits .id-digit.is-just-locked {
+  border-color: #9cffe7;
+  box-shadow: var(--reel-lit-shadow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #drawStage.is-reel-focus #projectorDigits .id-digit.is-just-locked {
+    --reel-stop-blink: reel-stop-blink .28s step-end;
+    animation: var(--reel-stop-blink);
+  }
+  #drawStage.is-reel-focus.is-revealed #projectorDigits .id-digit.is-locked {
+    animation: var(--reel-stop-blink, none), reveal-reels-blink 1.35s step-end .28s 2 forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #drawStage.is-reel-focus.is-revealed #projectorDigits .id-digit.is-locked {
+    border-color: #9cffe7;
+    box-shadow: var(--reel-lit-shadow);
+  }
+}
+@keyframes reel-stop-blink {
+  50%, 100% {
+    border-color: #ffd675;
+    box-shadow: var(--reel-shadow);
+  }
+}
+@keyframes reveal-reels-blink {
+  0% {
+    border-color: #9cffe7;
+    box-shadow: var(--reel-lit-shadow);
+  }
+  50%, 100% {
+    border-color: #ffd675;
+    box-shadow: var(--reel-shadow);
+  }
+}
 #projectorDigits .digit-strip > span { font-size: min(82cqh, 86cqw); }
+#projectorDigits .digit-strip > .digit-placeholder { font-family: Georgia, serif; }
 #projectorDigits .digit-strip > span, .draw-winner-name {
   -webkit-text-stroke: .05em #041d48;
   paint-order: stroke fill;
@@ -839,8 +876,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 #energyMessage { color: #ffe3a2; }
-#energyMessage:empty { display: none; }
-#energyMessage:not(:empty) + span { padding-left: .7em; border-left: 1px solid #87b8d9; }
+#energyMessage:empty { padding: 0; border: 0; }
 .energy-button {
   position: relative;
   isolation: isolate;
@@ -901,7 +937,16 @@ body {
   animation: energy-fill var(--energy-time) linear both;
 }
 @keyframes energy-fill { from { transform: scaleX(0); } }
-.energy-particles { position: absolute; left: 50%; top: 6cqh; width: 0; height: 0; pointer-events: none; }
+.energy-particles {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 1;
+  opacity: .7;
+  pointer-events: none;
+}
 .energy-particles i {
   position: absolute;
   opacity: 0;
@@ -909,6 +954,7 @@ body {
   border-radius: 50%;
   font: 700 1.65cqh/1 Consolas, monospace;
   text-shadow: 0 0 .3cqh #054782;
+  animation: energy-flow 3.2s var(--lead) ease-in-out infinite;
 }
 .energy-particles i:empty {
   width: 1.4cqh;
@@ -917,9 +963,7 @@ body {
   box-shadow: 0 0 .52cqh currentColor;
 }
 .energy-particles i:nth-child(3n) { color: #ffcd61; }
-[data-energy="gathering"] .energy-particles i, [data-energy="charging"] .energy-particles i {
-  animation: energy-flow 1.05s var(--lead) ease-in infinite;
-}
+[data-energy="gathering"] .energy-particles i { animation-duration: 1.05s; }
 [data-energy="charging"] .energy-particles i { animation-duration: .8s; }
 @keyframes energy-flow {
   0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)) scale(.72); }
@@ -936,22 +980,6 @@ body {
     radial-gradient(ellipse at 50% 100%,#30d4fa5e,transparent 65%);
   box-shadow: inset 0 0 1.1cqh #66dfff9e;
   animation: energy-reel .48s calc(var(--digit-index) * var(--energy-time) / 11) both ease-out;
-}
-[data-energy="pulse"] #projectorDigits { filter: drop-shadow(0 0 .65cqh #ffdb7e); }
-[data-energy="pulse"] .id-draw-wrap::after {
-  content: "";
-  position: absolute;
-  inset: -5cqh 8% auto;
-  height: 18cqh;
-  background: radial-gradient(ellipse, #f4ffd059, #96efff35 44%, transparent 71%);
-  animation: reel-discharge .22s ease-out both;
-  pointer-events: none;
-}
-@keyframes reel-discharge { from { transform: scaleX(.3); } to { transform: scaleX(1.1); opacity: 0; } }
-[data-energy="gathering"] #projectorDigits { animation: gather-settle var(--energy-time) ease-out; }
-@keyframes gather-settle {
-  0%, 78%, 100% { filter: none; }
-  92% { filter: drop-shadow(0 0 .7cqh #9eefff); }
 }
 @keyframes energy-reel { from { opacity: 0; } to { opacity: 1; } }
 .is-revealed .id-draw-wrap { animation: winner-seat .55s ease-out both; }
@@ -974,6 +1002,11 @@ body {
 .is-revealed .energy-readout { display: none; }
 @keyframes winner-seat { from { translate: 0 .65cqh; } }
 @media (prefers-reduced-motion: reduce) {
-  .energy-particles, .circuit-current, .id-draw-wrap::after { display: none; }
+  .energy-particles i {
+    animation: none;
+    opacity: .5;
+    transform: translate(var(--from-x), var(--from-y));
+  }
+  .circuit-current { display: none; }
   .prize-visual img, .is-revealed #projectorDigits .id-digit { transition: none; }
 }

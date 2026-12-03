@@ -76,8 +76,9 @@
         <div class="admin-grid">
           <button class="admin-menu-button" type="button" data-admin-dialog="adminEmployeeDialog" aria-haspopup="dialog" aria-controls="adminEmployeeDialog">Add employee</button>
           <button class="admin-menu-button" type="button" data-admin-dialog="adminActivityDialog" aria-haspopup="dialog" aria-controls="adminActivityDialog">Recent logins</button>
+          <button class="admin-menu-button" type="button" data-admin-dialog="adminBulkCheckinDialog" aria-haspopup="dialog" aria-controls="adminBulkCheckinDialog">Check in all employees</button>
           <button class="admin-menu-button admin-menu-danger" type="button" data-admin-dialog="adminAttendanceDialog" aria-haspopup="dialog" aria-controls="adminAttendanceDialog">Remove check-ins</button>
-          <button class="admin-menu-button admin-menu-danger" type="button" data-admin-dialog="adminDrawDialog" aria-haspopup="dialog" aria-controls="adminDrawDialog">Clear winners</button>
+          <button class="admin-menu-button admin-menu-danger" type="button" data-admin-dialog="adminDrawDialog" aria-haspopup="dialog" aria-controls="adminDrawDialog">Remove all winners</button>
         </div>
         <div id="adminDialogScrim" class="admin-dialog-scrim" hidden></div>
         <dialog id="adminEmployeeDialog" class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminEmployeeDialogTitle">
@@ -96,6 +97,14 @@
           <div class="admin-dialog-header"><h2 id="adminActivityDialogTitle" tabindex="-1">Recent logins</h2><button class="admin-dialog-close" type="button" data-admin-close aria-label="Close">&times;</button></div>
           <div id="adminActivity" aria-live="polite">Loading...</div>
         </dialog>
+        <dialog id="adminBulkCheckinDialog" class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminBulkCheckinDialogTitle" aria-describedby="adminBulkCheckinDescription">
+          <div class="admin-dialog-header"><h2 id="adminBulkCheckinDialogTitle" tabindex="-1">Check in all employees</h2><button class="admin-dialog-close" type="button" data-admin-close aria-label="Close">&times;</button></div>
+          <p id="adminBulkCheckinDescription" class="admin-dialog-count">Record check-ins for every remaining employee.</p>
+          <form id="adminBulkCheckinForm" class="admin-form">
+            <button id="adminBulkCheckinSubmit" class="button primary" type="submit">Check in all employees</button>
+          </form>
+          <p id="adminBulkCheckinMessage" class="form-message" role="status"></p>
+        </dialog>
         <dialog id="adminAttendanceDialog" class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminAttendanceDialogTitle">
           <div class="admin-dialog-header"><h2 id="adminAttendanceDialogTitle">Remove check-ins</h2><button class="admin-dialog-close" type="button" data-admin-close aria-label="Close">&times;</button></div>
           <form id="adminAttendanceForm" class="admin-form">
@@ -107,12 +116,12 @@
           <p id="adminAttendanceMessage" class="form-message" role="status"></p>
         </dialog>
         <dialog id="adminDrawDialog" class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminDrawDialogTitle">
-          <div class="admin-dialog-header"><h2 id="adminDrawDialogTitle">Clear winners</h2><button class="admin-dialog-close" type="button" data-admin-close aria-label="Close">&times;</button></div>
+          <div class="admin-dialog-header"><h2 id="adminDrawDialogTitle">Remove all winners</h2><button class="admin-dialog-close" type="button" data-admin-close aria-label="Close">&times;</button></div>
           <p class="admin-dialog-count"><strong id="adminDrawCount">&mdash;</strong> winners</p>
           <form id="adminDrawForm" class="admin-form">
             <label>Reason<input id="adminDrawReason" maxlength="500" required></label>
             <label>Type RESET DRAW to confirm<input id="adminDrawConfirm" autocomplete="off" required></label>
-            <button id="adminDrawSubmit" class="button danger" type="submit">Clear winners</button>
+            <button id="adminDrawSubmit" class="button danger" type="submit">Remove all winners</button>
           </form>
           <p id="adminDrawMessage" class="form-message" role="status"></p>
         </dialog>
@@ -174,7 +183,15 @@
           </div></dialog>
         </section>
         <details class="panel draw-history draw-participant"><summary>Add participant</summary><form id="addParticipantForm" class="participant-form"><div class="inline-form"><input id="participantEmployeeId" autocomplete="off" placeholder="Employee ID" required=""><button class="button dark" type="submit">Add</button></div><p id="participantMessage" class="form-message" role="status"></p></form></details>
-        <form id="projectorSettingsForm" class="panel projector-settings" hidden=""><div><h2>Screen settings</h2></div><label for="projectorTitle">Display title<input id="projectorTitle" maxlength="90" value="Lucky Draw"></label><label for="projectorTheme">Color theme<select id="projectorTheme"><option value="gold">Thai temple fair</option><option value="indigo">Midnight &amp; indigo</option><option value="emerald">Navy &amp; emerald</option></select></label><label class="check-row" for="projectorShowEmployeeId"><input id="projectorShowEmployeeId" type="checkbox" checked><span>Show employee ID</span></label><button class="button secondary" type="submit">Save settings</button><p id="projectorSettingsMessage" class="form-message" role="status"></p></form>
+        <form id="projectorSettingsForm" class="panel projector-settings" hidden="">
+          <div><h2>Screen settings</h2></div>
+          <label for="projectorTitle">Display title<input id="projectorTitle" maxlength="90" value="Lucky Draw"></label>
+          <label for="projectorTheme">Color theme<select id="projectorTheme"><option value="gold">Thai temple fair</option><option value="indigo">Midnight &amp; indigo</option><option value="emerald">Navy &amp; emerald</option></select></label>
+          <label for="projectorSpinSeconds">Reveal time (seconds)<input id="projectorSpinSeconds" type="number" min="3" max="30" step="1" placeholder="Default" aria-describedby="projectorSpinHint" disabled><span id="projectorSpinHint">3–30 seconds. Leave blank for default.</span></label>
+          <label class="check-row" for="projectorShowEmployeeId"><input id="projectorShowEmployeeId" type="checkbox" checked><span>Show employee ID</span></label>
+          <button id="saveProjectorSettings" class="button secondary" type="submit" disabled>Save settings</button>
+          <p id="projectorSettingsMessage" class="form-message" role="status"></p>
+        </form>
       </section>
     </main>
   </div>

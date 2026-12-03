@@ -78,18 +78,21 @@ test('projector preloads locally, waits for autoplay permission and mixes each d
   audio.reelTick({index:0, phase:'almost'});
   assert.equal(sources.at(-1), roll);
   assert.equal(roll.output.gain.automation.length, beforeStop);
-  for (let index = 0; index < 7; index++) {
-    audio.reelTick({index, phase:'stop'});
+  const order = [5, 2, 6, 0, 4, 1, 3];
+  order.forEach((index, stopIndex) => {
+    audio.reelTick({index, stopIndex, phase:'stop'});
     const stops = sources.filter(source => source.buffer === 'payout-award-ding.wav');
-    assert.equal(stops.length, index + 1);
+    assert.equal(stops.length, stopIndex + 1);
+    const expectedRate = 2 ** ((stopIndex + (stopIndex === 6 ? 3 : 0)) / 12);
+    assert.equal(stops.at(-1).playbackRate.value, expectedRate);
+    assert.equal(roll.playbackRate.value, stopIndex >= 5 ? 1.29 : 1);
     assert.ok(stops.at(-1).output.gain.value > 1, 'the stop click is amplified');
     assert.equal(stops.at(-1).output.output, gains[0], 'the click respects the effects slider');
     const [duck, recover] = roll.output.gain.automation.slice(-2);
     assert.ok(duck.value < .3, 'the spin briefly gets quieter when a digit stops');
     assert.equal(recover.value, 1);
     assert.ok(recover.time > duck.time && recover.time - duck.time < .25);
-  }
-  assert.equal(roll.playbackRate.value, 1.29);
+  });
   audio.finishDraw();
   assert.equal(roll.stopped, true);
   audio.celebrate();

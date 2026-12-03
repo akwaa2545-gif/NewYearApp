@@ -27,6 +27,7 @@ PROJECTOR_ASSETS = (
     'projector-audio.js',
     'projector-energy.js',
     'assets/ceremony-hall.webp',
+    'assets/ceremony-fireworks.mp4',
     'assets/ceremony-medal.svg',
     'assets/ceremony-podium.webp',
     'assets/overview-podium.webp',
@@ -46,6 +47,7 @@ ASSET_MIME_TYPES = {
     '.ttf': 'font/ttf',
     '.wav': 'audio/wav',
     '.mp3': 'audio/mpeg',
+    '.mp4': 'video/mp4',
     '.webp': 'image/webp',
 }
 

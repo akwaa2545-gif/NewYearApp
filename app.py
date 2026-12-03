@@ -68,6 +68,7 @@ DEFAULT_SETTINGS = {
     'projector_title': 'Lucky Draw',
     'projector_theme': 'gold',
     'projector_show_employee_id': True,
+    'projector_spin_seconds': None,
 }
 PROJECTOR_SPIN_SECONDS = 7.0
 PRIZE_SEQUENCE_PATTERNS = (
@@ -987,6 +988,40 @@ def scan_action(token, action, actor, wristband_reason=None, wristband_detail=''
         return employee_data(result), 'done'
 
 
+def checkin_all_employees(payload, actor):
+    if not isinstance(payload, dict) or payload:
+        raise ValueError('No options are required for this action.')
+    with db_connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            employee_ids = [row['id'] for row in db.execute('''
+                SELECT e.id FROM employees e WHERE e.checked_in_at IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM event_checkins c WHERE c.employee_id=e.id)
+                ORDER BY e.id
+            ''')]
+            count = len(employee_ids)
+            stamp, operator = now(), actor_name(actor)
+            # Batch parameters to stay below SQLite and SQL Server limits.
+            batch_size = 900
+            for start in range(0, count, batch_size):
+                batch = employee_ids[start:start + batch_size]
+                ids = ','.join('?' for _ in batch)
+                db.execute(f'''INSERT INTO event_checkins(employee_id,checked_in_at,staff_username,station)
+                    SELECT id,?,?,'admin_bulk' FROM employees WHERE id IN ({ids})''',
+                    (stamp, operator, *batch))
+                db.execute(f'UPDATE employees SET checked_in_at=? WHERE id IN ({ids})', (stamp, *batch))
+                db.execute(f'''INSERT INTO event_log(employee_id,action,actor,occurred_at)
+                    SELECT id,'checkin',?,? FROM employees WHERE id IN ({ids})''',
+                    (operator, stamp, *batch))
+            if count:
+                audit(db, actor, 'attendance.bulk_checked_in', 'attendance', details={'added': count})
+            db.commit()
+            return {'added': count}
+        except Exception:
+            db.rollback()
+            raise
+
+
 def mark_checked_in_wristband_lost(employee_id, actor):
     """Record a lost wristband after check-in without adding another check-in."""
     with db_connection() as db:
@@ -1187,15 +1222,18 @@ def set_projector_state(db, phase, actor, winner=None, prize=None, round_name=No
         winner_id = winner.get('winner_id')
         prize = winner.get('prize') or prize
         round_name = winner.get('round_name') or round_name
+        spin_seconds = get_setting('projector_spin_seconds', db=db)
         winner_json = json.dumps({
             'name': winner.get('name'),
             'employee_id': winner.get('employee_id'),
             'department': winner.get('department'),
             'prize': prize,
             'round_name': round_name,
+            'spin_duration_ms': spin_seconds * 1000 if spin_seconds is not None else None,
         }, ensure_ascii=False, separators=(',', ':'))
-        spin_started_at = stamp
-        reveal_at = (datetime.now(timezone.utc) + timedelta(seconds=PROJECTOR_SPIN_SECONDS)).isoformat(timespec='milliseconds')
+        started_at = datetime.now(timezone.utc)
+        spin_started_at = started_at.isoformat(timespec='milliseconds')
+        reveal_at = (started_at + timedelta(seconds=spin_seconds or PROJECTOR_SPIN_SECONDS)).isoformat(timespec='milliseconds')
     db.execute('''UPDATE lucky_draw_presentation SET sequence=sequence+1,phase=?,winner_id=?,
                   prize_name=?,round_name=?,winner_json=?,spin_started_at=?,reveal_at=?,
                   updated_at=?,updated_by=? WHERE singleton=1''',
@@ -1238,6 +1276,9 @@ def get_projector_state(db=None):
             selected_winner = None
     if not isinstance(selected_winner, dict):
         selected_winner = None
+    timing = {}
+    if selected_winner is not None and 'spin_duration_ms' in selected_winner:
+        timing['spin_duration_ms'] = selected_winner.pop('spin_duration_ms')
     show_employee_id = bool(get_setting('projector_show_employee_id', True, db))
     draw_employee_id = (selected_winner.get('employee_id') if selected_winner and show_employee_id
                         and phase in ('spinning', 'winner_selected') else None)
@@ -1276,6 +1317,7 @@ def get_projector_state(db=None):
         'round_name': result.get('round_name'), 'winner': winner,
         'draw_employee_id': draw_employee_id,
         'spin_started_at': result.get('spin_started_at'), 'reveal_at': result.get('reveal_at'),
+        **timing,
         'updated_at': result.get('updated_at'), 'eligible': eligible,
         'event_name': get_setting('event_name', 'Company Party', db),
         'title': get_setting('projector_title', 'Lucky Draw', db),
@@ -2640,7 +2682,7 @@ def update_user(payload, actor):
 
 def update_settings(payload, actor):
     allowed = {'event_name', 'require_verification_for_draw', 'allow_multiple_wins', 'accent_color',
-               'projector_title', 'projector_theme', 'projector_show_employee_id'}
+               'projector_title', 'projector_theme', 'projector_show_employee_id', 'projector_spin_seconds'}
     if not isinstance(payload, dict) or not set(payload).intersection(allowed):
         raise ValueError('No supported settings were provided.')
     values = {}
@@ -2662,6 +2704,9 @@ def update_settings(payload, actor):
             value = str(value or '').strip().lower()
             if value not in ('gold', 'indigo', 'emerald'):
                 raise ValueError('Projector theme must be gold, indigo, or emerald.')
+        elif key == 'projector_spin_seconds':
+            if value is not None and (type(value) is not int or not 3 <= value <= 30):
+                raise ValueError('Reveal duration must be a whole number from 3 to 30 seconds.')
         elif key == 'accent_color':
             value = str(value or '').strip()
             if not re.fullmatch(r'#[0-9A-Fa-f]{6}', value):
@@ -3086,7 +3131,8 @@ class PartyHandler(BaseHTTPRequestHandler):
                                     'assets/thai-temple-fair-background.png', 'assets/hometown-festival-background.png',
                                     'assets/childhood-hometown-background.png',
                                     'assets/tokin-logo.png', 'assets/tokin-2070-stage-background.png',
-                                    'assets/ceremony-hall.webp', 'assets/ceremony-medal.svg',
+                                    'assets/ceremony-hall.webp', 'assets/ceremony-fireworks.mp4',
+                                    'assets/ceremony-medal.svg',
                                     'assets/ceremony-podium.webp', 'assets/overview-podium.webp',
                                     'assets/tokin-projector-logo.png', 'assets/prize-rank-ribbon.png',
                                     'assets/md-best-prize-medal.png',
@@ -3425,6 +3471,7 @@ class PartyHandler(BaseHTTPRequestHandler):
             '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
             '.wav': 'audio/wav',
             '.mp3': 'audio/mpeg',
+            '.mp4': 'video/mp4',
         }.get(filename.suffix, 'text/javascript; charset=utf-8')
         return self.send_bytes(raw, content_type)
 
@@ -3755,6 +3802,10 @@ class PartyHandler(BaseHTTPRequestHandler):
                 user = self.authorize(admin=True, modify=True)
                 if not user: return
                 return self.respond(add_employee(self.read_json(), user), 201)
+            if path == '/api/admin/attendance/checkin-all':
+                user = self.authorize(admin=True, modify=True)
+                if not user: return
+                return self.respond(checkin_all_employees(self.read_json(), user))
             if path == '/api/admin/attendance/remove':
                 user = self.authorize(admin=True, modify=True)
                 if not user: return

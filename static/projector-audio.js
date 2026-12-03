@@ -147,13 +147,13 @@ window.EventDeskProjectorAudio = (() => {
       sync();
     }
 
-    function reelTick({index, phase}) {
+    function reelTick({index, stopIndex = index, phase}) {
       if (phase !== 'stop' || (mode !== 'drawing' && mode !== 'final')) return;
-      if (index === 5) {
+      if (stopIndex === 5) {
         mode = 'final';
         if (roll) ramp(roll.playbackRate, 1.29, .42);
       }
-      const chime = play('lock', lockGain, {rate:2 ** ((index + (index === 6 ? 3 : 0)) / 12)});
+      const chime = play('lock', lockGain, {rate:2 ** ((stopIndex + (stopIndex === 6 ? 3 : 0)) / 12)});
       if (chime) {
         const now = context.currentTime;
         rollGain.gain.cancelScheduledValues(now);

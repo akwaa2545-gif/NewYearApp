@@ -16,7 +16,8 @@ ADMIN = frozenset('/api/' + path for path in (
     'draw/participants', 'rewards/draft', 'rewards/draft/delete', 'rewards/publish', 'rewards/reorder',
     'draw', 'projector/state', 'projector/prize-image', 'winners/reroll', 'winners/remove',
     'wristbands/generate', 'wristbands/action', 'prizes', 'settings', 'users', 'users/update',
-    'admin/employees', 'admin/attendance/remove', 'admin/draw-history/remove', 'winners/history/clear',
+    'admin/employees', 'admin/attendance/checkin-all', 'admin/attendance/remove',
+    'admin/draw-history/remove', 'winners/history/clear',
     'import/inspect', 'import/preview', 'import/commit', 'import'))
 AUTHENTICATED = frozenset(('/api/logout', '/api/lookup'))
 

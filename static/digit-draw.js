@@ -29,15 +29,30 @@ window.EventDeskDigitDraw = (() => {
     return (t - accel / 2) / area;
   }
 
+  function revealOrder() {
+    const order = [0, 2, 3, 4, 5];
+    for (let index = order.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [order[index], order[other]] = [order[other], order[index]];
+    }
+    // Insert the reserved edge reels away from their partners.
+    for (const [anchor, partner] of [[0, 1], [WIDTH - 2, WIDTH - 1]]) {
+      const adjacent = order.indexOf(anchor);
+      const slot = Math.floor(Math.random() * (order.length - 1));
+      order.splice(slot < adjacent ? slot : slot + 2, 0, partner);
+    }
+    return order;
+  }
+
   function planWheels(id) {
     let previousStop = 0;
-    return Array.from(id, (digit, index) => {
-      const value = Number(digit);
-      const decelerationMs = index === 0 ? config.firstDecelerationMs
-        : index === WIDTH - 1 ? config.finalDecelerationMs : config.decelerationMs;
+    return revealOrder().map((index, stopIndex) => {
+      const value = Number(id[index]);
+      const decelerationMs = stopIndex === 0 ? config.firstDecelerationMs
+        : stopIndex === WIDTH - 1 ? config.finalDecelerationMs : config.decelerationMs;
       let duration = config.firstStopMs;
       let target = ROWS_PER_TURN * config.firstRotations + value;
-      if (index > 0) {
+      if (stopIndex > 0) {
         // Cruise for at least one turn after the previous lock. Choose the first
         // matching row that leaves room for a full brake at the same entry speed.
         const earliestBrake = previousStop + ROWS_PER_TURN * config.cruiseRowMs;
@@ -48,7 +63,7 @@ window.EventDeskDigitDraw = (() => {
         duration = target * config.cruiseRowMs + (config.accelerationMs + decelerationMs) / 2;
       }
       previousStop = duration;
-      return {duration, target, lastTick:0, acceleration:config.accelerationMs / duration,
+      return {index, duration, target, lastTick:0, acceleration:config.accelerationMs / duration,
         deceleration:decelerationMs / duration};
     });
   }
@@ -64,10 +79,16 @@ window.EventDeskDigitDraw = (() => {
       viewport.setAttribute('aria-hidden', 'true');
       const strip = document.createElement('span');
       strip.className = 'digit-strip';
-      // Repeat the edge digits so both sides of a wrap display identical rows.
-      for (let i = -1; i <= ROWS_PER_TURN + 1; i++) {
+      strip.append(document.createElement('span'));
+      const placeholder = document.createElement('span');
+      placeholder.className = 'digit-placeholder';
+      placeholder.textContent = '?';
+      strip.append(placeholder);
+      // The first turn rolls in below the placeholder. Subsequent turns wrap
+      // between matching numeric rows with matching neighbours.
+      for (let i = 0; i <= 2 * ROWS_PER_TURN + 1; i++) {
         const row = document.createElement('span');
-        row.textContent = String((i + ROWS_PER_TURN) % ROWS_PER_TURN);
+        row.textContent = String(i % ROWS_PER_TURN);
         strip.append(row);
       }
       viewport.append(strip);
@@ -75,18 +96,21 @@ window.EventDeskDigitDraw = (() => {
       return {cell, strip};
     });
     host.replaceChildren(...reels.map(reel => reel.cell));
-    let frame = null, activeId = null;
+    let frame = null, activeId = null, highlightedCell = null;
     function position(reel, rows) {
-      reel.strip.style.transform = 'translateY(' + (-100 * (rows % ROWS_PER_TURN + 1)) + '%)';
+      const visibleRow = rows < ROWS_PER_TURN ? rows : ROWS_PER_TURN + rows % ROWS_PER_TURN;
+      reel.strip.style.transform = 'translateY(' + (-100 * (visibleRow + 2)) + '%)';
     }
     function settle(id) {
       if (frame !== null) cancelAnimationFrame(frame);
       frame = null;
       activeId = id;
+      highlightedCell?.classList.remove('is-just-locked');
+      highlightedCell = null;
       host.classList.remove('is-rolling', 'is-pending');
       host.setAttribute('aria-label', id ? 'Employee ID ' + id : 'Seven-digit employee ID');
       reels.forEach((reel, index) => {
-        position(reel, id ? Number(id[index]) : 0);
+        position(reel, id ? ROWS_PER_TURN + Number(id[index]) : -1);
         reel.cell.classList.remove('is-active');
         reel.cell.classList.toggle('is-locked', Boolean(id));
       });
@@ -94,13 +118,14 @@ window.EventDeskDigitDraw = (() => {
     function reset() { settle(null); }
     function show(value) {
       const id = normalize(value);
-      settle(id);
+      // A winner render can follow the final stop in the same frame.
+      if (!id || id !== activeId || frame !== null) settle(id);
       return Boolean(id);
     }
     function pending() {
       if (!activeId) host.classList.add('is-pending');
     }
-    function play(value, onComplete = () => {}) {
+    function play(value, onComplete = () => {}, durationMs) {
       const id = normalize(value);
       if (!id) return false;
       if (activeId === id) return true;
@@ -109,7 +134,7 @@ window.EventDeskDigitDraw = (() => {
       activeId = id;
       if (options.reducedMotion) {
         options.onStep?.({index:WIDTH - 1, digit:Number(id[WIDTH - 1]), duration:0});
-        show(id);
+        settle(id);
         onComplete();
         return true;
       }
@@ -117,40 +142,56 @@ window.EventDeskDigitDraw = (() => {
       host.classList.add('is-rolling');
       const startedAt = performance.now();
       const wheels = planWheels(id);
+      const finalStop = wheels[WIDTH - 1].duration;
+      const speed = durationMs > 0 ? finalStop / durationMs : 1;
       reels.forEach(reel => reel.cell.classList.add('is-active'));
       let locked = 0;
       let presented = -1;
       function update(now) {
-        const elapsed = Math.max(0, now - startedAt);
+        const elapsed = durationMs > 0 && now - startedAt >= durationMs
+          ? finalStop : Math.max(0, now - startedAt) * speed;
+        // Ease the extra placeholder row out during the existing acceleration.
+        const entry = Math.min(1, elapsed / config.accelerationMs);
+        const placeholderOffset = entry * entry * (3 - 2 * entry) - 1;
         const lead = locked;
-        for (let index = lead; index < WIDTH; index++) {
-          const reel = reels[index], wheel = wheels[index];
+        for (let stopIndex = lead; stopIndex < WIDTH; stopIndex++) {
+          const wheel = wheels[stopIndex], {index} = wheel;
+          const reel = reels[index];
           if (elapsed >= wheel.duration) {
             position(reel, wheel.target);
             reel.cell.classList.remove('is-active');
             reel.cell.classList.add('is-locked');
             locked++;
-            if (elapsed - wheel.duration < 100) options.onTick?.({index, phase:'stop', progress:1});
+            if ((elapsed - wheel.duration) / speed < 100) options.onTick?.({index, stopIndex, phase:'stop', progress:1});
             continue;
           }
           const progress = elapsed / wheel.duration;
-          const rows = wheel.target * distance(progress, wheel.acceleration, wheel.deceleration);
+          const rows = wheel.target * distance(progress, wheel.acceleration, wheel.deceleration) + placeholderOffset;
           position(reel, rows);
           const row = Math.floor(rows);
           // Keep one audible tick stream while all of the remaining wheels move.
-          if (index === lead && row > wheel.lastTick) {
-            options.onTick?.({index, phase:row === wheel.target - 1 ? 'almost' : 'spin', progress});
+          if (stopIndex === lead && row > wheel.lastTick) {
+            options.onTick?.({index, stopIndex, phase:row === wheel.target - 1 ? 'almost' : 'spin', progress});
           }
           wheel.lastTick = row;
+        }
+        if (locked !== lead) {
+          highlightedCell?.classList.remove('is-just-locked');
+          highlightedCell = reels[wheels[locked - 1].index].cell;
+          highlightedCell.classList.add('is-just-locked');
         }
         if (locked < WIDTH) {
           if (presented !== locked) {
             presented = locked;
-            options.onStep?.({index:locked, digit:Number(id[locked]), duration:wheels[locked].duration - elapsed});
+            const {index, duration} = wheels[locked];
+            options.onStep?.({index, digit:Number(id[index]), duration:(duration - elapsed) / speed});
           }
           frame = requestAnimationFrame(update);
         } else {
-          if (presented !== WIDTH - 1) options.onStep?.({index:WIDTH - 1, digit:Number(id[WIDTH - 1]), duration:0});
+          if (presented !== WIDTH - 1) {
+            const {index} = wheels[WIDTH - 1];
+            options.onStep?.({index, digit:Number(id[index]), duration:0});
+          }
           frame = null;
           host.classList.remove('is-rolling');
           host.setAttribute('aria-label', 'Employee ID ' + id);

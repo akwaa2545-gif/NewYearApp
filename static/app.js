@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const state = {csrf:null, profile:null, view:'home', workspaces:{}, drawing:false, winnerHistorySaving:false, rewardReordering:false, rewardDragId:null, selectedPrizeId:null, prizeImageUploading:false, keyBuffer:'', keyAt:0, adminChecked:null, adminDrawCount:null, adminLoading:false, adminRefreshPending:false, adminEmployeeOperation:null, adminAttendanceOperation:null, adminDrawOperation:null, adminDialog:null, attendancePage:1, attendanceRequestId:0, wristbandPerson:null, wristbandRequestId:0, wristbandLoading:false, wristbandSaving:false, wristbandOperation:null};
+const state = {csrf:null, profile:null, view:'home', workspaces:{}, drawing:false, winnerHistorySaving:false, rewardReordering:false, rewardDragId:null, selectedPrizeId:null, prizeImageUploading:false, keyBuffer:'', keyAt:0, adminChecked:null, adminDrawCount:null, adminLoading:false, adminRefreshPending:false, adminEmployeeOperation:null, adminBulkCheckinOperation:null, adminAttendanceOperation:null, adminDrawOperation:null, adminDialog:null, attendancePage:1, attendanceRequestId:0, wristbandPerson:null, wristbandRequestId:0, wristbandLoading:false, wristbandSaving:false, wristbandOperation:null};
 let appActivity = null, appPollTimer = null, appRefreshInFlight = false;
 let projectorPollTimer = null, projectorRefreshInFlight = false;
 let staffProjectorState = null;
@@ -106,6 +106,8 @@ function renderStorageStatus(status) {
 
 window.EventDeskStorage?.subscribe(renderStorageStatus);
 
+const bulkCheckinPath = '/api/admin/attendance/checkin-all';
+
 async function api(path, options={}) {
   const method = options.method || 'GET';
   const headers = {...(options.headers || {})};
@@ -160,6 +162,9 @@ async function api(path, options={}) {
     payload = type.includes('json') ? await response.json() : await response.text();
     if (rewardReorder && response.ok && JSON.stringify(payload?.ids) !== JSON.stringify(options.data?.ids)) {
       throw new Error('Invalid reward order reply');
+    }
+    if (mutation && path === bulkCheckinPath && response.ok && (!Number.isSafeInteger(payload?.added) || payload.added < 0)) {
+      throw new Error('Invalid bulk check-in reply');
     }
   } catch (_) {
     uncertain();
@@ -233,7 +238,11 @@ function showApp(profile, destination) {
   goView(destination || requestedView || (profile.role === 'admin' ? 'admin' : 'home'));
   const projectorSettings = $('projectorSettingsForm');
   projectorSettings.hidden = profile.role !== 'admin';
-  if (profile.role === 'admin') loadProjectorSettings().catch(() => {});
+  if (profile.role === 'admin') loadProjectorSettings().catch(() => {
+    const message = $('projectorSettingsMessage');
+    message.className = 'form-message error';
+    message.textContent = 'Refresh the page to load screen settings.';
+  });
   refreshStats().catch(error => toast(error.message, 'error'));
 }
 
@@ -364,6 +373,7 @@ function adminMessage(id, message, type='') {
 const adminDialogFields = {
   adminEmployeeDialog:['adminAddEmployeeId', 'adminEmployeeOperation'],
   adminActivityDialog:[null, null],
+  adminBulkCheckinDialog:['adminBulkCheckinDialogTitle', 'adminBulkCheckinOperation'],
   adminAttendanceDialog:['adminAttendanceScope', 'adminAttendanceOperation'],
   adminDrawDialog:['adminDrawReason', 'adminDrawOperation'],
 };
@@ -423,6 +433,7 @@ function openAdminDialog(id, opener=document.activeElement) {
   if (state.adminDialog && !closeAdminDialog(false, false)) return false;
   const dialog = $(id); if (!dialog) return false;
   if (id === 'adminDrawDialog') $('adminDrawConfirm').value = '';
+  if (id === 'adminBulkCheckinDialog') adminMessage('adminBulkCheckinMessage', '');
   const current = {dialog, opener}; state.adminDialog = current;
   dialog.setAttribute('aria-modal', 'true');
   if (dialog.showModal) dialog.showModal();
@@ -484,6 +495,10 @@ function initializeAdminDialogs() {
 function resetAdminDialogs() {
   closeAdminDialog(true, false);
   resetAdminEmployeePending();
+  if (state.adminBulkCheckinOperation) {
+    state.adminBulkCheckinOperation = null;
+    setAdminBulkCheckinBusy(false);
+  }
   for (const kind of ['attendance', 'draw']) {
     const key = kind === 'attendance' ? 'adminAttendanceOperation' : 'adminDrawOperation';
     if (!state[key]) continue;
@@ -615,6 +630,40 @@ async function addAdminEmployee(event) {
   }
 }
 
+function setAdminBulkCheckinBusy(pending) {
+  const button = $('adminBulkCheckinSubmit');
+  button.setAttribute('aria-disabled', String(pending));
+  button.textContent = pending ? 'Checking in...' : 'Check in all employees';
+  setAdminDialogBusy('adminBulkCheckinDialog', pending);
+}
+
+async function checkinAllAdminEmployees(event) {
+  event.preventDefault();
+  if (state.profile?.role !== 'admin' || state.view !== 'admin' || state.adminBulkCheckinOperation) return;
+  const profile = state.profile, csrf = state.csrf, operation = {};
+  const current = () => state.adminBulkCheckinOperation === operation && state.profile === profile && state.csrf === csrf;
+  const messageId = 'adminBulkCheckinMessage';
+  state.adminBulkCheckinOperation = operation;
+  setAdminBulkCheckinBusy(true);
+  adminMessage(messageId, 'Checking in...');
+  try {
+    const {added} = await api(bulkCheckinPath, {method:'POST', data:{}});
+    if (!current()) return;
+    const message = added ? added + (added === 1 ? ' employee checked in.' : ' employees checked in.')
+      : 'Everyone is already checked in.';
+    adminMessage(messageId, message, 'success');
+    refreshAdmin().catch(() => {});
+    refreshStats().catch(() => {});
+  } catch (error) {
+    if (current()) adminMessage(messageId, error.message, 'error');
+  } finally {
+    if (state.adminBulkCheckinOperation === operation) {
+      state.adminBulkCheckinOperation = null;
+      setAdminBulkCheckinBusy(false);
+    }
+  }
+}
+
 async function removeAdminAttendance(event) {
   return removeAdminRecords(event, 'attendance');
 }
@@ -636,7 +685,7 @@ function setAdminRemovalBusy(kind, pending) {
   const button = $(prefix + 'Submit');
   button.disabled = false; button.setAttribute('aria-disabled', String(pending));
   button.textContent = pending ? 'Removing...' : attendance ?
-    ($('adminAttendanceScope').value === 'all' ? 'Remove all check-ins' : 'Remove check-in') : 'Clear winners';
+    ($('adminAttendanceScope').value === 'all' ? 'Remove all check-ins' : 'Remove check-in') : 'Remove all winners';
   setAdminDialogBusy(attendance ? 'adminAttendanceDialog' : 'adminDrawDialog', pending);
 }
 
@@ -659,7 +708,7 @@ async function removeAdminRecords(event, kind) {
   const current = () => state[key] === operation && state.profile === profile;
   state[key] = operation; setAdminRemovalBusy(kind, true); adminMessage(messageId, 'Removing...');
   try {
-    const result = await api(attendance ? '/api/admin/attendance/remove' : '/api/admin/draw-history/remove', {method:'POST', data});
+    const result = await api(attendance ? '/api/admin/attendance/remove' : '/api/winners/history/clear', {method:'POST', data});
     if (!current()) return;
     form.reset();
     if (attendance) updateAttendanceScope();
@@ -1951,27 +2000,38 @@ function openProjectorWindow() {
 }
 
 async function loadProjectorSettings() {
+  const duration = $('projectorSpinSeconds'), button = $('saveProjectorSettings');
+  duration.disabled = button.disabled = true;
   const settings = await api('/api/settings');
   $('projectorTitle').value = settings.projector_title || 'Lucky Draw';
   $('projectorTheme').value = settings.projector_theme || 'gold';
+  duration.value = settings.projector_spin_seconds ?? '';
   $('projectorShowEmployeeId').checked = settings.projector_show_employee_id !== false;
+  duration.disabled = button.disabled = false;
 }
 
 async function saveProjectorSettings(event) {
   event.preventDefault();
+  const button = $('saveProjectorSettings');
+  if (button.disabled) return;
+  const seconds = $('projectorSpinSeconds').value;
+  const duration = seconds === '' ? null : Number(seconds);
   const message = $('projectorSettingsMessage');
+  button.disabled = true;
   message.className = 'form-message'; message.textContent = 'Saving…';
   try {
-    await api('/api/settings', {method:'POST', data:{
+    const saved = await api('/api/settings', {method:'POST', data:{
       projector_title:$('projectorTitle').value.trim(),
       projector_theme:$('projectorTheme').value,
+      projector_spin_seconds:duration,
       projector_show_employee_id:$('projectorShowEmployeeId').checked
     }});
+    if (saved.projector_spin_seconds !== duration) throw new Error('Reveal time could not be saved. Refresh and try again.');
     message.className = 'form-message success'; message.textContent = 'Settings saved.';
     toast('Settings saved.', 'success');
   } catch (error) {
     message.className = 'form-message error'; message.textContent = error.message;
-  }
+  } finally { button.disabled = false; }
 }
 
 function captureScanner(event) {
@@ -2050,6 +2110,7 @@ async function initialize() {
     if (!state.wristbandSaving) resetWristbandSupport(false);
   });
   $('adminAttendanceScope').addEventListener('change', updateAttendanceScope);
+  $('adminBulkCheckinForm').addEventListener('submit', checkinAllAdminEmployees);
   $('adminAttendanceForm').addEventListener('submit', removeAdminAttendance);
   $('adminAddEmployeeForm').addEventListener('submit', addAdminEmployee);
   $('adminAddEmployeePosition').addEventListener('input', updateAdminEmployeeDraw);

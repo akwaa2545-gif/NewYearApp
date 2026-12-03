@@ -17,6 +17,8 @@
 <body data-theme="gold">
   <main id="presentation" class="presentation" aria-label="Lucky draw projector">
     <img class="scene-art" src="/static/assets/ceremony-hall.webp" width="1672" height="941" fetchpriority="high" alt="">
+    <!-- Fireworks by Telar Clips, licensed for event use. https://clips.telarlabs.net/clip/gold-fireworks-black-overlay-loop/ -->
+    <video id="projectorFireworksVideo" class="scene-art projector-fireworks-video" muted loop playsinline preload="none" aria-hidden="true"></video>
     <svg class="hall-lights" viewBox="0 0 1672 941" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
       <defs>
         <radialGradient id="hall-bloom">
@@ -28,6 +30,42 @@
           <circle r="12" fill="currentColor" mask="url(#hall-soft-edge)"/>
           <path d="M0-9Q.9-1.2 7 0Q1.1.7 0 9Q-.8 1.1-7 0Q-1.1-.8 0-9Z" fill="#fff6dd"/>
         </g>
+        <linearGradient id="hall-wave-fill" gradientUnits="userSpaceOnUse" x1="-80" y1="144" x2="572" y2="424">
+          <stop stop-color="#244bf6" stop-opacity=".1"/>
+          <stop offset=".27" stop-color="#188dff" stop-opacity=".68"/>
+          <stop offset=".52" stop-color="#43d8ff" stop-opacity=".48"/>
+          <stop offset=".8" stop-color="#2468fa" stop-opacity=".21"/>
+          <stop offset="1" stop-color="#2468fa" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="hall-wave-edge" gradientUnits="userSpaceOnUse" x1="-44" y1="171" x2="568" y2="423">
+          <stop stop-color="#537fff" stop-opacity=".25"/>
+          <stop offset=".32" stop-color="#91f4ff" stop-opacity=".9"/>
+          <stop offset=".64" stop-color="#4db7ff" stop-opacity=".6"/>
+          <stop offset="1" stop-color="#537fff" stop-opacity="0"/>
+        </linearGradient>
+        <g id="hall-wave-crest">
+          <path d="M-104 124C32 99 110 153 209 242S432 378 571 423C432 399 300 365 178 270S26 199-104 204Z" fill="url(#hall-wave-fill)"/>
+          <path d="M-99 195C26 180 103 203 178 270S429 399 571 423" fill="none" stroke="url(#hall-wave-edge)" stroke-width="9" opacity=".2"/>
+          <path d="M-99 195C26 180 103 203 178 270S429 399 571 423" fill="none" stroke="url(#hall-wave-edge)" stroke-width="2.3"/>
+        </g>
+        <g id="hall-wave-echo">
+          <path d="M-108 203C0 166 91 205 173 276S378 399 541 442C391 423 253 383 160 301S18 235-108 247Z" fill="url(#hall-wave-fill)"/>
+          <path d="M-108 234C4 211 82 235 160 301S391 423 541 442" fill="none" stroke="url(#hall-wave-edge)" stroke-width="1.7"/>
+        </g>
+        <g id="hall-wave-pair">
+          <use href="#hall-wave-echo" opacity=".65"/>
+          <use href="#hall-wave-crest"/>
+        </g>
+        <linearGradient id="hall-wave-feather">
+          <stop offset=".74" stop-color="white"/>
+          <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </linearGradient>
+        <mask id="hall-wave-left" maskUnits="userSpaceOnUse" x="-110" y="72" width="710" height="420">
+          <rect class="hall-wave-wipe" x="-716" y="72" width="712" height="420" fill="url(#hall-wave-feather)"/>
+        </mask>
+        <mask id="hall-wave-right" maskUnits="userSpaceOnUse" x="-110" y="72" width="710" height="420">
+          <rect class="hall-wave-wipe" x="-716" y="72" width="712" height="420" fill="url(#hall-wave-feather)" style="--wave-delay:-6s"/>
+        </mask>
         <g id="hall-dust" fill="currentColor">
           <circle r="1.6"/><circle cx="12" cy="-8" r=".9"/><circle cx="-8" cy="9" r="1.1"/>
         </g>
@@ -52,6 +90,14 @@
         <g transform="translate(1672) scale(-1 1)" style="--sweep-delay:-6s">
           <use class="hall-streak" href="#hall-ribbon-shine" stroke="#e2b4ff"/>
           <use class="hall-streak hall-rim" href="#hall-rim-shine" stroke="#ffe4a4"/>
+        </g>
+      </g>
+      <g class="hall-wave-curtains">
+        <use class="hall-wave" href="#hall-wave-pair"/>
+        <use class="hall-wave-glow" href="#hall-wave-pair" mask="url(#hall-wave-left)"/>
+        <g transform="translate(1672) scale(-1 1)">
+          <use class="hall-wave" href="#hall-wave-pair"/>
+          <use class="hall-wave-glow" href="#hall-wave-pair" mask="url(#hall-wave-right)" style="--wave-delay:-6s"/>
         </g>
       </g>
       <g class="hall-twinkles">
@@ -251,13 +297,14 @@
           <use href="#reel-wings" class="circuit-current"/>
         </svg>
         <p class="id-draw-label">EMPLOYEE ID</p>
+        <p id="projectorLatestWinner" class="draw-latest-winner" hidden></p>
         <div id="slotCabinet" class="slot-cabinet">
           <div class="slot-reel-bed">
             <div id="projectorDigits" class="employee-id-draw" role="img" aria-label="Seven-digit employee ID"></div>
           </div>
+          <div id="energyParticles" class="energy-particles" aria-hidden="true"></div>
           <span class="slot-lever" aria-hidden="true"><span id="slotLeverArm" class="slot-lever-arm"></span></span>
         </div>
-        <div id="energyParticles" class="energy-particles" aria-hidden="true"></div>
         <div class="winner-info">
           <div class="winner-details">
             <span class="winner-heading">Congratulations</span>
@@ -269,7 +316,7 @@
       </div>
       <div class="stage-status"><strong id="phaseTitle">Ready</strong><span id="phaseDetail"></span></div>
       <div id="energyControls" class="energy-controls" hidden>
-        <p class="energy-readout" role="status"><span id="energyMessage"></span><span id="eligibleCount"></span></p>
+        <p id="energyMessage" class="energy-readout" role="status"></p>
         <button id="confirmProjectorDraw" class="energy-button" type="button" aria-keyshortcuts="Space">Hold to charge</button>
       </div>
     </section>

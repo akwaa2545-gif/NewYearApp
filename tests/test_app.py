@@ -1,6 +1,7 @@
 """Run: python -m unittest discover -s tests -v"""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from datetime import datetime
 import base64
 import io
 import json
@@ -62,6 +63,50 @@ class BusinessRulesTests(unittest.TestCase):
     def tearDown(self):
         app.DB_PATH = self.original
         cleanup_test_directory(self.temp)
+
+    def test_bulk_checkin_preserves_existing_attendance_and_eligibility_rules(self):
+        app.import_employees([(f'BULK00{index}', 'Employee', 'Test') for index in range(1, 6)], 'test')
+        with app.db_connection() as db:
+            rows = db.execute('SELECT * FROM employees ORDER BY id').fetchall()
+            legacy_time = '2026-01-01T10:00:00+00:00'
+            db.execute('UPDATE employees SET checked_in_at=? WHERE id=?', (legacy_time, rows[1]['id']))
+            db.execute('INSERT INTO event_checkins(employee_id,checked_in_at,staff_username) VALUES(?,?,?)',
+                       (rows[2]['id'], legacy_time, 'old-station'))
+            app.set_setting(db, 'lucky_participants_configured', True, 'test')
+            db.execute('INSERT INTO lucky_draw_participants(employee_id,added_at) VALUES(?,?)',
+                       (rows[3]['id'], legacy_time))
+        app.scan_action(rows[0]['qr_token'], 'checkin', 'old-station', 'lost')
+        app.scan_action(rows[0]['qr_token'], 'verify', 'old-station')
+        with app.db_connection() as db:
+            before = [dict(row) for row in db.execute('SELECT * FROM event_checkins ORDER BY id')]
+        self.assertEqual(app.checkin_all_employees({}, 'admin'), {'added': 2})
+        self.assertEqual(app.checkin_all_employees({}, 'admin'), {'added': 0})
+        self.assertEqual(app.get_stats()['eligible'], 1)
+        with app.db_connection() as db:
+            after = [dict(row) for row in db.execute('SELECT * FROM event_checkins ORDER BY id')]
+            self.assertEqual(after[:2], before)
+            self.assertEqual(len(after), 4)
+            self.assertEqual(after[-1]['station'], 'admin_bulk')
+            self.assertIsNone(after[-1]['wristband_id'])
+            self.assertEqual(db.execute('SELECT checked_in_at FROM employees WHERE id=?',
+                                        (rows[1]['id'],)).fetchone()[0], legacy_time)
+            self.assertIsNone(db.execute('SELECT checked_in_at FROM employees WHERE id=?',
+                                         (rows[2]['id'],)).fetchone()[0])
+            self.assertEqual(db.execute('SELECT reason FROM checkin_wristband_exceptions').fetchone()[0], 'lost')
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM identity_verification_history').fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM event_log WHERE action='checkin' AND actor='admin'").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM audit_logs WHERE action='attendance.bulk_checked_in'").fetchone()[0], 1)
+
+    def test_bulk_checkin_is_atomic_if_activity_recording_fails(self):
+        app.import_employees([('BULK1', 'One', 'Test'), ('BULK2', 'Two', 'Test')], 'test')
+        with app.db_connection() as db:
+            db.execute("CREATE TRIGGER reject_activity BEFORE INSERT ON event_log "
+                       "BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            app.checkin_all_employees({}, 'admin')
+        with app.db_connection() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM event_checkins').fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT COUNT(checked_in_at) FROM employees').fetchone()[0], 0)
 
     def test_attendance_removal_requires_confirmation_and_preserves_history(self):
         app.import_employees([('E901', 'Test One', 'IT'), ('E902', 'Test Two', 'IT')], 'test')
@@ -187,6 +232,56 @@ class BusinessRulesTests(unittest.TestCase):
             db.execute("UPDATE lucky_draw_presentation SET reveal_at='2000-01-01T00:00:00+00:00'")
         self.assertEqual([w['name'] for w in app.get_projector_state()['prizes'][0]['winners']], [first['name'], second['name']])
         self.assertEqual(app.draw_configured_prize(prize['id'], 'staff')[1], 'prize_exhausted')
+
+    def test_projector_reveal_duration_applies_to_new_draws(self):
+        app.import_employees([('TIMING01', 'Draw Test', 'Events')], 'test')
+        with app.db_connection() as db:
+            token = db.execute('SELECT qr_token FROM employees').fetchone()[0]
+        app.scan_action(token, 'checkin', 'test')
+        prize = app.save_prize({'name': 'Timing Prize', 'quantity': 4}, 'admin')
+        app.update_settings({'allow_multiple_wins': True}, 'admin')
+
+        def draw_duration():
+            state = app.get_projector_state()
+            seconds = (datetime.fromisoformat(state['reveal_at']) -
+                       datetime.fromisoformat(state['spin_started_at'])).total_seconds()
+            return seconds, state['spin_duration_ms']
+
+        self.assertNotIn('spin_duration_ms', app.get_projector_state())
+        self.assertEqual(app.draw_configured_prize(prize['id'], 'admin')[1], 'drawn')
+        self.assertEqual(draw_duration(), (app.PROJECTOR_SPIN_SECONDS, None))
+        app.update_settings({'projector_spin_seconds': 3}, 'admin')
+        self.assertEqual(draw_duration(), (app.PROJECTOR_SPIN_SECONDS, None))
+        self.assertEqual(app.draw_configured_prize(prize['id'], 'admin')[1], 'drawn')
+        self.assertEqual(draw_duration(), (3, 3000))
+        app.update_settings({'projector_spin_seconds': 7}, 'admin')
+        self.assertEqual(draw_duration(), (3, 3000))
+        self.assertEqual(app.draw_configured_prize(prize['id'], 'admin')[1], 'drawn')
+        self.assertEqual(draw_duration(), (7, 7000))
+        app.update_settings({'projector_spin_seconds': None}, 'admin')
+        self.assertEqual(draw_duration(), (7, 7000))
+        self.assertEqual(app.draw_configured_prize(prize['id'], 'admin')[1], 'drawn')
+        self.assertEqual(draw_duration(), (app.PROJECTOR_SPIN_SECONDS, None))
+
+    def test_projector_state_preserves_legacy_draw_without_duration_marker(self):
+        with app.db_connection() as db:
+            db.execute("""UPDATE lucky_draw_presentation SET phase='winner_announced',
+                winner_json=?, spin_started_at='2026-01-01T00:00:00+00:00',
+                reveal_at='2026-01-01T00:00:12+00:00'""", (json.dumps({'name': 'Test Winner'}),))
+        state = app.get_projector_state()
+        self.assertNotIn('spin_duration_ms', state)
+        self.assertEqual(state['winner'], {'name': 'Test Winner'})
+        self.assertEqual(state['reveal_at'], '2026-01-01T00:00:12+00:00')
+
+    def test_projector_reveal_duration_accepts_only_whole_seconds_in_range_or_default(self):
+        self.assertIsNone(app.get_setting('projector_spin_seconds'))
+        for value in (3, 7, 30, None):
+            app.update_settings({'projector_spin_seconds': value}, 'admin')
+            self.assertEqual(app.get_setting('projector_spin_seconds'), value)
+        for value in (False, True, 2, 31, 10.5, 12.0, '12', []):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, '3.*30'):
+                app.update_settings({'projector_spin_seconds': value}, 'admin')
+        self.assertIsNone(app.get_setting('projector_spin_seconds'))
 
     def test_reward_drafts_publish_atomically_and_preserve_images(self):
         image = 'data:image/png;base64,iVBORw0KGgo='
@@ -1204,6 +1299,7 @@ class APITests(unittest.TestCase):
             'projector-energy.js': 'text/javascript',
             'ceremony.css': 'text/css',
             'assets/ceremony-hall.webp': 'image/webp',
+            'assets/ceremony-fireworks.mp4': 'video/mp4',
             'assets/ceremony-medal.svg': 'image/svg+xml',
             'assets/ceremony-podium.webp': 'image/webp',
             'assets/overview-podium.webp': 'image/webp',
@@ -1264,9 +1360,16 @@ class APITests(unittest.TestCase):
         staff_csrf = staff_login['csrf']
 
         for route in ('/api/draw', '/api/projector/state', '/api/projector/prize-image',
-                      '/api/draw/participants', '/api/rewards/draft', '/api/winners/reroll'):
+                      '/api/draw/participants', '/api/rewards/draft', '/api/winners/reroll',
+                      '/api/settings'):
             status, denied, _ = self.request(staff, route, {}, staff_csrf)
             self.assertEqual((status, denied['error']), (403, 'Admin access required.'), route)
+        self.addCleanup(app.update_settings, {'projector_spin_seconds': None}, 'test')
+        status, duration, _ = self.request(admin, '/api/settings', {
+            'projector_spin_seconds': 3}, admin_csrf)
+        self.assertEqual((status, duration), (200, {'projector_spin_seconds': 3}))
+        status, settings, _ = self.request(admin, '/api/settings')
+        self.assertEqual((status, settings['projector_spin_seconds']), (200, 3))
         status, prepared, _ = self.request(admin, '/api/projector/state', {
             'phase': 'preparing', 'prize': 'Projector Test Prize',
             'round_name': 'Projector Test Round'}, admin_csrf)
@@ -1290,6 +1393,9 @@ class APITests(unittest.TestCase):
         self.assertIn(spinning['phase'], ('spinning', 'winner_selected'))
         self.assertIsNone(spinning['winner'])
         self.assertEqual(spinning['draw_employee_id'], 'P100')
+        self.assertEqual((datetime.fromisoformat(spinning['reveal_at']) -
+                          datetime.fromisoformat(spinning['spin_started_at'])).total_seconds(), 3)
+        self.assertEqual(spinning['spin_duration_ms'], 3000)
         status, busy, _ = self.request(admin, '/api/projector/state', {'phase':'preparing','prize':'Another'}, admin_csrf)
         self.assertEqual((status, busy['code']), (409, 'draw_in_progress'))
 
@@ -1309,6 +1415,8 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 200, announced)
         self.assertEqual(announced['phase'], 'winner_announced')
         self.assertEqual(announced['winner']['employee_id'], 'P100')
+        self.assertEqual(announced['spin_duration_ms'], 3000)
+        self.assertNotIn('spin_duration_ms', announced['winner'])
 
         status, settings, _ = self.request(admin, '/api/settings', {
             'projector_title': 'Annual Celebration',
@@ -1327,6 +1435,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 200, ready)
         self.assertEqual(ready['phase'], 'ready_for_next')
         self.assertIsNone(ready['winner'])
+        self.assertNotIn('spin_duration_ms', ready)
 
         status, cleared, _ = self.request(
             admin, '/api/projector/prize-image', {'clear': True}, admin_csrf)

@@ -38,6 +38,20 @@ class EventPolicyTests(unittest.TestCase):
                                                 self.config, 'https://eventdesk.example', app.parse_session)
                     self.assertEqual(result, (403, 'Admin access required.'), role)
 
+    def test_bulk_checkin_requires_an_admin_before_database_work(self):
+        from types import SimpleNamespace
+        from cloudflare.direct_api import eligible_operation, FALLBACK_POSTS
+
+        path = '/api/admin/attendance/checkin-all'
+        self.assertTrue(eligible_operation(SimpleNamespace(method='POST', url='https://eventdesk.example' + path)))
+        self.assertNotIn(path, FALLBACK_POSTS)
+        self.assertIsNone(preflight_mutation(self.envelope('admin', path),
+                                             self.config, 'https://eventdesk.example', app.parse_session))
+        for role in ('staff', 'checkin_staff', 'lucky_draw_operator', 'verification_staff'):
+            self.assertEqual(preflight_mutation(self.envelope(role, path),
+                                                self.config, 'https://eventdesk.example', app.parse_session),
+                             (403, 'Admin access required.'), role)
+
     def test_draw_mutations_require_admin(self):
         for path in ('/api/draw', '/api/draw/participants', '/api/projector/state',
                      '/api/projector/prize-image', '/api/rewards/reorder', '/api/rewards/draft',

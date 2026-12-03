@@ -44,7 +44,7 @@ To rehearse the seven-digit reels, add a synthetic employee with a numeric ID su
 - The projector view is available at `/projector`.
 - Sign in as an administrator to open **Draw**, then choose **Open projector** to display the prize board. Select a published prize from **Rewards** to put it on the stage. **Clear selection** returns to the prize board, which shows a gold question mark when there are no published prizes.
 - The projector uses the same blue-and-gold event hall for the prize board, draw, and winner reveal. A staff session can display the projector.
-- For a standard prize, hold the primary button or Space to charge and release to draw. A short press completes the charge automatically. The server saves the winner before the seven employee ID digits stop. Keep **Show employee ID** enabled to display the number on the projector.
+- For a standard prize, hold the primary button or Space to charge and release to draw. A short press completes the charge automatically. The server saves the winner before the seven employee ID reels stop one at a time in a shuffled order. Keep **Show employee ID** enabled to display the number on the projector.
 - After the reveal, use **Draw again** for the same prize, **Next Prize** to move on, or **All Prizes** to return to the prize board. Refreshing the same projector tab restores its submitted draw from server state.
 - All prizes, including **Special Gift from MD**, Grand Filano, and iPhone, use the standard reels.
 - If a reorder response is lost, choose **Retry prize order** under **Rewards** in the same signed-in browser session. The app resends the saved order with its original request ID.

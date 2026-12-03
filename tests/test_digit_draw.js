@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function fixture(reducedMotion = false) {
+function fixture(reducedMotion = false, random = () => .5) {
   const frames = new Map(), events = [], steps = [];
   let clock = 0, ticket = 0;
   function element() {
@@ -13,7 +13,9 @@ function fixture(reducedMotion = false) {
         toggle:(name, active) => active ? names.add(name) : names.delete(name), contains:name => names.has(name)},
       append(item) { this.children.push(item); }, replaceChildren(...items) { this.children = items; }};
   }
-  const ctx = vm.createContext({window:{}, document:{createElement:element}, performance:{now:() => clock},
+  const math = Object.create(Math);
+  math.random = random;
+  const ctx = vm.createContext({window:{}, Math:math, document:{createElement:element}, performance:{now:() => clock},
     requestAnimationFrame:cb => { frames.set(++ticket, cb); return ticket; }, cancelAnimationFrame:id => frames.delete(id)});
   vm.runInContext(fs.readFileSync('static/digit-draw.js', 'utf8'), ctx);
   const host = element(), draw = ctx.window.EventDeskDigitDraw.create(host, {
@@ -22,25 +24,28 @@ function fixture(reducedMotion = false) {
   const strips = host.children.map(cell => cell.children[0].children[0]);
   const centerRow = strip => -parseFloat(strip.style.transform.slice(11)) / 100;
   return {draw, strips, frames, events, steps,
-    positions:() => strips.map(strip => centerRow(strip) - 1),
+    positions:() => strips.map(strip => (centerRow(strip) - 2) % 10),
+    centerGlyphs:() => strips.map(strip => strip.children[Math.round(centerRow(strip))].textContent).join(''),
     triplet:i => {
       const strip = strips[i], center = centerRow(strip);
       return [-1, 0, 1].map(offset => strip.children[center + offset].textContent).join('');
     },
     active:() => host.children.filter(cell => cell.classList.contains('is-active')).length,
+    highlighted:() => host.children.flatMap((cell, index) => cell.classList.contains('is-just-locked') ? [index] : []),
     at(time) { clock = time; const queued = [...frames.values()]; frames.clear(); queued.forEach(cb => cb(clock)); }};
 }
 
-const stops = [5000, 7270, 9910, 12630, 15190, 17750, 21120];
+const order = [0, 4, 6, 2, 5, 1, 3];
+const stops = [5000, 7990, 10470, 13110, 15350, 17670, 20880];
 const forwardTravel = (from, to) => (to - from + 10) % 10;
 
-test('all strips roll together and settle left to right between their neighbours', () => {
+test('all strips roll together and settle in shuffled order between their neighbours', () => {
   const f = fixture(), id = '0926809';
   let completed = 0;
   f.draw.play(id, () => completed++);
   assert.equal(f.active(), 7);
-  for (let i = 0; i < 7; i++) assert.equal(f.triplet(i), '901');
-  f.at(120);
+  assert.equal(f.centerGlyphs(), '???????');
+  f.at(550);
   assert.ok(f.positions().every(row => row > 0));
   for (let i = 0; i < 7; i++) {
     f.at(stops[i] - 100);
@@ -48,23 +53,117 @@ test('all strips roll together and settle left to right between their neighbours
     assert.equal(f.active(), 7 - i);
     f.at(stops[i]);
     const after = f.positions();
-    assert.deepEqual(after.slice(0, i), before.slice(0, i));
-    assert.ok(after.slice(i + 1).every((row, n) => forwardTravel(before[i + 1 + n], row) > 0));
-    const target = Number(id[i]);
-    assert.equal(after[i], target);
-    assert.equal(f.triplet(i), [(target + 9) % 10, target, (target + 1) % 10].join(''));
+    for (const index of order.slice(0, i)) assert.equal(after[index], before[index]);
+    for (const index of order.slice(i + 1)) assert.ok(forwardTravel(before[index], after[index]) > 0);
+    const index = order[i], target = Number(id[index]);
+    assert.equal(after[index], target);
+    assert.equal(f.triplet(index), [(target + 9) % 10, target, (target + 1) % 10].join(''));
     assert.equal(f.active(), 6 - i);
     assert.equal(completed, i === 6 ? 1 : 0);
   }
-  assert.deepEqual(f.events.filter(e => e.phase === 'stop').map(e => e.index), [0,1,2,3,4,5,6]);
-  assert.equal(f.steps.map(step => step.digit).join(''), id);
-  assert.deepEqual(f.steps.map(step => step.index), [0,1,2,3,4,5,6]);
+  const locks = f.events.filter(e => e.phase === 'stop');
+  assert.deepEqual(locks.map(e => e.index), order);
+  assert.deepEqual(locks.map(e => e.stopIndex), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(f.steps.map(step => step.index), order);
+  assert.deepEqual(f.steps.map(step => step.digit), order.map(index => Number(id[index])));
+  assert.equal(f.positions().join(''), id);
   assert.equal(f.frames.size, 0);
 });
 
-test('each strip eases in and slows into its target', () => {
-  stops.forEach((stop, i) => {
+test('question marks roll away on the same strips as the first digits', () => {
+  const f = fixture();
+  const transforms = () => f.strips.map(strip => strip.style.transform);
+  const resting = transforms();
+  assert.equal(f.centerGlyphs(), '???????');
+  f.draw.pending();
+  assert.equal(f.centerGlyphs(), '???????');
+  f.draw.play('0926809');
+  f.at(0);
+  assert.deepEqual(transforms(), resting);
+  let previous = f.positions();
+  for (const time of [16, 48, 80, 120]) {
+    f.at(time);
+    const positions = f.positions();
+    assert.ok(positions.every((row, index) => row > previous[index] && row < 0));
+    previous = positions;
+  }
+  assert.equal(f.centerGlyphs(), '???????');
+  f.at(550);
+  assert.match(f.centerGlyphs(), /^\d{7}$/);
+});
+
+test('the highlight follows the newest stopped reel and survives the final winner render', () => {
+  const f = fixture(), id = '0926809';
+  f.draw.play(id, () => f.draw.show(id));
+  f.at(stops[0] - 1);
+  assert.deepEqual(f.highlighted(), []);
+  for (const [step, time] of stops.entries()) {
+    f.at(time);
+    assert.deepEqual(f.highlighted(), [order[step]]);
+  }
+  f.draw.show('7654321');
+  assert.deepEqual(f.highlighted(), []);
+  f.draw.play(id);
+  f.at(stops.at(-1) + stops[3]);
+  assert.deepEqual(f.highlighted(), [order[3]]);
+  f.draw.reset();
+  assert.deepEqual(f.highlighted(), []);
+});
+
+test('immediate results leave all reels evenly styled', () => {
+  const f = fixture(true);
+  f.draw.play('0926809');
+  assert.deepEqual(f.highlighted(), []);
+  assert.equal(f.centerGlyphs(), '0926809');
+});
+
+test('the selected duration sets the last reel stop while retaining all seven shuffled stops', () => {
+  for (const duration of [3000, 7000, 8000, 15000, 30000]) {
     const f = fixture();
+    let complete = false;
+    f.draw.play('0926809', () => { complete = true; }, duration);
+    for (let elapsed = 0; elapsed < duration; elapsed += 10) f.at(elapsed);
+    assert.equal(f.active(), 1);
+    assert.equal(complete, false);
+    f.at(duration);
+    assert.equal(f.active(), 0);
+    assert.deepEqual(f.events.filter(event => event.phase === 'stop').map(event => event.index), order);
+    assert.equal(f.centerGlyphs(), '0926809');
+    assert.equal(complete, true);
+  }
+});
+
+test('different reveals separate the two pairs at the edges', () => {
+  let seed = 42;
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const observed = new Set();
+  for (let draw = 0; draw < 32; draw++) {
+    const f = fixture(false, random);
+    f.draw.play('0926809');
+    let elapsed = 0;
+    f.at(elapsed);
+    for (let step = 0; step < 7; step++) {
+      const interval = f.steps.at(-1).duration;
+      assert.ok(interval > 0);
+      elapsed += interval;
+      f.at(elapsed);
+    }
+    const indices = f.events.filter(event => event.phase === 'stop').map(event => event.index);
+    assert.deepEqual([...indices].sort(), [0, 1, 2, 3, 4, 5, 6]);
+    assert.ok(Math.abs(indices.indexOf(0) - indices.indexOf(1)) > 1);
+    assert.ok(Math.abs(indices.indexOf(5) - indices.indexOf(6)) > 1);
+    observed.add(indices.join(''));
+    assert.equal(f.positions().join(''), '0926809');
+  }
+  assert.ok(observed.size > 1);
+});
+
+test('each strip eases in and slows into its target', () => {
+  stops.forEach((stop, step) => {
+    const i = order[step], f = fixture();
     f.draw.play('0926809');
     const travel = time => {
       f.at(time); const from = f.positions()[i];
@@ -85,10 +184,11 @@ test('later reels cruise through another one to two turns after the previous loc
     const cruiseTime = brakeStart - stops[i - 1];
     assert.ok(cruiseTime >= 800 && cruiseTime < 1600);
     f.at(stops[i - 1]);
-    let position = f.positions()[i];
+    const index = order[i];
+    let position = f.positions()[index];
     for (let elapsed = 80; elapsed <= cruiseTime; elapsed += 80) {
       f.at(stops[i - 1] + elapsed);
-      const next = f.positions()[i];
+      const next = f.positions()[index];
       assert.ok(Math.abs(forwardTravel(position, next) - 1) < 1e-8);
       position = next;
     }
@@ -106,12 +206,13 @@ test('reset cancels callbacks, resets every strip, and allows the same draw to r
   f.draw.reset();
   f.at(60000);
   assert.equal(finished, 0);
-  assert.deepEqual(f.positions(), Array(7).fill(0));
+  assert.equal(f.centerGlyphs(), '???????');
   f.draw.play('0000042', () => finished++);
   f.at(120000);
   assert.equal(finished, 1);
   assert.equal(f.positions().map(r => r % 10).join(''), '0000042');
-  assert.equal(f.steps.at(-1).digit, 2);
+  assert.equal(f.steps.at(-1).index, order.at(-1));
+  assert.equal(f.steps.at(-1).digit, Number("0000042"[order.at(-1)]));
   assert.equal(f.steps.at(-1).duration, 0);
 });
 
