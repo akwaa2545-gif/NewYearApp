@@ -59,8 +59,22 @@ const plinkoStage = window.EventDeskPlinkoStage?.create({
   onWinner:celebrateWinner
 });
 
+const wheelDial = byId('wheelDial');
+const wheelBoard = wheelDial && window.EventDeskWeightedWheel?.create(wheelDial, reducedMotion);
+const wheelStage = wheelBoard && window.EventDeskPlinkoStage?.create({
+  quick:true, wheel:wheelBoard,
+  audio:projectorAudio, reducedMotion, getCsrf:() => projectorCsrf,
+  onChange:() => renderView(),
+  onWinner:celebrateWinner
+});
+
+const wheelDismissalKey = 'eventdesk-dismissed-quick-wheel';
+let dismissedWheelDraw = null;
+try { dismissedWheelDraw = sessionStorage.getItem(wheelDismissalKey); } catch (_) {}
+
 const plinkoDismissalKey = 'eventdesk-dismissed-quick-plinko';
-const initialPrizeRequest = new URLSearchParams(location.search).get('plinko');
+const prizeRequestParams = new URLSearchParams(location.search);
+const initialPrizeRequest = prizeRequestParams.get('plinko') || prizeRequestParams.get('wheel');
 let staffPlinkoRequest = initialPrizeRequest;
 let dismissedPlinkoDraw = null;
 try { dismissedPlinkoDraw = sessionStorage.getItem(plinkoDismissalKey); } catch (_) {}
@@ -68,6 +82,32 @@ try { dismissedPlinkoDraw = sessionStorage.getItem(plinkoDismissalKey); } catch 
 function isPlinko(id) {
   const assigned = latestState?.plinko_prize_id;
   return id != null && assigned != null && String(id) === String(assigned);
+}
+
+function isWheel(id) {
+  const assigned = latestState?.wheel_prize_id;
+  return id != null && assigned != null && String(id) === String(assigned);
+}
+
+function isArcadePrize(id) {
+  return isPlinko(id) || isWheel(id);
+}
+
+function assignedWheelDraw() {
+  const draw = wheelStage?.draw();
+  return isWheel(draw?.prize_id) ? draw : null;
+}
+
+function visibleWheelDraw() {
+  const draw = assignedWheelDraw();
+  if (draw?.status === 'active' || (draw?.status === 'completed' && String(draw.id) !== dismissedWheelDraw
+      && boardPrizes.some(prize => isWheel(prize.id) && latestState?.prize === prize.name))) return draw;
+  return null;
+}
+
+function arcadeDrawBusy() {
+  return plinkoStage?.busy() || wheelStage?.busy() || assignedPlinkoDraw()?.status === 'active'
+    || assignedWheelDraw()?.status === 'active';
 }
 
 function assignedPlinkoDraw() {
@@ -673,7 +713,7 @@ function animatePosterEntry(button) {
 }
 
 function openPrize(id, animateEntry = false) {
-  if (projectorDrawing || pendingPrize || plinkoStage?.busy() || assignedPlinkoDraw()?.status === 'active'
+  if (projectorDrawing || pendingPrize || arcadeDrawBusy()
       || winnerHoldTimer !== null || projectorDigits?.isSpinning() || ['spinning','winner_selected'].includes(currentPhase)) return;
   byId('presentation').classList.toggle('has-poster-entry', animateEntry);
   rememberStandardDraw(null);
@@ -681,6 +721,7 @@ function openPrize(id, animateEntry = false) {
   localPrizePreviewId = id; currentView = 'draw'; text('projectorMessage', '');
   renderView();
   if (isPlinko(id)) void plinkoStage?.sync();
+  if (isWheel(id)) void wheelStage?.sync();
   return true;
 }
 function startShow() {
@@ -688,11 +729,16 @@ function startShow() {
   if (next) openPrize(next.id);
 }
 function returnToPrizeBoard() {
-  if (plinkoStage?.busy() || assignedPlinkoDraw()?.status === 'active') return;
+  if (arcadeDrawBusy()) return;
   const completedDraw = assignedPlinkoDraw();
   if (isPlinko(selectedPrizeId) && completedDraw?.status === 'completed') {
     dismissedPlinkoDraw = String(completedDraw.id);
     try { sessionStorage.setItem(plinkoDismissalKey, dismissedPlinkoDraw); } catch (_) {}
+  }
+  const completedWheel = assignedWheelDraw();
+  if (isWheel(selectedPrizeId) && completedWheel?.status === 'completed') {
+    dismissedWheelDraw = String(completedWheel.id);
+    try { sessionStorage.setItem(wheelDismissalKey, dismissedWheelDraw); } catch (_) {}
   }
   staffPlinkoRequest = null;
   rememberStandardDraw(null);
@@ -702,12 +748,12 @@ function returnToPrizeBoard() {
 }
 function advancePrize() {
   const index = boardPrizes.findIndex(prize => prize.id === selectedPrizeId);
-  if (index < 0 || projectorDrawing || pendingPrize || plinkoStage?.busy() || assignedPlinkoDraw()?.status === 'active'
+  if (index < 0 || projectorDrawing || pendingPrize || arcadeDrawBusy()
       || winnerHoldTimer !== null || projectorDigits?.isSpinning()
       || ['spinning','winner_selected'].includes(currentPhase)) return;
   const next = boardPrizes[index + 1];
   if (next) {
-    if (isPlinko(selectedPrizeId)) returnToPrizeBoard();
+    if (isArcadePrize(selectedPrizeId)) returnToPrizeBoard();
     openPrize(next.id);
   }
   else returnToPrizeBoard();
@@ -718,7 +764,7 @@ async function navigateStage(action) {
   if (leavingStage || energy.held) return;
   const sequence = lastRenderedSequence, prize = selectedPrizeId;
   leavingStage = true;
-  if (isPlinko(prize)) renderView();
+  if (isArcadePrize(prize)) renderView();
   const layers = [byId('drawStage'), byId('plinkoStage')];
   if (action === returnToPrizeBoard) layers.push(byId('prizeTrack'));
   const animations = reducedMotion.matches ? [] : layers.filter(layer => !layer.hidden && layer.animate)
@@ -730,7 +776,7 @@ async function navigateStage(action) {
   } finally {
     animations.forEach(item => item.cancel());
     leavingStage = false;
-    if (isPlinko(selectedPrizeId)) renderView();
+    if (isArcadePrize(selectedPrizeId)) renderView();
   }
 }
 function renderView() {
@@ -740,9 +786,10 @@ function renderView() {
   const preview = boardPrizes.find(prize => prize.id === localPrizePreviewId);
   // The first snapshot can contain a saved selection or winner. Start on the board
   // and use later sequences for live staff selections.
-  const restoredDraw = visiblePlinkoDraw();
-  const restored = restoredDraw && boardPrizes.find(prize => isPlinko(prize.id));
-  const requested = isPlinko(staffPlinkoRequest) && boardPrizes.find(prize => isPlinko(prize.id));
+  const restoredDraw = visiblePlinkoDraw() || visibleWheelDraw();
+  const restored = restoredDraw && boardPrizes.find(prize => String(prize.id) === String(restoredDraw.prize_id));
+  const requested = isArcadePrize(staffPlinkoRequest)
+    && boardPrizes.find(prize => String(prize.id) === String(staffPlinkoRequest));
   const matchingRound = standardResume && lastRenderedSequence === standardResume.after + 1
     && ['spinning','winner_selected','winner_announced'].includes(latestState.phase);
   const resumed = standardResume && boardPrizes.find(prize => prize.id === standardResume.id
@@ -759,9 +806,12 @@ function renderView() {
   byId('presentation').classList.toggle('is-welcome', currentView === 'welcome');
   byId('presentation').classList.toggle('is-overview', currentView === 'overview');
   byId('presentation').classList.toggle('is-draw-view', currentView === 'draw');
-  const plinkoView = Boolean(plinkoStage && isPlinko(selected?.id));
-  byId('presentation').classList.toggle('is-standard-draw', Boolean(selected && !isPlinko(selected.id)));
+  const wheelView = Boolean(wheelStage && isWheel(selected?.id));
+  const digitStage = wheelView ? wheelStage : isPlinko(selected?.id) ? plinkoStage : null;
+  const plinkoView = Boolean(digitStage);
+  byId('presentation').classList.toggle('is-standard-draw', Boolean(selected && !plinkoView));
   byId('presentation').classList.toggle('is-quick-plinko-view', plinkoView);
+  byId('presentation').classList.toggle('is-quick-wheel-view', wheelView);
   byId('confirmProjectorDraw').hidden = plinkoView;
   if (!selected || plinkoView) {
     byId('repeatProjectorDraw').hidden = true;
@@ -769,7 +819,8 @@ function renderView() {
     byId('drawStage').dataset.energy = 'idle';
     byId('energyControls').hidden = true;
   }
-  if (!plinkoView) plinkoStage?.show({visible:false, ready:false});
+  if (digitStage !== plinkoStage) plinkoStage?.show({visible:false, ready:false});
+  if (digitStage !== wheelStage) wheelStage?.show({visible:false, ready:false});
   renderPrizeBoard();
   if (!selected) {
     byId('drawNavigation').hidden = true;
@@ -811,14 +862,14 @@ function renderView() {
   if (switching) byId('drawStage').hidden = true;
   if (plinkoView) {
     const ready = !switching && !entering && !leavingStage;
-    const busy = !ready || plinkoStage.busy() || assignedPlinkoDraw()?.status === 'active';
+    const result = wheelView ? assignedWheelDraw() : assignedPlinkoDraw();
+    const busy = !ready || digitStage.busy() || result?.status === 'active';
     byId('drawStage').hidden = byId('winnerStage').hidden = true;
     byId('showRewards').disabled = byId('prizeNext').disabled = busy;
     byId('showRewards').textContent = 'All Prizes';
     byId('prizeNext').textContent = 'Next Prize';
-    plinkoStage.show({visible:true, ready, selectedId:selected.id, showEmployeeId:latestState.show_employee_id !== false});
-    const result = assignedPlinkoDraw();
-    if (ready && result?.status === 'completed' && result.winner && !plinkoStage.busy()) {
+    digitStage.show({visible:true, ready, selectedId:selected.id, showEmployeeId:latestState.show_employee_id !== false});
+    if (ready && result?.status === 'completed' && result.winner && !digitStage.busy()) {
       displayWinnerDetails({...latestState, winner:result.winner, prize:selected.name});
     }
     return;
@@ -897,7 +948,7 @@ async function requestProjectorDraw(prize) {
 
 async function drawProjectorPrize(prize) {
   projectorActivity?.touch();
-  if (projectorDrawing || !prize || isPlinko(prize.id) || prizeAnimation || winnerHoldTimer !== null || awaitingStandardResult()
+  if (projectorDrawing || !prize || isArcadePrize(prize.id) || prizeAnimation || winnerHoldTimer !== null || awaitingStandardResult()
       || (requestedPrize && displayedPrize?.id !== requestedPrize.id)) return;
   const before = Number(latestState?.sequence ?? -1);
   const retryingSavedDraw = standardResume?.id === prize.id &&
@@ -955,11 +1006,17 @@ async function loadState() {
   const state = await response.json();
   window.EventDeskStorage?.update(response.headers, state, observation);
   if (latestState && state.plinko_prize_id !== latestState.plinko_prize_id) await plinkoStage?.sync();
+  const wheelChanged = latestState && state.wheel_prize_id !== latestState.wheel_prize_id;
   render(state);
   if (state.plinko_active || (state.plinko_prize_id != null &&
-      (byId('presentation').classList.contains('is-quick-plinko-view') ||
+      (isPlinko(selectedPrizeId) || isPlinko(staffPlinkoRequest) ||
        (dismissedPlinkoDraw === null && boardPrizes.some(prize => isPlinko(prize.id) && prize.name === state.prize))))) {
     await plinkoStage?.sync();
+  }
+  if (wheelChanged || state.wheel_active || (state.wheel_prize_id != null &&
+      (isWheel(selectedPrizeId) || isWheel(staffPlinkoRequest) ||
+       (dismissedWheelDraw === null && boardPrizes.some(prize => isWheel(prize.id) && prize.name === state.prize))))) {
+    await wheelStage?.sync();
   }
   if (projectorStatePollingAllowed()) setConnection('online', 'Live');
   return state;
@@ -1036,7 +1093,7 @@ function prepareEnergyParticles() {
   }
 }
 window.EventDeskEnergy.bindInput(chargeButton, energy, () =>
-  !leavingStage && currentView === 'draw' && !isPlinko(selectedPrizeId) && !byId('energyControls').hidden, source => {
+  !leavingStage && currentView === 'draw' && !isArcadePrize(selectedPrizeId) && !byId('energyControls').hidden, source => {
   if (pendingPrize || window.EventDeskStorage?.current().uncertain) {
     void drawProjectorPrize(boardPrizes.find(prize => prize.id === selectedPrizeId));
   } else energy.press(source);
@@ -1053,12 +1110,14 @@ byId('boardPrevious').addEventListener('click', () => { boardPage = (boardPage +
 byId('boardNext').addEventListener('click', () => { boardPage += 1; renderPrizeBoard(); });
 byId('prizeNext').addEventListener('click', () => navigateStage(advancePrize));
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== window.opener || event.data?.type !== 'eventdesk-open-plinko'
-      || !isPlinko(event.data.prizeId)) return;
+  if (event.origin !== location.origin || event.source !== window.opener) return;
+  const plinko = event.data?.type === 'eventdesk-open-plinko' && isPlinko(event.data.prizeId);
+  const wheel = event.data?.type === 'eventdesk-open-wheel' && isWheel(event.data.prizeId);
+  if ((!plinko && !wheel) || arcadeDrawBusy()) return;
   staffPlinkoRequest = event.data.prizeId;
   localPrizePreviewId = null;
   renderView();
-  void plinkoStage?.sync();
+  void (wheel ? wheelStage : plinkoStage)?.sync();
 });
 document.addEventListener('fullscreenchange', () => text('fullscreenToggle', document.fullscreenElement ? 'Exit full screen' : 'Full screen'));
 window.addEventListener('online', () => {

@@ -12,12 +12,12 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   const resultDigit = quick ? element('plinkoResultDigit') : null;
   const stats = element('plinkoStats'), remaining = element('plinkoRemaining'), drawProgress = element('plinkoDrawProgress');
   const board = wheel || window.EventDeskPlinkoBoard.create(element('plinkoBoard'), {quick});
-  const gameName = quick ? 'Quick Plinko' : wheel ? 'Lucky Wheel' : 'Plinko';
-  const api = wheel ? '/api/wheel' : '/api/plinko';
+  const gameName = wheel ? 'Lucky Wheel' : quick ? 'Quick Plinko' : 'Plinko';
+  const api = '/api/plinko';
   const storage = window.EventDeskStorage;
-  const commandKey = quick ? 'eventdesk-quick-plinko-pending-command'
-    : wheel ? 'eventdesk-wheel-pending-command' : 'eventdesk-plinko-pending-command';
-  const revealKey = 'eventdesk-quick-plinko-reveal';
+  const commandKey = wheel ? 'eventdesk-quick-wheel-pending-command' : quick ? 'eventdesk-quick-plinko-pending-command'
+    : 'eventdesk-plinko-pending-command';
+  const revealKey = wheel ? 'eventdesk-quick-wheel-reveal' : 'eventdesk-quick-plinko-reveal';
   let draw = null, canStart = false, startMessage = '', prizeId = null, selected = false, settled = false;
   let showId = true, working = false, syncing = false, hasPlayed = false, slotKey = '', mutation = 0;
   let pending = readPending();
@@ -28,7 +28,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   let boardReady;
   if (quick) {
     try { savedReveal = JSON.parse(sessionStorage.getItem(revealKey)); } catch (_) {}
-    machine.append(drop);
+    if (drop.parentElement !== machine) machine.append(drop);
   }
 
   function rememberReveal(value) {
@@ -119,6 +119,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   }
 
   function display() {
+    if (!selected) return;
     const draw = shownDraw();
     const visible = selected && settled;
     const active = draw?.status === 'active';
@@ -128,7 +129,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     document.getElementById('presentation').classList.toggle('is-digit-game-playing', playing);
     stage.hidden = !visible;
     stage.classList.toggle('is-plinko-playing', playing);
-    machine.hidden = Boolean(wheel) || !visible || (!playing && !hasPlayed);
+    machine.hidden = !visible || (!playing && !hasPlayed);
     const quickReady = quick && playing && !completed;
     drop.hidden = !visible || (!active && !quickReady);
     retry.hidden = quick || !visible || working || active || completed || !(startAttempted && (canStart || pending));
@@ -139,8 +140,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     if (wheel) drop.disabled = spinKey() === null;
     if (quick) {
       drop.disabled = submittingDrop || (spinKey() === null && !canBeginQuick());
-      drop.textContent = 'DROP BALL';
-      drop.title = pending ? 'Retry the current drop (Spacebar)' : 'Drop one ball (Spacebar)';
+      drop.textContent = wheel ? 'SPIN NOW' : 'DROP BALL';
+      drop.title = wheel ? 'Spin wheel (Spacebar)' : pending ? 'Retry the current drop (Spacebar)' : 'Drop one ball (Spacebar)';
     }
     const length = draw?.id_length || (quickReady ? 7 : 0);
     stats.hidden = quick || !active;
@@ -173,6 +174,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   }
 
   function show({visible, ready, selectedId:nextId, showEmployeeId}) {
+    if (!visible && !selected) return;
     if (!visible || selectedId !== nextId || !ready) {
       clearTimeout(entranceTimer);
       entranceTimer = null;
@@ -190,8 +192,15 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     selectedId = nextId;
     settled = ready;
     showId = showEmployeeId;
+    if (!visible) {
+      document.getElementById('presentation').classList.remove('is-digit-game-playing');
+      stage.hidden = machine.hidden = true;
+      stage.classList.remove('is-plinko-playing');
+      return;
+    }
+    stage.setAttribute('aria-label', gameName + ' draw');
     display();
-    if (wheel && visible && ready && !working && !document.hidden && !pending && !storage?.current().offline &&
+    if (wheel && !quick && visible && ready && !working && !document.hidden && !pending && !storage?.current().offline &&
         draw?.status === 'active' && draw.slots.length === 1 && fixedAttempt !== slotKey) {
       fixedAttempt = slotKey;
       dropBall();
@@ -227,8 +236,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   }
 
   async function request(action, data) {
-    const path = api + '/' + (wheel && action === 'drop' ? 'spin' : action), csrf = getCsrf();
-    const body = JSON.stringify(data);
+    const path = api + '/' + action, csrf = getCsrf();
+    const body = JSON.stringify(wheel ? {...data, game:'lucky_wheel'} : data);
     const key = JSON.stringify([path, 'POST', body, csrf]);
     if (!storage?.prepareOperation) throw new Error('Refresh this page before drawing.');
     if (storage.current().offline) throw new Error('Reconnect to the server to continue this draw.');
@@ -294,8 +303,10 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     mutation += 1;
     working = true;
     const before = shownDraw();
-    message.textContent = '';
-    delete message.dataset.availability;
+    if (selected) {
+      message.textContent = '';
+      delete message.dataset.availability;
+    }
     display();
     onChange();
     try {
@@ -360,11 +371,11 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         if (round && !replay) await pause(quick ? 85 : 150);
         audio?.reset();
       }
-      message.textContent = '';
+      if (selected) message.textContent = '';
       return true;
     } catch (error) {
       audio?.reset();
-      message.textContent = error.message || 'Unable to continue the draw.';
+      if (selected) message.textContent = error.message || 'Unable to continue the draw.';
       return false;
     } finally {
       presentingRound = false;
@@ -382,7 +393,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       if (pending && !storage?.current().offline) await act(pending.action, pending.body, true);
       if (pending || working) return;
       const version = mutation;
-      const response = await fetch(api, {credentials:'same-origin', cache:'no-store'});
+      const response = await fetch(api + (wheel ? '?game=lucky_wheel' : ''), {credentials:'same-origin', cache:'no-store'});
       if (!response.ok) throw new Error('unavailable');
       if (working) return;
       const result = await response.json();

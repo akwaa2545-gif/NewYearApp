@@ -71,21 +71,53 @@ class PlinkoDrawTests(unittest.TestCase):
         app.update_settings({'arcade_game_assignments': {}}, 'admin')
         self.assertIsNone(app.get_plinko_state()['prize_id'])
 
-    def test_only_md_uses_plinko_even_with_legacy_three_game_assignments(self):
+    def test_only_md_and_iphone_use_arcade_games_even_with_legacy_assignments(self):
         iphone = app.save_prize({'name': 'iPhone 18 Pro Max'}, 'test')['id']
         with app.db_connection() as db:
             app.set_setting(db, 'arcade_game_assignments',
                             {'plinko': self.motorcycle, 'lucky_wheel': iphone, 'lucky_doors': self.gift}, 'legacy')
-        self.assertEqual(app.get_projector_state()['arcade_game_assignments'], {'plinko': self.gift})
+        self.assertEqual(app.get_projector_state()['arcade_game_assignments'],
+                         {'plinko': self.gift, 'lucky_wheel': iphone})
         self.employees('0100000', '2000000')
         self.check_in('0100000', '2000000')
-        for prize_id in (iphone, self.motorcycle):
-            self.assertEqual(app.draw_configured_prize(prize_id, 'test')[1], 'drawn')
-            with self.assertRaises(app.PlinkoDrawError):
-                app.start_plinko_draw(prize_id, 'test')
-        for invalid in ({'lucky_doors': self.gift}, {'plinko': self.motorcycle}, {'lucky_wheel': iphone}):
+        self.assertEqual(app.draw_configured_prize(self.motorcycle, 'test')[1], 'drawn')
+        self.assertEqual(app.draw_configured_prize(iphone, 'test')[1], 'wheel_required')
+        with self.assertRaises(app.PlinkoDrawError):
+            app.start_plinko_draw(iphone, 'test')
+        with self.assertRaises(app.PlinkoDrawError):
+            app.start_plinko_draw(self.gift, 'test', 'lucky_wheel')
+        for invalid in ({'lucky_doors': self.gift}, {'plinko': self.motorcycle}, {'lucky_wheel': self.motorcycle}):
             with self.assertRaises(ValueError):
                 app.update_settings({'arcade_game_assignments': invalid}, 'admin')
+
+    def test_iphone_wheel_weights_checked_in_candidates_and_replays_award_once(self):
+        iphone = app.save_prize({'name': 'iPhone 18 Pro Max'}, 'test')['id']
+        self.employees('0012345', '0112345', '2012345', '9012345')
+        self.check_in('0012345', '0112345', '2012345')
+        game = 'lucky_wheel'
+        draw = app.start_plinko_draw(iphone, 'test', game)['draw']
+        self.assertEqual(draw['slots'], [
+            {'digit': '0', 'count': 2, 'probability': 2 / 3},
+            {'digit': '2', 'count': 1, 'probability': 1 / 3},
+        ])
+        self.assertTrue(app.get_projector_state()['wheel_active'])
+        self.assertFalse(app.get_projector_state()['plinko_active'])
+        self.assertEqual(app.draw_configured_prize(self.watch, 'test')[1], 'draw_in_progress')
+        self.check_in('9012345')
+        with patch.object(app.secrets, 'randbelow', side_effect=[1, 0]) as secure:
+            second = app.drop_plinko_digit(draw['id'], 0, 'test', game)['draw']
+            self.assertEqual(second['prefix'], '0')
+            self.assertEqual([slot['digit'] for slot in second['slots']], ['0', '1'])
+            self.assertEqual(app.get_plinko_state(game)['draw'], second)
+            self.assertIsNone(app.get_plinko_state()['draw'])
+            completed = app.drop_plinko_digit(draw['id'], 1, 'test', game)['draw']
+            self.assertEqual(app.drop_plinko_digit(draw['id'], 1, 'test', game)['draw'], completed)
+        self.assertEqual([call.args[0] for call in secure.call_args_list], [3, 2])
+        self.assertEqual(completed['winner']['employee_id'], '0012345')
+        self.assertEqual(len(completed['rounds']), 7)
+        self.assertEqual(app.get_plinko_state(game)['draw'], completed)
+        with app.db_connection() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 1)
 
     def test_upgrade_retires_old_watch_round_without_awarding_it(self):
         self.employees('0100000', '2000000')

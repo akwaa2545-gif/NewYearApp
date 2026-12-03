@@ -15,6 +15,7 @@
   <script defer src="/static/projector-audio.js"></script>
   <script defer src="/static/projector-energy.js"></script>
   <script defer src="/static/plinko-board.js"></script>
+  <script defer src="/static/weighted-wheel.js"></script>
   <script defer src="/static/plinko-stage.js"></script>
   <script defer src="/static/projector.js"></script>
 </head>
@@ -242,9 +243,7 @@
       <div class="prize-viewport"><div id="prizeTrack" class="prize-track"></div></div>
     </div>
     <div id="arcadeCabinet" class="arcade-cabinet">
-      <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">
       <img class="doors-cabinet" src="/static/assets/lucky-doors-cabinet.png" width="686" height="1008" alt="">
-      <div class="wheel-face"><svg class="weighted-dial" id="wheelDial" viewBox="-100 -100 200 200" role="img" aria-label="Lucky Wheel"></svg><i class="wheel-hub" aria-hidden="true"></i></div>
       <div class="door-interior"></div><b class="door-number"></b>
       <div class="door-wing door-left"></div><div class="door-wing door-right"></div>
     </div>
@@ -252,6 +251,21 @@
     <section id="plinkoStage" class="plinko-stage" aria-label="Quick Plinko draw" hidden>
       <div id="plinkoMachine" class="plinko-machine" hidden>
         <div id="plinkoBoard"></div>
+        <div class="quick-wheel-cabinet">
+          <img class="wheel-cabinet" src="/static/assets/lucky-wheel-cabinet.png" width="683" height="1007" alt="">
+          <div class="wheel-face"><svg class="weighted-dial" id="wheelDial" viewBox="-100 -100 200 200" role="img" aria-label="Lucky Wheel"></svg><i class="wheel-hub" aria-hidden="true"></i></div>
+          <svg class="quick-wheel-pointer" id="quickWheelPointer" viewBox="0 0 74 79" aria-hidden="true">
+            <defs>
+              <linearGradient id="wheelPointerMetal" x2="100%" y2="90%">
+                <stop stop-color="#fff8c9"/><stop offset=".35" stop-color="#f3a61b"/>
+                <stop offset=".5" stop-color="#fff3a3"/><stop offset="1" stop-color="#a44708"/>
+              </linearGradient>
+            </defs>
+            <path d="M4 7Q37 0 70 7L37 76Z" fill="url(#wheelPointerMetal)" stroke="#ffe381" stroke-width="3"/>
+            <path d="M15 13H59L37 62Z" fill="#152754" stroke="#a96312" stroke-width="2"/>
+            <circle cx="37" cy="29" r="9" fill="#fff3a8"/>
+          </svg>
+        </div>
       </div>
       <div class="plinko-progress">
         <svg class="plinko-panel-art" viewBox="0 0 440 423" preserveAspectRatio="none" aria-hidden="true">
@@ -412,7 +426,6 @@
           <p class="plinko-led-label">LANDED RESULT</p>
           <span id="plinkoResultDigit" class="plinko-scoreboard-digit plinko-led-digit" aria-live="polite"></span>
         </div>
-        <div id="wheelKey" class="wheel-key" aria-label="Available wheel digits" hidden></div>
         <button id="plinkoDrop" class="primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>Drop ball</button>
         <p id="plinkoMessage" class="plinko-message" role="status"></p>
       </div>

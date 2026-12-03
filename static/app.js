@@ -52,11 +52,13 @@ function startAppBackground() {
 }
 
 function staffRoundInProgress() {
-  return staffProjectorState?.plinko_active === true || ['spinning','winner_selected'].includes(staffProjectorState?.phase);
+  return staffProjectorState?.plinko_active === true || staffProjectorState?.wheel_active === true ||
+    ['spinning','winner_selected'].includes(staffProjectorState?.phase);
 }
 
 function staffDrawBlocked(prize) {
-  return staffRoundInProgress() && !(staffProjectorState.plinko_active && isStaffPlinko(prize));
+  return staffRoundInProgress() && !(staffProjectorState.plinko_active && isStaffPlinko(prize))
+    && !(staffProjectorState.wheel_active && isStaffWheel(prize));
 }
 
 function updateDrawAvailability() {
@@ -66,12 +68,13 @@ function updateDrawAvailability() {
   const busy = changing || state.prizeImageUploading || status?.offline === true;
   const selectedPrize = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   const plinko = isStaffPlinko(selectedPrize);
+  const wheel = isStaffWheel(selectedPrize);
   if (button) {
     const waiting = staffDrawBlocked(selectedPrize) && !status?.uncertain;
     button.disabled = busy || !selectedPrize || waiting;
     button.title = waiting ? 'Finish the current draw on the projector first.' : '';
     button.textContent = status?.uncertain ? 'Retry same draw' : plinko ? 'Open Quick Plinko'
-      : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
+      : wheel ? 'Open Lucky Wheel' : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
   }
   document.querySelectorAll('.reward-card-tile').forEach(card => {
     card.disabled = changing;
@@ -1572,6 +1575,11 @@ function isStaffPlinko(prize) {
     && String(prize.id) === String(staffProjectorState.plinko_prize_id);
 }
 
+function isStaffWheel(prize) {
+  return prize != null && staffProjectorState?.wheel_prize_id != null
+    && String(prize.id) === String(staffProjectorState.wheel_prize_id);
+}
+
 async function drawWinner(event) {
   event.preventDefault();
   if (state.drawing || staffPrizeSelectionPending) return;
@@ -1580,8 +1588,9 @@ async function drawWinner(event) {
   const selected = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
   if (!selected) return;
   if (staffDrawBlocked(selected) && !window.EventDeskStorage?.current().uncertain) return;
-  if (isStaffPlinko(selected) && !window.EventDeskStorage?.current().uncertain) {
-    openProjectorWindow(selected.id);
+  const wheel = isStaffWheel(selected);
+  if ((wheel || isStaffPlinko(selected)) && !window.EventDeskStorage?.current().uncertain) {
+    openProjectorWindow(selected.id, wheel ? 'wheel' : 'plinko');
     return;
   }
   let prizeId = selected.id;
@@ -1828,16 +1837,16 @@ function bindProjectorVolumes() {
   window.addEventListener('storage', event => { if (event.key === audio.volumeKey) update(); });
 }
 
-function openProjectorWindow(plinkoPrizeId) {
-  const plinko = typeof plinkoPrizeId === 'number' || typeof plinkoPrizeId === 'string';
+function openProjectorWindow(prizeId, game = 'plinko') {
+  const gamePrize = typeof prizeId === 'number' || typeof prizeId === 'string';
   if (projectorPopup && !projectorPopup.closed) {
-    if (plinko) projectorPopup.postMessage({type:'eventdesk-open-plinko', prizeId:plinkoPrizeId}, location.origin);
+    if (gamePrize) projectorPopup.postMessage({type:'eventdesk-open-' + game, prizeId}, location.origin);
     projectorPopup.focus();
     setProjectorButtonState('open');
     return;
   }
   setProjectorButtonState('opening');
-  const url = plinko ? `/projector?plinko=${encodeURIComponent(plinkoPrizeId)}` : '/projector?intro=1';
+  const url = gamePrize ? '/projector?' + new URLSearchParams({[game]:prizeId}) : '/projector?intro=1';
   const projector = window.open(url, 'eventdesk-projector');
   if (!projector) {
     setProjectorButtonState('closed');

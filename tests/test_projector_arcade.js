@@ -9,12 +9,11 @@ test('the live wheel gives each candidate the same angular share, including tiny
   for (const counts of [[7],[1,2,7],[2000,1,1],Array(10).fill(3)]) {
     const slots = counts.map((count,i) => ({digit:String(i),count}));
     const sectors = window.EventDeskWeightedWheel.sectors(slots);
-    const total = counts.reduce((sum,n) => sum+n);
     assert.equal(sectors.length, slots.length);
     let end = 0;
     for (const s of sectors) {
       assert.equal(s.start,end);
-      assert.ok(Math.abs((s.end-s.start)/360 - s.count/total) < 1e-12);
+      assert.ok(Math.abs((s.end-s.start)/360 - 1 / slots.length) < 1e-12);
       assert.ok(s.start < s.middle && s.middle < s.end);
       end = s.end;
     }
