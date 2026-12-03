@@ -282,7 +282,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       {transform:'translate(-50%, -50%) scale(1)'},
       {transform:`translate(calc(-50% + ${x * .52}px), calc(-50% + ${y * .62 - 22}px)) scale(${quick ? .72 : 1.1})`, offset:.56},
       {transform:`translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${finishScale})`}
-    ], {duration:quick ? 250 : 460, easing:'cubic-bezier(.38,.06,.21,1)'});
+    ], {duration:quick ? 310 : 460, easing:'cubic-bezier(.38,.06,.21,1)'});
     return movement.finished.catch(() => {}).finally(() => {
       digit.remove();
       target.classList.remove('is-receiving');
@@ -302,7 +302,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       if (quick && action === 'drop' && !replay) rememberReveal({id:body.draw_id, round:body.round});
       if (quick && action !== 'start' && !replay) {
         await boardReady;
-        resultDigit.textContent = '';
+        if (resultDigit.textContent) await pause(180);
       }
       const result = action === 'reveal' ? null : await request(action, body);
       const next = result?.draw ?? draw;
@@ -312,12 +312,13 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         presentingRound = true;
         const forced = before.slots.length === 1;
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
+        if (resultDigit) resultDigit.textContent = '';
         if (!forced) audio?.startDraw();
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
         if (resultDigit) setScoreboardDigit(resultDigit, round.selected_digit);
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
-        await pause(quick ? 320 : (forced ? 420 : 680));
+        await pause(quick ? 520 : (forced ? 420 : 680));
         await transfer(resultDigit ?? slot, before.prefix.length);
         if (quick) {
           const count = before.round + 1;
@@ -353,7 +354,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         if (!quick) await pause(action === 'start' ? 560 : 270);
       } else if (visibleDraw?.status === 'completed' && round && selected && !replay) {
         if (!quick) display();
-        await pause(quick ? 440 : 680);
+        await pause(quick ? 540 : 680);
       }
       if (visibleDraw?.status !== 'completed' || !round || replay) {
         if (round && !replay) await pause(quick ? 85 : 150);

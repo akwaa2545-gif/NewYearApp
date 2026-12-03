@@ -300,9 +300,22 @@ window.EventDeskPlinkoBoard = (() => {
         <circle cx="350" cy="169" r="58" fill="url(#plinko-art-gold-edge)" stroke="#ffeeb5" stroke-width="2.7"/>
         <circle cx="350" cy="169" r="48" fill="url(#plinko-art-gold-face)" stroke="#fff1a9" stroke-width="1.5"/>
         <circle cx="350" cy="169" r="43" fill="url(#plinko-art-launcher-well)" stroke="#753505" stroke-width="3.6"/>
+        <g class="plinko-launcher-rotor" fill="none">
+          <circle cx="350" cy="169" r="36" stroke="#261004" stroke-width="6.2"/>
+          <circle cx="350" cy="169" r="35.5" stroke="#c78024" stroke-width="2"
+                  stroke-dasharray="2.5 7.64" opacity=".61"/>
+          <path d="M334 139A34 34 0 0 1 353 135M379 185A34 34 0 0 1 365 199M319 181A34 34 0 0 1 318 164"
+                stroke="url(#plinko-art-metal-reflection)" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+        <path d="M323 180L330 197M377 180L370 197" fill="none"
+              stroke="#ce832b" stroke-width="2.35" stroke-linecap="round" opacity=".82"/>
         <path d="M314 146A43 43 0 0 1 384 144M306 174A44 44 0 0 0 324 204"
               fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="3" stroke-linecap="round"/>
         <path d="M308 193A48 48 0 0 0 392 193" fill="none" stroke="#f4a73b" stroke-width="4" opacity=".79"/>
+        <path class="plinko-launcher-latch plinko-launcher-latch--left" d="M327 197Q333 206 350 207V215Q334 214 324 205Z"
+              fill="url(#plinko-art-gold-face)" stroke="#ffe9a4" stroke-width="1.1"/>
+        <path class="plinko-launcher-latch plinko-launcher-latch--right" d="M373 197Q367 206 350 207V215Q366 214 376 205Z"
+              fill="url(#plinko-art-gold-face)" stroke="#ffe9a4" stroke-width="1.1"/>
         <circle cx="315" cy="205" r="8" fill="#24bfff" filter="url(#plinko-art-glow)"/>
         <circle cx="385" cy="205" r="8" fill="#24bfff" filter="url(#plinko-art-glow)"/>
         <circle cx="315" cy="205" r="3.2" fill="#d3efff"/>
@@ -669,7 +682,7 @@ window.EventDeskPlinkoBoard = (() => {
       }
 
       const started = performance.now();
-      const duration = 400;
+      const duration = 470;
       let morphFrame;
       resize(0);
       morphReady = new Promise(resolve => {
