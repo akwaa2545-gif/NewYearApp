@@ -254,6 +254,65 @@
         <div id="plinkoBoard"></div>
       </div>
       <div class="plinko-progress">
+        <svg class="plinko-panel-art" viewBox="0 0 440 408" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="plinko-panel-gold" x2=".72" y2="1" gradientUnits="objectBoundingBox">
+              <stop stop-color="#331503"/><stop offset=".09" stop-color="#fff4be"/>
+              <stop offset=".18" stop-color="#c37c1c"/><stop offset=".32" stop-color="#7b3d0b"/>
+              <stop offset=".46" stop-color="#ffe898"/><stop offset=".55" stop-color="#fff9db"/>
+              <stop offset=".66" stop-color="#8b4c0a"/><stop offset=".8" stop-color="#ffcb56"/>
+              <stop offset=".88" stop-color="#ffefae"/><stop offset="1" stop-color="#713304"/>
+            </linearGradient>
+            <linearGradient id="plinko-panel-metal" x2="1" y2=".16" gradientUnits="objectBoundingBox">
+              <stop stop-color="#9d5305"/><stop offset=".09" stop-color="#ffd370"/><stop offset=".19" stop-color="#572b05"/>
+              <stop offset=".4" stop-color="#ce7a15"/><stop offset=".49" stop-color="#fff4b8"/><stop offset=".57" stop-color="#a85c0f"/>
+              <stop offset=".78" stop-color="#7b3a07"/><stop offset=".88" stop-color="#fff4b2"/><stop offset="1" stop-color="#915622"/>
+            </linearGradient>
+            <linearGradient id="plinko-panel-rail" x2="0" y2="1" gradientUnits="objectBoundingBox">
+              <stop stop-color="#f7d784"/><stop offset=".39" stop-color="#2594f7"/><stop offset=".65" stop-color="#1d247e"/>
+              <stop offset=".89" stop-color="#007ef8"/><stop offset="1" stop-color="#9ffbff"/>
+            </linearGradient>
+            <radialGradient id="plinko-panel-glass" cx=".53" cy=".1" r=".88">
+              <stop stop-color="#246bd4"/><stop offset=".37" stop-color="#0f2a73"/><stop offset=".77" stop-color="#080f36"/>
+              <stop offset="1" stop-color="#101c57"/>
+            </radialGradient>
+            <radialGradient id="plinko-panel-bloom">
+              <stop stop-color="#fff6c4"/><stop offset=".43" stop-color="#ffbf39" stop-opacity=".72"/>
+              <stop offset="1" stop-color="#ff8000" stop-opacity="0"/>
+            </radialGradient>
+            <path id="plinko-panel-outline" d="M49 61H84Q117 61 133 46Q153 28 178 28Q198 7 220 7Q242 7 262 28Q287 28 307 46Q323 61 356 61H391Q432 61 432 105V338Q432 389 384 390H56Q8 389 8 338V105Q8 61 49 61Z"/>
+            <g id="plinko-panel-lamp">
+              <circle r="15" fill="url(#plinko-panel-bloom)"/>
+              <circle r="7.6" fill="#ffcb63"/><circle r="5.6" fill="#fffad8"/>
+              <circle r="3.2" cx="-1" cy="-1" fill="#fff"/>
+            </g>
+          </defs>
+          <use href="#plinko-panel-outline" transform="translate(0 11)" fill="#070c2a" stroke="#010726" stroke-width="6"/>
+          <use href="#plinko-panel-outline" fill="url(#plinko-panel-gold)" stroke="#fff3b0" stroke-width="2.2"/>
+          <use href="#plinko-panel-outline" transform="translate(8 6) scale(.964 .968)" fill="url(#plinko-panel-metal)" stroke="#6d3809" stroke-width="3"/>
+          <use href="#plinko-panel-outline" transform="translate(22 14) scale(.9 .926)" fill="url(#plinko-panel-glass)" stroke="#fff3bd" stroke-width="2.4"/>
+          <use href="#plinko-panel-outline" transform="translate(27 18) scale(.878 .904)" fill="none" stroke="url(#plinko-panel-rail)" stroke-width="3.4"/>
+          <path d="M220 22L226 38L244 38L230 49L235 66L220 56L205 66L210 49L196 38L214 38Z"
+                fill="url(#plinko-panel-metal)" stroke="#fff6b2" stroke-width="2"/>
+          <path d="M151 47L190 77M282 47L251 77M173 39L201 72M267 39L238 72M129 62L179 77M307 62L259 77"
+                stroke="#5ce3ff" stroke-width="2" opacity=".7"/>
+          <path d="M42 368Q45 381 58 381H382Q396 381 398 368" fill="none" stroke="#20c5ff" stroke-width="4" class="plinko-panel-underlight"/>
+          <g class="plinko-panel-lamps">
+            <use href="#plinko-panel-lamp" x="42" y="78"/><use href="#plinko-panel-lamp" x="81" y="70"/>
+            <use href="#plinko-panel-lamp" x="122" y="63"/><use href="#plinko-panel-lamp" x="165" y="39"/>
+            <use href="#plinko-panel-lamp" x="275" y="39"/><use href="#plinko-panel-lamp" x="318" y="63"/>
+            <use href="#plinko-panel-lamp" x="359" y="70"/><use href="#plinko-panel-lamp" x="398" y="78"/>
+            <use href="#plinko-panel-lamp" x="20" y="119"/><use href="#plinko-panel-lamp" x="420" y="119"/>
+            <use href="#plinko-panel-lamp" x="20" y="169"/><use href="#plinko-panel-lamp" x="420" y="169"/>
+            <use href="#plinko-panel-lamp" x="20" y="219"/><use href="#plinko-panel-lamp" x="420" y="219"/>
+            <use href="#plinko-panel-lamp" x="20" y="269"/><use href="#plinko-panel-lamp" x="420" y="269"/>
+            <use href="#plinko-panel-lamp" x="20" y="319"/><use href="#plinko-panel-lamp" x="420" y="319"/>
+            <use href="#plinko-panel-lamp" x="50" y="375"/><use href="#plinko-panel-lamp" x="106" y="378"/>
+            <use href="#plinko-panel-lamp" x="163" y="378"/><use href="#plinko-panel-lamp" x="220" y="378"/>
+            <use href="#plinko-panel-lamp" x="277" y="378"/><use href="#plinko-panel-lamp" x="334" y="378"/>
+            <use href="#plinko-panel-lamp" x="390" y="375"/>
+          </g>
+        </svg>
         <dl id="plinkoStats" class="plinko-stats" hidden>
           <div>
             <dt>Draw progress</dt>
@@ -267,7 +326,7 @@
         <p id="plinkoIdLabel" class="plinko-id-label" hidden>Lucky employee ID</p>
         <div id="plinkoId" class="plinko-id" aria-label="Employee ID"></div>
         <div id="wheelKey" class="wheel-key" aria-label="Available wheel digits" hidden></div>
-        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>Draw winner</button>
+        <button id="plinkoDrop" class="projector-tool primary-tool plinko-drop" type="button" aria-keyshortcuts="Space" hidden>Drop ball</button>
         <p id="plinkoMessage" class="plinko-message" role="status"></p>
       </div>
       <button id="plinkoRetry" class="projector-tool plinko-retry" type="button" hidden>Retry connection</button>

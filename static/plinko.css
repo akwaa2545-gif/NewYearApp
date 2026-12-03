@@ -19,6 +19,36 @@
   stroke-linejoin: round;
 }
 
+.plinko-cabinet--quick .plinko-original-marquee { display: none; }
+
+.plinko-quick-title {
+  font-size: 77px;
+  letter-spacing: .045em;
+}
+
+.plinko-led-label {
+  fill: #ffe3b0;
+  font: italic 800 16px/1 "Segoe UI", sans-serif;
+  letter-spacing: .17em;
+}
+
+.plinko-led-digit {
+  font: italic 900 49px/1 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  stroke: #ff9e1d;
+  stroke-width: 1.1px;
+  paint-order: stroke fill;
+}
+
+.plinko-led-chevron { font: 800 34px/1 "Segoe UI", sans-serif; }
+.plinko-led-readout { opacity: 0; }
+.has-led-result .plinko-led-readout {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px #ff4904);
+}
+.plinko-cabinet--quick .plinko-slot-floor { filter: drop-shadow(0 0 4px currentColor); }
+.plinko-cabinet--quick .plinko-result-slot { filter: saturate(1.22); }
+
 .plinko-marquee-light,
 .plinko-frame-light,
 .plinko-neon-core {

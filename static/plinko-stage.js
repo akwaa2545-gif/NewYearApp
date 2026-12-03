@@ -16,30 +16,43 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   const storage = window.EventDeskStorage;
   const commandKey = quick ? 'eventdesk-quick-plinko-pending-command'
     : wheel ? 'eventdesk-wheel-pending-command' : 'eventdesk-plinko-pending-command';
-  const autoDrawKey = 'eventdesk-quick-plinko-auto-draw';
+  const revealKey = 'eventdesk-quick-plinko-reveal';
   let draw = null, canStart = false, startMessage = '', prizeId = null, selected = false, settled = false;
   let showId = true, working = false, syncing = false, hasPlayed = false, slotKey = '', mutation = 0;
   let pending = readPending();
   let selectedId = null, entranceTimer = null, entered = false, startAttempted = false;
   let fixedAttempt = '', presentingRound = false;
-  let autoPlaying = false, autoDrawId = null;
+  let submittingDrop = false, savedReveal = null;
   let readySlots = [], eligibleCount = 0;
   if (quick) {
-    try { autoDrawId = sessionStorage.getItem(autoDrawKey); } catch (_) {}
+    try { savedReveal = JSON.parse(sessionStorage.getItem(revealKey)); } catch (_) {}
+    machine.append(drop);
   }
 
-  function rememberAutoDraw(id) {
-    autoDrawId = id;
+  function rememberReveal(value) {
+    savedReveal = value;
     try {
-      if (id) sessionStorage.setItem(autoDrawKey, id);
-      else sessionStorage.removeItem(autoDrawKey);
-    } catch (_) { /* The current draw still works without session storage. */ }
+      if (value) sessionStorage.setItem(revealKey, JSON.stringify(value));
+      else sessionStorage.removeItem(revealKey);
+    } catch (_) { /* The current presentation still works without session storage. */ }
+  }
+
+  // The server records a unique winner as soon as only fixed digits remain.
+  // Present those recorded digits individually before unveiling the winner.
+  function shownDraw() {
+    if (!quick || draw?.status !== 'completed' || savedReveal?.id !== draw.id) return draw;
+    const round = savedReveal.round;
+    const step = draw.rounds[round];
+    if (!step) return draw;
+    return {...draw, status:'active', winner:null, round, prefix:draw.prefix.slice(0, round),
+      slots:step.slots, remaining_count:round ? draw.rounds[round - 1].remaining_count : draw.eligible_count};
   }
 
   function spinKey() {
-    if (!selected || !settled || working || draw?.status !== 'active' ||
+    const visibleDraw = shownDraw();
+    if (!selected || !settled || working || visibleDraw?.status !== 'active' ||
         String(prizeId) !== String(selectedId) || !storage || storage.current().offline) return null;
-    return draw.id + ':' + draw.round;
+    return visibleDraw.id + ':' + visibleDraw.round;
   }
 
   function canBeginQuick() {
@@ -87,6 +100,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   }
 
   function display() {
+    const draw = shownDraw();
     const visible = selected && settled;
     const active = draw?.status === 'active';
     const completed = draw?.status === 'completed' && Boolean(draw.winner);
@@ -105,9 +119,9 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     drop.title = forced ? 'Only one digit is possible in this round' : wheel ? 'Spin wheel (Spacebar)' : 'Drop ball (Spacebar)';
     if (wheel) drop.disabled = spinKey() === null;
     if (quick) {
-      drop.disabled = autoPlaying || (spinKey() === null && !canBeginQuick());
-      drop.textContent = autoPlaying ? 'Drawing…' : pending ? 'Retry draw' : 'Draw winner';
-      drop.title = 'Reveal all seven digits (Spacebar)';
+      drop.disabled = submittingDrop || (spinKey() === null && !canBeginQuick());
+      drop.textContent = 'DROP BALL';
+      drop.title = pending ? 'Retry the current drop (Spacebar)' : 'Drop one ball (Spacebar)';
     }
     const length = draw?.id_length || (quickReady ? 7 : 0);
     stats.hidden = !active && !quickReady;
@@ -150,6 +164,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       startAttempted = false;
       slotKey = '';
       board.reset();
+      board.showResult?.();
       message.textContent = '';
     }
     selected = visible;
@@ -157,10 +172,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     settled = ready;
     showId = showEmployeeId;
     display();
-    if (quick && draw && [draw.id, 'start:' + draw.prize_id].includes(autoDrawId) &&
-        !pending && spinKey() !== null) {
-      void playQuickDraw();
-    }
     if (wheel && visible && ready && !working && !document.hidden && !pending && !storage?.current().offline &&
         draw?.status === 'active' && draw.slots.length === 1 && fixedAttempt !== slotKey) {
       fixedAttempt = slotKey;
@@ -258,31 +269,33 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     if (working || (!replay && !settled)) return;
     mutation += 1;
     working = true;
-    const before = draw;
+    const before = shownDraw();
     message.textContent = '';
     delete message.dataset.availability;
     display();
     onChange();
     try {
-      const result = await request(action, body);
-      const next = result.draw;
-      const round = action === 'drop' && before?.id === next.id && before.round === body.round && next.round > body.round
+      if (quick && action === 'drop' && !replay) rememberReveal({id:body.draw_id, round:body.round});
+      if (quick && action !== 'start' && !replay) board.showResult?.();
+      const result = action === 'reveal' ? null : await request(action, body);
+      const next = result?.draw ?? draw;
+      const round = action !== 'start' && before?.id === next.id && before.round === body.round && next.round > body.round
         ? next.rounds[body.round] : null;
       if (round && selected && !replay) {
         presentingRound = true;
         const forced = before.slots.length === 1;
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
-        if (!forced) audio?.startDraw();
+        if (!forced || quick) audio?.startDraw();
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
+        if (quick) board.showResult?.(round.selected_digit);
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
-        await pause(quick ? (forced ? 0 : 155) : (forced ? 420 : 680));
-        if (!quick || !forced) await transfer(slot, before.prefix.length);
+        await pause(quick ? (forced ? 140 : 210) : (forced ? 420 : 680));
+        await transfer(slot, before.prefix.length);
         if (quick) {
-          renderDigits(next.prefix, next.id_length, next.status === 'active');
-          if (next.prefix.length > before.prefix.length + 1) {
-            message.textContent = 'One employee remains. The remaining digits are fixed.';
-          }
+          const count = before.round + 1;
+          renderDigits(next.prefix.slice(0, count), next.id_length, count < next.id_length);
+          rememberReveal(next.status === 'completed' && count < next.round ? {id:next.id, round:count} : null);
         } else if (wheel) {
           renderDigits(next.prefix.slice(0, before.round + 1), next.id_length, true);
           for (const step of next.rounds.slice(before.round + 1)) {
@@ -305,21 +318,19 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         }
       }
       presentingRound = false;
-      accept(result);
-      if (draw?.status === 'active') {
+      if (result) accept(result);
+      const visibleDraw = shownDraw();
+      if (visibleDraw?.status === 'active') {
         hasPlayed = true;
         display();
         await pause(quick ? 100 : action === 'start' ? 560 : 270);
-      } else if (draw?.status === 'completed' && round && selected && !replay) {
-        display();
-        await pause(680);
+      } else if (visibleDraw?.status === 'completed' && round && selected && !replay) {
+        if (!quick) display();
+        await pause(quick ? 440 : 680);
       }
-      if (draw?.status !== 'completed' || !round || replay) {
-        // Allow the metallic lock cue to finish before restoring music.
-        if (!quick) {
-          if (round && !replay) await pause(150);
-          audio?.reset();
-        }
+      if (visibleDraw?.status !== 'completed' || !round || replay) {
+        if (round && !replay) await pause(quick ? 85 : 150);
+        audio?.reset();
       }
       message.textContent = '';
       return true;
@@ -332,7 +343,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       working = false;
       display();
       onChange();
-      if (!replay && selected && before?.status === 'active' && draw?.status === 'completed') onWinner();
+      if (!replay && selected && before?.status === 'active' && shownDraw()?.status === 'completed') onWinner();
     }
   }
 
@@ -372,36 +383,33 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     void act(command.action, command.body);
   }
 
-  async function playQuickDraw() {
+  async function dropQuickBall() {
     const start = canBeginQuick();
-    if (autoPlaying || (!start && spinKey() === null)) return;
-    autoPlaying = true;
-    rememberAutoDraw(start ? 'start:' + selectedId : draw.id);
+    if (submittingDrop || (!start && spinKey() === null)) return;
+    submittingDrop = true;
     display();
     try {
       if (start && (!await act('start', pending?.body || {prize_id:prizeId}) || draw?.status !== 'active')) return;
-      const id = draw.id;
-      rememberAutoDraw(id);
-      while (draw?.id === id && spinKey() !== null) {
-        const command = pending || {action:'drop', body:{draw_id:id, round:draw.round}};
-        if (!await act(command.action, command.body)) break;
-      }
+      const visibleDraw = shownDraw();
+      if (spinKey() === null) return;
+      const action = draw.status === 'completed' ? 'reveal' : 'drop';
+      const command = pending || {action, body:{draw_id:visibleDraw.id, round:visibleDraw.round}};
+      await act(command.action, command.body);
     } finally {
-      rememberAutoDraw(null);
-      autoPlaying = false;
+      submittingDrop = false;
       display();
       onChange();
     }
   }
 
-  const dropInput = quick ? playQuickDraw : dropBall;
+  const dropInput = quick ? dropQuickBall : dropBall;
   drop.addEventListener('click', dropInput);
   document.addEventListener('keydown', event => {
-    if (!selected || (draw?.status !== 'active' && !canBeginQuick()) || event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+    if (!selected || (shownDraw()?.status !== 'active' && !canBeginQuick()) || event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         || event.target.closest?.('input, select, textarea, [contenteditable], a, button:not(#plinkoDrop)')) return;
     event.preventDefault();
     if (!event.repeat) void dropInput();
   });
-  return {show, sync, busy:() => working, draw:() => draw};
+  return {show, sync, busy:() => working || submittingDrop, draw:shownDraw};
 }
 })(window);

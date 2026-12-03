@@ -242,43 +242,71 @@ test('Plinko auto-starts once after entry and eligibility, and cancels a dismiss
   assert.equal(f.node('plinkoDrop').disabled, false);
 });
 
-test('Quick Plinko runs all seven rounds from one press and ignores repeated clicks', async () => {
+test('Quick Plinko reveals one landed digit per press, including a saved fixed suffix', async () => {
   const f = fixture();
   const digits = '0100012', requests = [], landings = [];
+  const slots = [{digit:'0'},{digit:'1'}];
+  const completedSteps = Array.from(digits, (digit, index) => ({
+    selected_digit:digit, slots:index < 2 ? slots : [{digit}], remaining_count:index ? 1 : 2
+  }));
+  f.context.sessionStorage = f.context.localStorage;
+  let serverRound = 0, releaseBall, resultShown;
   const response = round => ({
     prize_id:7, can_start:false, draw:{
       id:'q-demo', prize_id:7, round, id_length:7, status:round === 7 ? 'completed' : 'active',
-      remaining_count:7, prefix:digits.slice(0, round),
+      eligible_count:3, remaining_count:round ? 2 : 3, prefix:digits.slice(0, round),
       winner:round === 7 ? {employee_id:digits} : null,
-      slots:round === 7 ? [] : round === 1 ? [{digit:'1'}] : [{digit:'0'},{digit:'1'}],
-      rounds:Array.from(digits.slice(0, round), digit => ({selected_digit:digit}))
+      slots:round === 7 ? [] : slots,
+      rounds:completedSteps.slice(0, round)
     }
   });
   f.context.window.EventDeskPlinkoBoard = {create:() => ({
-    reset() {}, render() {}, play:(digit, {forced}) => { landings.push([digit, forced]); }
+    reset() {}, render() {}, showResult:digit => { resultShown = digit; },
+    play(digit, {forced}) {
+      landings.push([digit, forced]);
+      if (landings.length === 1) return new Promise(resolve => { releaseBall = resolve; });
+    }
   })};
   f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'test',
     beginRequest() {}, completeOperation:async () => true, update() {}};
   f.context.fetch = async (path, options) => {
-    let round = 0;
     if (path === '/api/plinko/drop') {
-      round = JSON.parse(options.body).round;
+      const round = JSON.parse(options.body).round;
       requests.push(round);
-      round += 1;
+      serverRound = round === 0 ? 1 : 7;
     }
-    return {ok:true, headers:{get:() => null}, json:async () => response(round)};
+    return {ok:true, headers:{get:() => null}, json:async () => response(serverRound)};
   };
   f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
-  const game = f.run("window.EventDeskPlinkoStage.create({quick:true,reducedMotion:{matches:true},getCsrf:() => 'test',onChange() {},onWinner() {}})");
+  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,reducedMotion:{matches:true},getCsrf:() => 'test',onChange() {},onWinner() {}})");
+  const game = create();
+  const selected = {visible:true, ready:true, selectedId:7, showEmployeeId:true};
   await game.sync();
-  game.show({visible:true, ready:true, selectedId:7, showEmployeeId:true});
+  game.show(selected);
   assert.deepEqual(requests, []);
   const completion = f.node('plinkoDrop').listeners.click();
   await f.node('plinkoDrop').listeners.click();
+  await f.settle();
+  assert.equal(resultShown, undefined);
+  releaseBall();
   await completion;
-  assert.deepEqual(requests, [0, 1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(landings[1], ['1', true]);
-  assert.equal(game.draw().winner.employee_id, digits);
+  assert.deepEqual(requests, [0]);
+  assert.equal(resultShown, '0');
+  assert.equal(game.draw().prefix, '0');
+  await f.node('plinkoDrop').listeners.click();
+  assert.equal(game.draw().prefix, '01');
+  assert.equal(game.draw().winner, null);
+  const refreshed = create();
+  await refreshed.sync();
+  refreshed.show(selected);
+  assert.equal(refreshed.draw().prefix, '01');
+  for (let length = 3; length <= 7; length++) {
+    await f.node('plinkoDrop').listeners.click();
+    assert.equal(refreshed.draw().prefix, digits.slice(0, length));
+  }
+  assert.deepEqual(requests, [0, 1]);
+  assert.deepEqual(landings[2], ['0', true]);
+  assert.equal(refreshed.draw().winner.employee_id, digits);
 });
 
 test('unchanged projector snapshots do not rebuild cards, even when server time advances', () => {

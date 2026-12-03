@@ -222,6 +222,7 @@ window.EventDeskPlinkoBoard = (() => {
         <path d="M18 671 Q43 693 350 694 Q662 693 684 671" fill="none" stroke="#ffcd4d" stroke-width="2"/>
         <path d="M27 672 Q77 693 350 692 Q613 691 675 674" fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="4"/>
         <g class="plinko-base-lights"></g>
+        <g class="plinko-original-marquee">
         <path d="M49 43 Q71 17 350 14 Q625 17 653 44 Q678 59 667 94 L651 137 Q640 154 612 147 Q349 116 91 148 Q65 152 54 135 L38 94 Q26 61 49 43Z"
           transform="translate(4 9)" fill="url(#plinko-art-depth)" stroke="#481f09" stroke-width="2"/>
         <path d="M56 31 Q85 12 350 10 Q615 12 645 31 Q671 43 673 73 L658 113 Q652 141 622 137 Q350 106 78 137 Q49 141 42 113 L27 73 Q30 43 56 31Z"
@@ -236,12 +237,71 @@ window.EventDeskPlinkoBoard = (() => {
         <g class="plinko-marquee-lights"></g>
         <text class="plinko-marquee-title" fill="url(#plinko-art-letters)" stroke="#743105" stroke-width="4" transform="translate(0 4)"><textPath href="#plinko-art-arc" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
         <text class="plinko-marquee-title" fill="url(#plinko-art-letters)" stroke="#fff5ae" stroke-width="1.65" filter="url(#plinko-art-letter-bloom)"><textPath href="#plinko-art-arc" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
+        </g>
       </g>
+      <!-- Quick Plinko marquee -->
       <polyline class="plinko-ball-trail" fill="none" stroke="#ffc647" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"
         filter="url(#plinko-art-glow)" aria-hidden="true"/>
       <circle class="plinko-ball" r="${BALL_RADIUS}" visibility="hidden" fill="url(#plinko-art-ball)"
         stroke="#fff3a2" stroke-width="1" filter="url(#plinko-art-ball-shine)" aria-hidden="true"/>
     </svg>`;
+
+  const quickMarquee = `
+    <defs>
+      <path id="plinko-art-fan" d="M17 99C25 33 177 5 350 5S675 33 683 99C688 122 669 151 647 167Q350 127 53 167C31 151 12 122 17 99Z"/>
+      <clipPath id="plinko-art-fan-mask"><use href="#plinko-art-fan" transform="translate(14 9) scale(.96 .91)"/></clipPath>
+      <path id="plinko-art-quick-title" d="M91 117Q350 51 609 117"/>
+      <pattern id="plinko-art-letter-bulbs" width="11" height="11" patternUnits="userSpaceOnUse">
+        <circle cx="5.5" cy="5.5" r="4.4" fill="#fff07b" opacity=".75"/><circle cx="5.5" cy="5.5" r="2.4" fill="#fffde9"/>
+      </pattern>
+      <pattern id="plinko-art-led-dots" width="3.4" height="3.4" patternUnits="userSpaceOnUse">
+        <circle cx="1.7" cy="1.7" r=".9" fill="#ff4c14" opacity=".55"/>
+      </pattern>
+      <linearGradient id="plinko-art-quick-led" x2="0" y2="1" gradientUnits="objectBoundingBox">
+        <stop stop-color="#230208"/><stop offset=".63" stop-color="#520805"/><stop offset="1" stop-color="#230107"/>
+      </linearGradient>
+      <radialGradient id="plinko-art-neon-fan">
+        <stop stop-color="#2344b2"/><stop offset=".63" stop-color="#090d4a"/><stop offset="1" stop-color="#140f38"/>
+      </radialGradient>
+    </defs>
+    <g aria-hidden="true">
+      <path d="M590 420L623 442L735 583V687Q660 709 580 700L606 671Z" fill="url(#plinko-art-depth)" stroke="#d8983a" stroke-width="2"/>
+      <path d="M613 540L708 567L735 602V685Q667 710 579 700L611 675Z" fill="url(#plinko-art-rail)" stroke="#ffd98a" stroke-width="1.6"/>
+      <path d="M25 688Q81 712 350 712Q659 712 734 690" fill="none" stroke="#1dcfff" stroke-width="6" filter="url(#plinko-art-glow)"/>
+      <path d="M25 688Q81 712 350 712Q659 712 734 690" fill="none" stroke="#a8faff" stroke-width="2.3"/>
+      <use href="#plinko-art-fan" transform="translate(0 8)" fill="url(#plinko-art-depth)" stroke="#351b2a" stroke-width="5"/>
+      <use href="#plinko-art-fan" fill="url(#plinko-art-heading-rim)" stroke="#fff2bf" stroke-width="2.3"/>
+      <use href="#plinko-art-fan" transform="translate(14 9) scale(.96 .91)" fill="url(#plinko-art-neon-fan)" stroke="#fbc54b" stroke-width="2"/>
+      <g clip-path="url(#plinko-art-fan-mask)" opacity=".88">
+        <path d="M116 155L4 49L199 128ZM126 137L59 16L216 116ZM160 115L115 0L235 108Z
+                 M584 155L696 49L501 128ZM574 137L641 16L484 116ZM540 115L585 0L465 108Z" fill="#284bcb"/>
+        <path d="M100 143L8 75L197 140ZM155 138L50 35L217 131ZM600 143L692 75L503 140ZM545 138L650 35L483 131Z" fill="#8a22c6"/>
+        <path d="M119 151L20 119L183 149ZM580 151L679 119L517 149Z" fill="#08cffa"/>
+        <path d="M131 141L70 28M177 125L109 6M569 141L630 28M523 125L591 6" fill="none" stroke="#ffd764" stroke-width="6" filter="url(#plinko-art-glow)"/>
+        <g class="plinko-fan-lights"></g>
+      </g>
+      <path d="M51 51Q145 9 350 9Q557 9 647 51" fill="none" stroke="url(#plinko-art-metal-reflection)" stroke-width="4"/>
+      <text class="plinko-marquee-title plinko-quick-title" fill="url(#plinko-art-letters)" stroke="#86330a" stroke-width="7" transform="translate(0 4)"><textPath href="#plinko-art-quick-title" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
+      <text class="plinko-marquee-title plinko-quick-title" fill="url(#plinko-art-letters)" stroke="#fff0a3" stroke-width="2.4" filter="url(#plinko-art-letter-bloom)"><textPath href="#plinko-art-quick-title" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
+      <text class="plinko-marquee-title plinko-quick-title" fill="url(#plinko-art-letter-bulbs)" opacity=".8"><textPath href="#plinko-art-quick-title" startOffset="50%" text-anchor="middle">PLINKO</textPath></text>
+      <path d="M133 133Q134 116 157 112Q350 84 543 112Q566 116 567 133L574 188Q575 209 553 209H147Q125 209 126 188Z"
+            transform="translate(0 5)" fill="#532607"/>
+      <path d="M133 133Q134 116 157 112Q350 84 543 112Q566 116 567 133L574 188Q575 209 553 209H147Q125 209 126 188Z"
+            fill="url(#plinko-art-gold-face)" stroke="#ffeaa1" stroke-width="3"/>
+      <path d="M147 135Q148 125 163 121Q350 95 537 121Q552 125 553 135L559 184Q561 193 550 193H150Q139 193 141 184Z"
+            fill="url(#plinko-art-quick-led)" stroke="#ffb14b" stroke-width="3"/>
+      <path d="M147 135Q148 125 163 121Q350 95 537 121Q552 125 553 135L559 184Q561 193 550 193H150Q139 193 141 184Z"
+            fill="url(#plinko-art-led-dots)" stroke="#ff4518" stroke-width="1.5"/>
+      <path d="M152 127Q350 103 548 127" fill="none" stroke="#fff0a6" stroke-width="2" opacity=".76"/>
+      <text class="plinko-led-label" x="350" y="133" text-anchor="middle">LANDED RESULT</text>
+      <g class="plinko-led-readout" fill="#ffe552">
+        <text class="plinko-led-chevron" x="269" y="176" text-anchor="middle">»</text>
+        <text class="plinko-led-chevron" x="431" y="176" text-anchor="middle">«</text>
+        <text class="plinko-led-digit" x="350" y="183" text-anchor="middle"></text>
+      </g>
+      <path d="M245 211H455L385 323H315Z" fill="url(#plinko-art-beam)" opacity=".61"/>
+      <path d="M300 210L331 274M350 210V292M400 210L369 274" stroke="#7be6ff" stroke-width="2" opacity=".32"/>
+    </g>`;
 
   function node(tag, attributes = {}) {
     const element = document.createElementNS(SVG_NS, tag);
@@ -249,12 +309,12 @@ window.EventDeskPlinkoBoard = (() => {
     return element;
   }
 
-  function drawLamps(svg, ref) {
+  function drawLamps(svg, ref, quick) {
     for (const side of [1, -1]) {
       for (let index = 0; index < 12; index++) {
         const fraction = index / 11;
         const x = CENTER + side * (218 + 67 * fraction);
-        addLamp('.plinko-frame-lights', x, 144 + 508 * fraction, 6.4 + fraction * 1.65, index);
+        addLamp('.plinko-frame-lights', x, 144 + 508 * fraction, (quick ? 8.4 : 6.4) + fraction * 1.65, index);
       }
     }
     for (let index = 0; index < 25; index++) {
@@ -266,9 +326,16 @@ window.EventDeskPlinkoBoard = (() => {
     for (let index = 0; index < 9; index++) {
       addLamp('.plinko-base-lights', 43 + index * 77, 687 + 11 * Math.sin(index * Math.PI / 8), 5.3, index);
     }
+    if (quick) {
+      for (const side of [-1, 1]) {
+        for (let index = 0; index < 5; index++) {
+          addLamp('.plinko-fan-lights', CENTER + side * (287 - index * 16), 132 - index * 20, 6.4, index);
+        }
+      }
+    }
 
     function addLamp(layer, x, y, radius, index) {
-      const marquee = layer === '.plinko-marquee-lights';
+      const marquee = layer !== '.plinko-frame-lights' && layer !== '.plinko-base-lights';
       const ring = node('circle', {cx:x, cy:y, r:radius + 1.75, fill:'#743300', stroke:'#ffd980', 'stroke-width':'.65'});
       const halo = node('circle', {cx:x, cy:y, r:radius * (marquee ? 3.0 : 2.45), fill:ref(marquee ? 'marquee-halo' : 'lamp-halo')});
       const lamp = node('circle', {cx:x, cy:y, r:radius, fill:ref('bulb')});
@@ -350,7 +417,8 @@ window.EventDeskPlinkoBoard = (() => {
     const prefix = `plinko-art-${++cabinetCount}-`;
     const ref = name => `url(#${prefix}${name})`;
     root.classList.add('plinko-cabinet');
-    root.innerHTML = artwork.replaceAll('plinko-art-', prefix);
+    root.classList.toggle('plinko-cabinet--quick', quick);
+    root.innerHTML = artwork.replace('<!-- Quick Plinko marquee -->', quick ? quickMarquee : '').replaceAll('plinko-art-', prefix);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const svg = root.querySelector('svg');
@@ -358,9 +426,11 @@ window.EventDeskPlinkoBoard = (() => {
     const slots = svg.querySelector('.plinko-slots');
     const ball = svg.querySelector('.plinko-ball');
     const trail = svg.querySelector('.plinko-ball-trail');
-    drawLamps(svg, ref);
+    drawLamps(svg, ref, quick);
+    const resultDigit = svg.querySelector('.plinko-led-digit');
+    const startY = quick ? 226 : START_Y;
 
-    const pegRows = (quick ? [222, 306, 391, 477, 563] : PEG_Y).map((y, rowIndex) => {
+    const pegRows = (quick ? [269, 318, 367, 416, 465, 514, 563] : PEG_Y).map((y, rowIndex) => {
       const count = rowIndex % 2 === 0 ? 9 : 10;
       const spread = 189 + (y - PEG_Y[0]) * .155;
       return Array.from({length: count}, (_, index) => {
@@ -384,7 +454,7 @@ window.EventDeskPlinkoBoard = (() => {
     }
 
     function parkBall() {
-      moveBall(CENTER, START_Y);
+      moveBall(CENTER, startY);
       ball.setAttribute('visibility', 'visible');
     }
 
@@ -430,13 +500,13 @@ window.EventDeskPlinkoBoard = (() => {
       if (!selected) return Promise.resolve(null);
       const {element, x, entryX} = selected;
       parkBall();
-      if (forced || reducedMotion.matches) {
-        if (!forced) moveBall(x, BIN_LANDING);
+      if ((forced && !quick) || reducedMotion.matches) {
+        if (!forced || quick) moveBall(x, BIN_LANDING);
         element.classList.add('is-landed');
         return Promise.resolve(element);
       }
 
-      const path = [{x:CENTER, y:START_Y, duration:0}];
+      const path = [{x:CENTER, y:startY, duration:0}];
       for (const [index, row] of pegRows.entries()) {
         const from = path.at(-1);
         const progress = (index + 1) / pegRows.length;
@@ -448,7 +518,7 @@ window.EventDeskPlinkoBoard = (() => {
         const contact = BALL_RADIUS + PEG_RADIUS;
         const touchX = contact * direction * .51;
         const touchY = Math.sqrt(contact ** 2 - touchX ** 2);
-        const duration = quick ? (index === 0 ? 165 : 143) : (index === 0 ? 268 : 193 - 3 * index);
+        const duration = quick ? (index === 0 ? 138 : 110) : (index === 0 ? 268 : 193 - 3 * index);
         path.push({x:peg.x + touchX, y:peg.y - touchY, duration,
           peg:peg.element, pegY:peg.y, escapeX:peg.x + direction * (contact + .9)});
       }
@@ -464,7 +534,7 @@ window.EventDeskPlinkoBoard = (() => {
       return new Promise(resolve => {
         settle = resolve;
         function step(stamp) {
-          const position = stamp - started;
+          const position = (stamp - started) * (quick && forced ? 1.34 : 1);
           let contactIndex = null;
           while (segment < path.length && position >= elapsed + path[segment].duration) {
             elapsed += path[segment].duration;
@@ -498,7 +568,13 @@ window.EventDeskPlinkoBoard = (() => {
       });
     }
 
-    return {render, play, reset};
+    function showResult(digit) {
+      if (!resultDigit) return;
+      resultDigit.textContent = digit ?? '';
+      svg.classList.toggle('has-led-result', digit != null);
+    }
+
+    return {render, play, reset, showResult};
   }
 
   return {create};
