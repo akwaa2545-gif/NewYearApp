@@ -242,7 +242,7 @@ test('Plinko auto-starts once after entry and eligibility, and cancels a dismiss
   assert.equal(f.node('plinkoDrop').disabled, false);
 });
 
-test('Quick Plinko pauses for weighted choices and automatically confirms fixed digits after refresh', async () => {
+test('Quick Plinko plays four locked rounds with two, two, two, and one sequential balls', async () => {
   const f = fixture();
   const digits = '0789912', requests = [], landings = [];
   const available = [[{digit:'0'},{digit:'9'}], [{digit:'7'}], [{digit:'8'},{digit:'9'}]];
@@ -250,7 +250,7 @@ test('Quick Plinko pauses for weighted choices and automatically confirms fixed 
     selected_digit:digit, slots:available[index] || [{digit}], remaining_count:index < 2 ? 2 : 1
   }));
   f.context.sessionStorage = f.context.localStorage;
-  let serverRound = 0, releaseBall, resultShown;
+  let serverRound = 0, releaseBall, releaseSecond, resultShown, renderedSlots = [];
   const response = round => ({
     prize_id:7, can_start:false, draw:{
       id:'q-demo', prize_id:7, round, id_length:7, status:round === 7 ? 'completed' : 'active',
@@ -261,10 +261,12 @@ test('Quick Plinko pauses for weighted choices and automatically confirms fixed 
     }
   });
   f.context.window.EventDeskPlinkoBoard = {create:() => ({
-    reset() {}, render() {}, showResult:digit => { resultShown = digit; },
+    reset() {}, render:slots => { renderedSlots = slots; }, showResult:digit => { resultShown = digit; },
     play(digit, {forced}) {
+      assert(renderedSlots.some(slot => slot.digit === digit), 'The updated compartments are ready before the ball drops');
       landings.push([digit, forced]);
       if (landings.length === 1) return new Promise(resolve => { releaseBall = resolve; });
+      if (landings.length === 2) return new Promise(resolve => { releaseSecond = resolve; });
     }
   })};
   f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'test',
@@ -292,21 +294,29 @@ test('Quick Plinko pauses for weighted choices and automatically confirms fixed 
   await f.settle();
   assert.equal(resultShown, undefined);
   releaseBall();
+  for (let attempt = 0; attempt < 10 && !releaseSecond; attempt++) await f.settle();
+  assert.deepEqual(requests, [0, 1]);
+  assert.equal(game.draw().prefix, '0');
+  assert.equal(f.node('plinkoDrop').disabled, true);
+  await f.node('plinkoDrop').listeners.click();
+  assert.deepEqual(requests, [0, 1]);
+  releaseSecond();
   await completion;
-  await f.settle();
   assert.deepEqual(requests, [0, 1]);
   assert.deepEqual(landings, [['0', false], ['7', true]]);
   assert.equal(resultShown, '7');
   assert.equal(game.draw().prefix, '07');
-  const finalChoice = f.node('plinkoDrop').listeners.click();
-  f.context.document.hidden = true;
-  await finalChoice;
-  assert.equal(game.draw().prefix, '078');
-  assert.equal(game.draw().winner, null);
-  f.context.document.hidden = false;
+  assert.equal(f.node('plinkoDrop').disabled, false);
   game = create();
   await game.sync();
-  for (let attempt = 0; attempt < 10 && !game.draw().winner; attempt++) await f.settle();
+  assert.equal(game.draw().prefix, '07');
+  await f.node('plinkoDrop').listeners.click();
+  assert.equal(game.draw().prefix, '0789');
+  assert.equal(game.draw().winner, null);
+  await f.node('plinkoDrop').listeners.click();
+  assert.equal(game.draw().prefix, '078991');
+  assert.equal(game.draw().winner, null);
+  await f.node('plinkoDrop').listeners.click();
   assert.deepEqual(requests, [0, 1, 2]);
   assert.deepEqual(landings.slice(2), [['8', false], ['9', true], ['9', true], ['1', true], ['2', true]]);
   assert.equal(game.draw().winner.employee_id, digits);

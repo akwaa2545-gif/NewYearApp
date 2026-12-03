@@ -617,7 +617,7 @@ window.EventDeskPlinkoBoard = (() => {
       const selected = slotElements.get(String(digit));
       if (!selected) return Promise.resolve(null);
       const {element, x, entryX, mouthWidth} = selected;
-      if (forced || reducedMotion.matches) {
+      if ((forced && !quick) || reducedMotion.matches) {
         if (!quick || !forced) parkBall();
         if (!forced) moveBall(x, BIN_LANDING);
         element.classList.add('is-landed');

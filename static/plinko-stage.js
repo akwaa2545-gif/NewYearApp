@@ -172,12 +172,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     settled = ready;
     showId = showEmployeeId;
     display();
-    const fixedRound = quick && !submittingDrop && !document.hidden && !pending && spinKey();
-    if (fixedRound && shownDraw().slots.length === 1 && fixedAttempt !== fixedRound) {
-      fixedAttempt = fixedRound;
-      void dropQuickBall();
-      return;
-    }
     if (wheel && visible && ready && !working && !document.hidden && !pending && !storage?.current().offline &&
         draw?.status === 'active' && draw.slots.length === 1 && fixedAttempt !== slotKey) {
       fixedAttempt = slotKey;
@@ -329,7 +323,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
       if (visibleDraw?.status === 'active') {
         hasPlayed = true;
         display();
-        await pause(quick ? 100 : action === 'start' ? 560 : 270);
+        if (!quick) await pause(action === 'start' ? 560 : 270);
       } else if (visibleDraw?.status === 'completed' && round && selected && !replay) {
         if (!quick) display();
         await pause(quick ? 440 : 680);
@@ -396,11 +390,17 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     display();
     try {
       if (start && (!await act('start', pending?.body || {prize_id:prizeId}) || draw?.status !== 'active')) return;
-      const visibleDraw = shownDraw();
-      if (spinKey() === null) return;
-      const action = draw.status === 'completed' ? 'reveal' : 'drop';
-      const command = pending || {action, body:{draw_id:visibleDraw.id, round:visibleDraw.round}};
-      await act(command.action, command.body);
+      let visibleDraw = shownDraw();
+      if (!visibleDraw) return;
+      const roundEnd = Math.min(visibleDraw.id_length, visibleDraw.round + 2 - visibleDraw.round % 2);
+      while (visibleDraw.round < roundEnd && spinKey() !== null) {
+        const action = draw.status === 'completed' ? 'reveal' : 'drop';
+        const command = pending || {action, body:{draw_id:visibleDraw.id, round:visibleDraw.round}};
+        if (!await act(command.action, command.body)) break;
+        const next = shownDraw();
+        if (!next || next.id !== visibleDraw.id || next.round <= visibleDraw.round) break;
+        visibleDraw = next;
+      }
     } finally {
       submittingDrop = false;
       display();
