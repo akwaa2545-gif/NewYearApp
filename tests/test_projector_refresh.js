@@ -250,6 +250,7 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
     selected_digit:digit, slots:available[index] || [{digit}], remaining_count:index < 2 ? 2 : 1
   }));
   f.context.sessionStorage = f.context.localStorage;
+  f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
   let serverRound = 0, releaseBall, releaseFade, releaseSecond, renderedSlots = [];
   const response = round => ({
     prize_id:7, can_start:false, draw:{

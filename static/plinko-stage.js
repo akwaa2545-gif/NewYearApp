@@ -83,17 +83,34 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     return reducedMotion.matches ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, ms));
   }
 
+  function setScoreboardDigit(element, value) {
+    element.textContent = value;
+    if (!value) return;
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const glyph = document.createElementNS(svgNamespace, 'svg');
+    glyph.setAttribute('viewBox', '0 0 6 8');
+    glyph.setAttribute('class', 'plinko-led-glyph');
+    glyph.setAttribute('aria-hidden', 'true');
+    const pixels = document.createElementNS(svgNamespace, 'use');
+    pixels.setAttribute('href', `#plinko-led-glyph-${value === '–' ? 'dash' : value}`);
+    glyph.append(pixels);
+    element.append(glyph);
+  }
+
   function renderDigits(prefix, length, active = false) {
     if (progress.children.length !== length) {
       progress.replaceChildren(...Array.from({length}, () => {
         const digit = document.createElement('span');
-        digit.className = 'plinko-id-digit';
+        digit.className = quick ? 'plinko-id-digit plinko-scoreboard-digit' : 'plinko-id-digit';
         return digit;
       }));
     }
     Array.from(progress.children).forEach((digit, index) => {
       const value = prefix[index] ?? '–';
-      if (digit.textContent !== value) digit.textContent = value;
+      if (digit.textContent !== value) {
+        if (quick) setScoreboardDigit(digit, value);
+        else digit.textContent = value;
+      }
       digit.classList.toggle('is-filled', index < prefix.length);
       digit.classList.toggle('is-current', active && index === prefix.length);
     });
@@ -250,15 +267,21 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     const y = destination.top + destination.height / 2 - source.top - source.height / 2;
     const digit = document.createElement('span');
     digit.className = 'plinko-flying-digit';
-    digit.textContent = slot.dataset.plinkoDigit ?? slot.textContent;
+    const value = slot.dataset.plinkoDigit ?? slot.textContent;
+    if (quick) {
+      digit.classList.add('plinko-scoreboard-digit');
+      digit.style.setProperty('--plinko-transfer-width', `${source.width}px`);
+      setScoreboardDigit(digit, value);
+    } else digit.textContent = value;
+    const finishScale = quick ? Math.min(.75 * destination.width / source.width, .82 * destination.height / source.height) : .83;
     digit.style.setProperty('--digit-left', `${source.left + source.width / 2}px`);
     digit.style.setProperty('--digit-top', `${source.top + source.height / 2}px`);
     document.body.append(digit);
     target.classList.add('is-receiving');
     const movement = digit.animate([
       {transform:'translate(-50%, -50%) scale(1)'},
-      {transform:`translate(calc(-50% + ${x * .52}px), calc(-50% + ${y * .62 - 22}px)) scale(1.1)`, offset:.56},
-      {transform:`translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(.83)`}
+      {transform:`translate(calc(-50% + ${x * .52}px), calc(-50% + ${y * .62 - 22}px)) scale(${quick ? .72 : 1.1})`, offset:.56},
+      {transform:`translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${finishScale})`}
     ], {duration:quick ? 250 : 460, easing:'cubic-bezier(.38,.06,.21,1)'});
     return movement.finished.catch(() => {}).finally(() => {
       digit.remove();
@@ -291,7 +314,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
         if (!forced) audio?.startDraw();
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
-        if (resultDigit) resultDigit.textContent = round.selected_digit;
+        if (resultDigit) setScoreboardDigit(resultDigit, round.selected_digit);
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
         await pause(quick ? 320 : (forced ? 420 : 680));

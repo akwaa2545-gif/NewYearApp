@@ -241,8 +241,8 @@
 .is-quick-plinko-view .plinko-stage {
   --plinko-center: 48.1%;
   --plinko-width: min(45cqw, 77cqh);
-  --plinko-controls-center: 84.1%;
-  --plinko-controls-width: 29.2%;
+  --plinko-controls-center: 84.15%;
+  --plinko-controls-width: 30.1%;
 }
 
 .is-quick-plinko-view .plinko-stage .plinko-machine {
@@ -252,9 +252,9 @@
 
 .is-quick-plinko-view .plinko-stage.is-plinko-playing .plinko-progress {
   box-sizing: border-box;
-  top: 19.6%;
-  min-height: 55.5cqh;
-  padding: 11.75cqh 2cqw 4cqh;
+  top: 17.3%;
+  min-height: 58.8cqh;
+  padding: 12.1cqh 2.25cqw 4cqh;
   isolation: isolate;
 }
 
@@ -275,40 +275,80 @@
 .plinko-result { display: none; }
 
 .is-quick-plinko-view .is-plinko-playing .plinko-result {
-  display: block;
-  width: 100%;
-  margin: 1.35cqh auto 0;
-  overflow: visible;
-  filter: drop-shadow(0 .3cqh .35cqh #05031dbb) drop-shadow(0 0 .74cqh #ffa52c8c);
+  display: grid;
+  justify-items: center;
+  gap: .5cqh;
+  width: 93%;
+  margin: 1.4cqh auto 0;
+  padding-top: 1.2cqh;
+  border-top: 1px solid #ee9a5885;
 }
 
 .plinko-led-label {
-  fill: #ffe3b0;
-  font: italic 800 19px/1 "Segoe UI", sans-serif;
-  letter-spacing: .15em;
+  margin: 0;
+  color: #fff0c7;
+  text-shadow: 0 0 .55cqh #e55621b0;
+  font: italic 800 clamp(13px, 2.05cqh, 27px)/1.15 "Segoe UI", sans-serif;
+  letter-spacing: .17em;
+}
+
+.plinko-scoreboard-digit {
+  position: relative;
+  color: transparent;
+  --plinko-led-width: 4.65cqh;
+}
+
+.plinko-led-glyph {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100%, var(--plinko-led-width));
+  aspect-ratio: 3 / 4;
+  transform: translate(-50%, -50%);
 }
 
 .plinko-led-digit {
-  font: italic 900 113px/1 "Segoe UI", sans-serif;
-  font-variant-numeric: tabular-nums;
-  fill: #fffbe0;
-  stroke: #ffc34c;
-  stroke-width: 2.2px;
-  paint-order: stroke fill;
+  width: 13.35cqh;
+  aspect-ratio: 3 / 4;
+  --plinko-led-width: 100%;
+  filter: drop-shadow(0 0 .34cqh #ffc83e) drop-shadow(0 0 1.1cqh #ff7325);
 }
 
-.plinko-led-chevron { font: 800 44px/1 "Segoe UI", sans-serif; }
-.plinko-led-readout { opacity: 0; }
-.plinko-led-readout:has(.plinko-led-digit:not(:empty)) {
-  opacity: 1;
-  filter: drop-shadow(0 0 3px #ffe7a1) drop-shadow(0 0 11px #ff6415);
+.is-quick-plinko-view .plinko-progress .plinko-id-label {
+  max-width: 100%;
+  padding: .75cqh 1.25cqw;
+  border: .23cqh solid #ffd577;
+  border-radius: 5cqh;
+  background: linear-gradient(#451518, #180811);
+  box-shadow: inset 0 0 .55cqh #cf69387a, 0 .2cqh .56cqh #0d060dd1;
+  color: #ffdf97;
+  clip-path: none;
 }
-.is-quick-plinko-view .plinko-progress .plinko-id { gap: .42cqw; }
+
+.is-quick-plinko-view .plinko-progress .plinko-id { gap: .37cqw; }
+
 .is-quick-plinko-view .plinko-progress .plinko-id-digit {
-  height: 9.2cqh;
-  font-size: clamp(17px, min(4.65cqh, 2.8cqw), 58px);
+  height: 8.8cqh;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: transparent;
+  filter: drop-shadow(0 0 .43cqh #ff951e);
 }
-.is-quick-plinko-view .plinko-progress .plinko-id-label { max-width: 100%; }
+
+.is-quick-plinko-view .plinko-progress .plinko-id-digit:not(.is-filled) { opacity: .58; }
+.is-quick-plinko-view .plinko-progress .plinko-id-digit.is-current { opacity: 1; }
+.is-quick-plinko-view .plinko-progress .plinko-id-digit.is-receiving { filter: brightness(1.4) drop-shadow(0 0 .75cqh #ffc03d); }
+
+.is-quick-plinko-view .plinko-progress .plinko-id-digit.is-filled {
+  animation-name: plinko-scoreboard-seat;
+}
+
+@keyframes plinko-scoreboard-seat {
+  from { filter: brightness(1.45) drop-shadow(0 0 .8cqh #ffc03d); }
+  to { filter: drop-shadow(0 0 .43cqh #ff951e); }
+}
 
 .is-quick-plinko-view .plinko-machine .plinko-drop {
   position: absolute;
@@ -379,7 +419,20 @@
   pointer-events: none;
 }
 
+.plinko-flying-digit.plinko-scoreboard-digit {
+  width: var(--plinko-transfer-width);
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: transparent;
+  --plinko-led-width: 100%;
+  filter: drop-shadow(0 0 7px #ffb82f);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .plinko-machine, .plinko-progress, .plinko-drop { transition: none; }
-  .plinko-drop:enabled, .is-digit-game-playing .plinko-progress, .is-digit-game-playing .plinko-id-digit.is-filled { animation: none; }
+  .plinko-drop:enabled, .is-digit-game-playing .plinko-progress, .is-digit-game-playing .plinko-id-digit.is-filled,
+  .is-quick-plinko-view .plinko-progress .plinko-id-digit.is-filled { animation: none; }
 }
