@@ -175,12 +175,11 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     if (active || quickReady) {
       const round = active ? (draw.round ?? 0) : 0;
       const candidates = (active ? draw.slots : readySlots).map(slot => slot.digit);
-      const previewKey = 'preview:' + selectedId + ':';
-      const key = active ? draw.id + ':' + round : previewKey + candidates.join('');
+      const previewKey = 'preview:' + selectedId + ':' + candidates.join('');
+      const key = active ? draw.id + ':' + round : previewKey;
       if (!presentingRound && slotKey !== key) {
-        // Keep the preview on the first click if it still covers the locked snapshot.
-        const reusePreview = active && round === 0 && slotKey.startsWith(previewKey) && displayedSlots.length &&
-          candidates.every(digit => displayedSlots.some(slot => slot.digit === digit));
+        // Late check-ins can turn every decorative preview digit into a real candidate.
+        const reusePreview = active && round === 0 && slotKey === previewKey;
         if (!reusePreview) {
           renderBoard(round, active || candidates.length ? window.EventDeskDigitDraw.displayDigits(candidates) : []);
         }

@@ -306,7 +306,7 @@ function startDigitDraw(state) {
       } else if (latestState.phase === 'winner_announced') renderView();
     }
     applyDeferredProjectorState();
-  });
+  }, state.draw_digit_options);
 }
 function celebrateWinner() {
   createConfetti();

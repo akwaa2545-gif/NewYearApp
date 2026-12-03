@@ -1209,7 +1209,7 @@ def _eligible_sql(db, exclude_employee_id=None):
     return ' AND '.join(clauses), params
 
 
-def set_projector_state(db, phase, actor, winner=None, prize=None, round_name=None):
+def set_projector_state(db, phase, actor, winner=None, prize=None, round_name=None, draw_digit_options=None):
     allowed = {'waiting', 'preparing', 'spinning', 'winner_selected',
                'winner_announced', 'ready_for_next'}
     if phase not in allowed:
@@ -1220,13 +1220,16 @@ def set_projector_state(db, phase, actor, winner=None, prize=None, round_name=No
         winner_id = winner.get('winner_id')
         prize = winner.get('prize') or prize
         round_name = winner.get('round_name') or round_name
-        winner_json = json.dumps({
+        presentation = {
             'name': winner.get('name'),
             'employee_id': winner.get('employee_id'),
             'department': winner.get('department'),
             'prize': prize,
             'round_name': round_name,
-        }, ensure_ascii=False, separators=(',', ':'))
+        }
+        if draw_digit_options is not None:
+            presentation['draw_digit_options'] = draw_digit_options
+        winner_json = json.dumps(presentation, ensure_ascii=False, separators=(',', ':'))
         spin_started_at = stamp
         reveal_at = (datetime.now(timezone.utc) + timedelta(seconds=PROJECTOR_SPIN_SECONDS)).isoformat(timespec='milliseconds')
     db.execute('''UPDATE lucky_draw_presentation SET sequence=sequence+1,phase=?,winner_id=?,
@@ -1263,6 +1266,7 @@ def get_projector_state(db=None):
     if not isinstance(selected_winner, dict):
         selected_winner = None
     show_employee_id = bool(get_setting('projector_show_employee_id', True, db))
+    digit_options = selected_winner.pop('draw_digit_options', None) if selected_winner else None
     draw_employee_id = (selected_winner.get('employee_id') if selected_winner and show_employee_id
                         and phase in ('spinning', 'winner_selected') else None)
     winner = selected_winner if phase in ('winner_selected', 'winner_announced') else None
@@ -1308,6 +1312,8 @@ def get_projector_state(db=None):
         'sequence': result['sequence'], 'phase': phase, 'prize': result.get('prize_name'),
         'round_name': result.get('round_name'), 'winner': winner,
         'draw_employee_id': draw_employee_id,
+        **({'draw_digit_options': digit_options} if digit_options and show_employee_id
+           and (draw_employee_id or winner) else {}),
         'spin_started_at': result.get('spin_started_at'), 'reveal_at': result.get('reveal_at'),
         'updated_at': result.get('updated_at'), 'eligible': eligible,
         'event_name': get_setting('event_name', 'Company Party', db),
@@ -1359,16 +1365,22 @@ def _draw_with_db(db, prize, actor, prize_id=None, enforce_quantity=False,
         if drawn >= prize_row['quantity']:
             return None, 'prize_exhausted'
     predicate, params = _eligible_sql(db, exclude_employee_id)
-    count = db.execute('SELECT COUNT(*) FROM employees e WHERE ' + predicate, params).fetchone()[0]
-    if count == 0:
+    eligible_ids = [normalize_employee_id(row['employee_id']) for row in db.execute(
+        'SELECT e.employee_id FROM employees e WHERE ' + predicate, params)]
+    if not eligible_ids:
         return None, 'no_eligible'
     employee = db.execute('SELECT e.* FROM employees e WHERE ' + predicate +
-                          ' ORDER BY e.id LIMIT 1 OFFSET ?', params + [secrets.randbelow(count)]).fetchone()
-    return _record_draw_winner(db, employee, prize_row, actor, round_label, reroll_of_winner_id), 'drawn'
+                          ' ORDER BY e.id LIMIT 1 OFFSET ?', params + [secrets.randbelow(len(eligible_ids))]).fetchone()
+    # Historic text IDs remain eligible and use the existing plain-text winner display.
+    numeric_ids = [code for code in eligible_ids if len(code) == EMPLOYEE_ID_WIDTH and code.isascii() and code.isdecimal()]
+    digit_options = ([_position_digits(numeric_ids, i) for i in range(EMPLOYEE_ID_WIDTH)]
+                     if normalize_employee_id(employee['employee_id']) in numeric_ids else None)
+    return _record_draw_winner(db, employee, prize_row, actor, round_label, reroll_of_winner_id,
+                               draw_digit_options=digit_options), 'drawn'
 
 
 def _record_draw_winner(db, employee, prize_row, actor, round_label=None,
-                        reroll_of_winner_id=None, projector_phase='spinning'):
+                        reroll_of_winner_id=None, projector_phase='spinning', draw_digit_options=None):
     prize_id, prize = prize_row['id'], prize_row['name']
     stamp = now()
     round_number = db.execute('SELECT COALESCE(MAX(round_number),0)+1 FROM lucky_draw_rounds WHERE prize_id=?',
@@ -1401,7 +1413,7 @@ def _record_draw_winner(db, employee, prize_row, actor, round_label=None,
     result.update({'winner_id': winner_cursor.lastrowid, 'round_id': round_cursor.lastrowid,
                    'round_number': round_number, 'round_name': round_label,
                    'prize_id': prize_id, 'prize': prize, 'drawn_at': stamp})
-    set_projector_state(db, projector_phase, actor, result, prize, round_label)
+    set_projector_state(db, projector_phase, actor, result, prize, round_label, draw_digit_options)
     return result
 
 
@@ -1505,9 +1517,12 @@ def _plinko_candidates(db):
     return candidates
 
 
+def _position_digits(candidates, position):
+    return sorted({code[position] for code in candidates})
+
+
 def _position_slots(candidates, position):
-    digits = sorted({code[position] for code in candidates})
-    return [{'digit': digit} for digit in digits]
+    return [{'digit': digit} for digit in _position_digits(candidates, position)]
 
 
 def _plinko_snapshot(row):

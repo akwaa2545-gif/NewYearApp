@@ -73,8 +73,8 @@ window.EventDeskDigitDraw = (() => {
     });
   }
 
-  function shuffleReel(reel) {
-    reel.order = displayDigits('', ROWS_PER_TURN);
+  function shuffleReel(reel, eligibleDigits) {
+    reel.order = displayDigits(eligibleDigits, ROWS_PER_TURN);
     for (let row = 0; row < reel.strip.children.length; row++) {
       reel.strip.children[row].textContent = reel.order[(row + ROWS_PER_TURN - 1) % ROWS_PER_TURN];
     }
@@ -125,14 +125,14 @@ window.EventDeskDigitDraw = (() => {
     function pending() {
       if (!activeId) host.classList.add('is-pending');
     }
-    function play(value, onComplete = () => {}) {
+    function play(value, onComplete = () => {}, digitOptions) {
       const id = normalize(value);
       if (!id) return false;
       if (activeId === id) return true;
       if (frame !== null) return false;
       reset();
       activeId = id;
-      reels.forEach(shuffleReel);
+      reels.forEach((reel, index) => shuffleReel(reel, digitOptions?.[index]));
       if (options.reducedMotion) {
         options.onStep?.({index:WIDTH - 1, digit:Number(id[WIDTH - 1]), duration:0});
         show(id);

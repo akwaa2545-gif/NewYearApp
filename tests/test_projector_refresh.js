@@ -105,6 +105,38 @@ test('the projector finishes seven mechanical reels before showing an announced 
   assert.equal(f.node('projectorWinnerMeta').textContent, winner.department);
 });
 
+test('standard reels use the saved positional digits throughout legacy and leading-zero reveals', () => {
+  const pool = ['0100042', '1600130', '2205529', '9700137', '9800128'];
+  const options = Array.from({length:7}, (_, i) => [...new Set(pool.map(id => id[i]))]);
+  for (const id of pool) {
+    const f = fixture({reducedMotion:false});
+    f.run('Math.random = () => 0.23');
+    let frame;
+    f.context.performance = {now:() => 0};
+    f.context.requestAnimationFrame = callback => { frame = callback; return 1; };
+    f.context.cancelAnimationFrame = () => {};
+    f.render(f.state());
+    const state = f.state({sequence:2, prize:'Prize one', phase:'spinning',
+      draw_employee_id:id, draw_digit_options:options});
+    f.render(state);
+    const cells = f.node('projectorDigits').children;
+    const readOrders = () => cells.map(cell => cell.children[0].children[0].children
+      .slice(1, 11).map(label => label.textContent).join(''));
+    const expected = options.map(valid => f.context.window.EventDeskDigitDraw.displayDigits(valid, 10).join(''));
+    assert.deepEqual(readOrders(), expected, 'Each strip uses its own saved positional options');
+    for (const labels of expected) {
+      assert.equal([...labels].sort().join(''), '0123456789');
+      assert.notEqual(labels, '0123456789');
+    }
+    frame(5000);
+    f.render({...state, phase:'winner_announced', winner:{employee_id:id, name:'Synthetic guest'}});
+    assert.deepEqual(readOrders(), expected, 'An incoming winner snapshot preserves the spinning labels');
+    frame(60000);
+    assert.equal(cells.map(visibleDigit).join(''), id);
+    assert.deepEqual(readOrders(), expected);
+  }
+});
+
 function holdShowcaseEntry(f, button) {
   button.animate = () => {};
   f.run(`animatePosterEntry = button => {
@@ -240,6 +272,36 @@ test('Plinko auto-starts once after entry and eligibility, and cancels a dismiss
   await f.settle();
   assert.deepEqual(starts, [{prize_id:7}]);
   assert.equal(f.node('plinkoDrop').disabled, false);
+});
+
+test('arcade preview keeps a decorative digit when new check-ins make its old labels eligible', async () => {
+  const f = fixture();
+  let openStage, shown = [];
+  f.context.setTimeout = callback => { openStage = callback; return 1; };
+  f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
+  f.context.window.EventDeskPlinkoBoard = {create:() => ({
+    render(slots) { shown = Array.from(slots, slot => slot.digit); }
+  })};
+  const slots = digits => Array.from(digits, digit => ({digit}));
+  let server = {prize_id:7, can_start:true, slots:slots('0129'), draw:null};
+  f.context.fetch = async () => ({ok:true, json:async () => server});
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const game = f.run('window.EventDeskPlinkoStage.create({quick:true,reducedMotion:{matches:true},onChange() {}})');
+  await game.sync();
+  game.show({visible:true, ready:true, selectedId:7, showEmployeeId:true});
+  openStage();
+  const eligibleAtStart = [...shown].sort();
+  assert.equal(eligibleAtStart.length, 6);
+  for (const digit of '0129') assert(eligibleAtStart.includes(digit));
+  // Late check-ins now have both of the prefixes that were decorative in the preview.
+  server = {prize_id:7, draw:{id:'example', status:'active', round:0, id_length:7,
+    prefix:'', slots:slots(eligibleAtStart), remaining_count:6}};
+  await game.sync();
+  for (const digit of eligibleAtStart) assert(shown.includes(digit));
+  assert(shown.some(digit => !eligibleAtStart.includes(digit)), 'At least one digit remains decorative');
+  const locked = [...shown];
+  await game.sync();
+  assert.deepEqual(shown, locked);
 });
 
 async function playPairedDraw(gameName) {

@@ -91,6 +91,34 @@ class PlinkoDrawTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.update_settings({'arcade_game_assignments': invalid}, 'admin')
 
+    def test_standard_reels_keep_private_positional_options_from_the_draw_snapshot(self):
+        eligible = ('0014329', '1396543', '2481507', '9705186', '9829071')
+        late = '7555555'
+        self.employees(*eligible, late, '6666666')
+        self.check_in(*eligible)
+        with patch.object(app.secrets, 'randbelow', return_value=4) as secure:
+            winner, status = app.draw_configured_prize(self.watch, 'test')
+            secure.assert_called_once_with(len(eligible))
+        self.assertEqual(status, 'drawn')
+        self.assertEqual(winner['employee_id'], eligible[4])
+        expected_options = [sorted(set(column)) for column in zip(*eligible)]
+        self.check_in(late)
+        state = app.get_projector_state()
+        self.assertEqual(state['draw_digit_options'], expected_options)
+        self.assertEqual(state['draw_employee_id'], winner['employee_id'])
+        for code in eligible[:-1]:
+            self.assertNotIn(code, json.dumps(state))
+        with app.db_connection() as db:
+            saved = db.execute('''SELECT e.employee_id FROM lucky_draw_winners w
+                                  JOIN employees e ON e.id=w.employee_id WHERE w.prize_id=?''', (self.watch,)).fetchall()
+            self.assertEqual([row[0] for row in saved], [winner['employee_id']])
+            app.set_setting(db, 'projector_show_employee_id', False, 'test')
+            db.execute("UPDATE lucky_draw_presentation SET phase='winner_announced'")
+        hidden = app.get_projector_state()
+        self.assertFalse(hidden.get('draw_digit_options'))
+        self.assertFalse(hidden['winner'].get('draw_digit_options'))
+        self.assertNotIn(winner['employee_id'], json.dumps(hidden))
+
     def test_wheel_reveals_saved_id_using_each_positions_full_eligible_pool(self):
         iphone = app.save_prize({'name': 'iPhone 18 Pro Max'}, 'test')['id']
         eligible = ('0012345', '0112345', '2772346')
