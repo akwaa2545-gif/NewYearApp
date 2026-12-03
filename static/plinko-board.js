@@ -617,12 +617,13 @@ window.EventDeskPlinkoBoard = (() => {
       const selected = slotElements.get(String(digit));
       if (!selected) return Promise.resolve(null);
       const {element, x, entryX, mouthWidth} = selected;
-      parkBall();
-      if ((forced && !quick) || reducedMotion.matches) {
-        if (!forced || quick) moveBall(x, BIN_LANDING);
+      if (forced || reducedMotion.matches) {
+        if (!quick || !forced) parkBall();
+        if (!forced) moveBall(x, BIN_LANDING);
         element.classList.add('is-landed');
         return Promise.resolve(element);
       }
+      parkBall();
 
       const path = [{x:CENTER, y:startY, duration:0}];
       const gravityPath = quick ? quickDropPath(startY, pegRows, entryX, x, mouthWidth, previousPegs) : null;

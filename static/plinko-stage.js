@@ -38,7 +38,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
   }
 
   // The server records a unique winner as soon as only fixed digits remain.
-  // Present those recorded digits individually before unveiling the winner.
+  // Present those recorded digits in order before unveiling the winner.
   function shownDraw() {
     if (!quick || draw?.status !== 'completed' || savedReveal?.id !== draw.id) return draw;
     const round = savedReveal.round;
@@ -172,6 +172,12 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     settled = ready;
     showId = showEmployeeId;
     display();
+    const fixedRound = quick && !submittingDrop && !document.hidden && !pending && spinKey();
+    if (fixedRound && shownDraw().slots.length === 1 && fixedAttempt !== fixedRound) {
+      fixedAttempt = fixedRound;
+      void dropQuickBall();
+      return;
+    }
     if (wheel && visible && ready && !working && !document.hidden && !pending && !storage?.current().offline &&
         draw?.status === 'active' && draw.slots.length === 1 && fixedAttempt !== slotKey) {
       fixedAttempt = slotKey;
@@ -285,7 +291,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
         presentingRound = true;
         const forced = before.slots.length === 1;
         if (forced) message.textContent = `Only ${round.selected_digit} is possible. Confirming the fixed digit.`;
-        if (!forced || quick) audio?.startDraw();
+        if (!forced) audio?.startDraw();
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit});
         if (quick) board.showResult?.(round.selected_digit);
         audio?.finishDraw();

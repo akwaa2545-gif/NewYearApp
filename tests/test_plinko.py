@@ -156,6 +156,21 @@ class PlinkoDrawTests(unittest.TestCase):
         self.assertEqual(results[0]['winner']['department'], 'Rehearsal')
         self.assertTrue(all(round_['forced'] for round_ in results[0]['rounds']))
 
+    def test_checked_in_ids_outside_rehearsal_ranges_keep_their_weight(self):
+        self.employees('0789901', '0789912', '9876543', '4560007')
+        self.check_in('0789901', '0789912', '9876543')
+        draw = self.start()
+        self.assertEqual(draw['slots'], [
+            {'digit': '0', 'count': 2, 'probability': 2 / 3},
+            {'digit': '9', 'count': 1, 'probability': 1 / 3},
+        ])
+        with patch.object(app.secrets, 'randbelow', side_effect=[0, 1]) as secure:
+            while draw['status'] == 'active':
+                draw = self.drop(draw)
+        self.assertEqual([call.args[0] for call in secure.call_args_list], [3, 2])
+        self.assertEqual(draw['winner']['employee_id'], '0789912')
+        self.assertEqual([step['index'] for step in draw['rounds'] if step['forced']], [1, 2, 3, 4, 6])
+
     def test_existing_exclusions_and_overlap(self):
         self.employees('0010000', '0100000', '1000000')
         self.check_in('0010000')
