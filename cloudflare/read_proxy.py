@@ -15,7 +15,7 @@ from .event_runtime import request_envelope
 # They keep the original coordinator path until separately measured.
 DIRECT_PATHS = frozenset('/api/' + name for name in (
     'me', 'stats', 'projector/state', 'draw/config', 'draw/eligible-ids',
-    'winners', 'rewards', 'admin/attendance/history',
+    'winners', 'rewards', 'admin/attendance/history', 'plinko',
 ))
 COORDINATOR_SECONDS = 60
 OUTAGE_COOLDOWN_SECONDS = 5

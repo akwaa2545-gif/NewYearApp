@@ -19,7 +19,7 @@ _CATALOG = json.loads(files(__package__).joinpath('table_catalog.json').read_tex
 TABLES = {
     name: {**entry, 'columns': tuple(c['name'] for c in entry['column_info']),
            'primary_key': tuple(c['name'] for c in entry['column_info'] if c['pk']),
-           'identity': 'id' if any(c['name'] == 'id' and c['pk'] for c in entry['column_info']) else None}
+           'identity': 'id' if any(c['name'] == 'id' and c['pk'] and c['type'] == 'INTEGER' for c in entry['column_info']) else None}
     for name, entry in _CATALOG.items()
 }
 

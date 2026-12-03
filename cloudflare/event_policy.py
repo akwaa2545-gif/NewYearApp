@@ -14,7 +14,7 @@ CHECKIN = frozenset(('/api/scan/checkin', '/api/checkin/wristband-lost'))
 VERIFY = frozenset(('/api/scan/verify',))
 ADMIN = frozenset('/api/' + path for path in (
     'draw/participants', 'rewards/draft', 'rewards/draft/delete', 'rewards/publish', 'rewards/reorder',
-    'draw', 'projector/state', 'projector/prize-image', 'winners/reroll', 'winners/remove',
+    'draw', 'plinko/start', 'plinko/drop', 'projector/state', 'projector/prize-image', 'winners/reroll', 'winners/remove',
     'wristbands/generate', 'wristbands/action', 'prizes', 'settings', 'users', 'users/update',
     'admin/employees', 'admin/employees/event-details', 'admin/attendance/checkin-all', 'admin/attendance/remove',
     'admin/attendance/restore', 'admin/draw-history/remove', 'winners/history/clear',

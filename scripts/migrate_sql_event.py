@@ -95,11 +95,14 @@ def validate_snapshot(snapshot):
     if (not isinstance(snapshot, dict) or set(snapshot) != {'schema_version', 'revision', 'tables'}
             or type(snapshot['schema_version']) is not int or snapshot['schema_version'] != 1
             or type(snapshot['revision']) is not int or not 0 <= snapshot['revision'] < 2**63
-            or not isinstance(snapshot['tables'], dict) or set(snapshot['tables']) != set(TABLES)):
+            or not isinstance(snapshot['tables'], dict)):
+        raise MigrationError('The source is not a complete version-one event snapshot.')
+    source_tables = set(snapshot['tables'])
+    if not set(TABLES) - {'plinko_draws'} <= source_tables <= set(TABLES):
         raise MigrationError('The source is not a complete version-one event snapshot.')
     tables = {}
     for table, metadata in TABLES.items():
-        rows = snapshot['tables'][table]
+        rows = snapshot['tables'].get(table, [])
         if not isinstance(rows, list) or len(rows) > MAX_ROWS:
             raise MigrationError('Invalid source table size.')
         validated = []
@@ -147,7 +150,7 @@ def _read_sqlite(path):
                 raise MigrationError('The SQLite source failed its integrity check.')
             names = {row[0] for row in backup.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             missing = set(TABLES) - names
-            if missing - {'_eventdesk_projector_images'}:
+            if missing - {'_eventdesk_projector_images', 'plinko_draws'}:
                 raise MigrationError('The SQLite export is missing event tables.')
             tables = {}
             for table, metadata in TABLES.items():

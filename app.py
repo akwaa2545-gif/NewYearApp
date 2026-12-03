@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import binascii
 import csv
+from collections import Counter
 from collections.abc import Mapping
 from contextlib import contextmanager
 from datetime import date, datetime, time as datetime_time, timedelta, timezone
@@ -79,6 +80,7 @@ PRIZE_SEQUENCE_PATTERNS = (
 )
 EMPLOYEE_ID_WIDTH = 7
 EMPLOYEE_EVENT_DETAIL_FIELDS = frozenset(('shift', 'car_route', 'vehicle_registration', 'pickup_point'))
+DICE_TURN_ENDS = (2, 4, EMPLOYEE_ID_WIDTH)
 PHOTO_MAX_BYTES = 256 * 1024
 PHOTO_PROXY_SLOTS = threading.BoundedSemaphore(4)
 PHOTO_RATE_LIMIT = 120
@@ -499,6 +501,19 @@ def _run_migrations(db):
             ON lucky_draw_winners(employee_id,status);
         CREATE INDEX IF NOT EXISTS ix_draw_winners_prize_status
             ON lucky_draw_winners(prize_id,status);
+        CREATE TABLE IF NOT EXISTS plinko_draws (
+            id TEXT PRIMARY KEY NOT NULL,
+            prize_id INTEGER NOT NULL REFERENCES prizes(id),
+            started_at TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('active','completed','blocked')),
+            candidates_json TEXT NOT NULL,
+            rounds_json TEXT NOT NULL DEFAULT '[]',
+            winner_id INTEGER,
+            finished_at TEXT,
+            failure TEXT
+        );
+        CREATE INDEX IF NOT EXISTS ix_plinko_draws_prize ON plinko_draws(prize_id,started_at);
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_plinko_active ON plinko_draws(status) WHERE status='active';
         CREATE TABLE IF NOT EXISTS event_settings (
             key TEXT PRIMARY KEY,
             value_json TEXT NOT NULL,
@@ -672,6 +687,68 @@ def order_reward_prizes(db, prizes):
     return sorted(prizes, key=lambda prize: (positions.get(prize['id'], len(positions) + prize['id']), prize['id']))
 
 
+DIGIT_GAMES = {
+    'plinko': ('Quick Plinko', 'q-', 'md_plinko_prize_id', re.compile(r'\bSpecial Gift (?:from|form) MD\b', re.I)),
+    'lucky_dice': ('Lucky Spin', 'qd-', 'filano_dice_prize_id', re.compile(r'\bGrand\s+Filano(?:\s+Hybrid)?\s+2026\b', re.I)),
+    'lucky_wheel': ('Lucky Wheel', 'qw-', 'iphone_wheel_prize_id', re.compile(r'\biPhone 18 Pro Max\b', re.I)),
+}
+
+
+def arcade_game_assignments(db, prizes=None):
+    if prizes is None:
+        prizes = list(db.execute('SELECT id,name FROM prizes WHERE active=1'))
+    assignments = {}
+    for game, (_, _, setting, pattern) in DIGIT_GAMES.items():
+        pinned = get_setting(setting, None, db)
+        matches = [p['id'] for p in prizes if (p['id'] == pinned if pinned is not None else pattern.search(p['name']))]
+        if len(matches) == 1:
+            assignments[game] = matches[0]
+    return assignments
+
+
+def plinko_prize_id(db, prizes=None):
+    return arcade_game_assignments(db, prizes).get('plinko')
+
+
+def digit_game_prize_id(db, game):
+    return plinko_prize_id(db) if game == 'plinko' else arcade_game_assignments(db).get(game)
+
+
+def _open_plinko_draw(db):
+    return db.execute("""SELECT d.id,d.prize_id,p.name AS prize_name
+                         FROM plinko_draws d JOIN prizes p ON p.id=d.prize_id WHERE d.status='active'""").fetchone()
+
+
+def _assigned_draw_game(draw, assignments):
+    if draw:
+        for game, prize_id in assignments.items():
+            if draw['prize_id'] == prize_id and draw['id'].startswith(DIGIT_GAMES[game][1]):
+                return game
+    return None
+
+
+def _digit_game_status(assignments, active_game):
+    fields = {}
+    for game in DIGIT_GAMES:
+        key = game.removeprefix('lucky_')
+        fields[key + '_prize_id'] = assignments.get(game)
+        fields[key + '_active'] = game == active_game
+    return fields
+
+
+def active_digit_draw(db):
+    draw = _open_plinko_draw(db)
+    return draw if draw and _assigned_draw_game(draw, arcade_game_assignments(db)) else None
+
+
+def _retire_unassigned_plinko(db, actor):
+    draw = _open_plinko_draw(db)
+    if draw and not _assigned_draw_game(draw, arcade_game_assignments(db)):
+        db.execute("UPDATE plinko_draws SET status='blocked',finished_at=?,failure=? WHERE id=?",
+                   (now(), 'Prize assignment changed before this draw completed.', draw['id']))
+        audit(db, actor, 'plinko.assignment_changed', 'plinko_draw', draw['id'], {'prize_id': draw['prize_id']})
+
+
 def reorder_reward_prizes(data, actor):
     ids = data.get('ids')
     expected = data.get('expected_ids')
@@ -689,7 +766,7 @@ def reorder_reward_prizes(data, actor):
             current_ids = [item['id'] for item in current]
             if expected != current_ids or sorted(ids) != sorted(current_ids):
                 raise ValueError('Reward order changed. Refresh the list and try again.')
-            if get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
+            if active_digit_draw(db) or get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
                 raise ValueError('Wait for the current draw to finish.')
             set_setting(db, 'reward_order', ids, actor)
             audit(db, actor, 'reward.reordered', 'prizes', None, {'ids': ids})
@@ -1305,9 +1382,12 @@ def remove_draw_winner(payload, actor):
             raise
 
 
+CHECKED_IN_EMPLOYEE = "(e.checked_in_at IS NOT NULL OR EXISTS (SELECT 1 FROM event_checkins c WHERE c.employee_id=e.id))"
+
+
 def _eligible_sql(db, exclude_employee_id=None):
     clauses = [
-        "(e.checked_in_at IS NOT NULL OR EXISTS (SELECT 1 FROM event_checkins c WHERE c.employee_id=e.id))",
+        CHECKED_IN_EMPLOYEE,
         "NOT EXISTS (SELECT 1 FROM checkin_wristband_exceptions x WHERE x.employee_id=e.id AND x.reason IN ('lost','other'))"
     ]
     params = []
@@ -1323,7 +1403,7 @@ def _eligible_sql(db, exclude_employee_id=None):
     return ' AND '.join(clauses), params
 
 
-def set_projector_state(db, phase, actor, winner=None, prize=None, round_name=None):
+def set_projector_state(db, phase, actor, winner=None, prize=None, round_name=None, draw_digit_options=None):
     allowed = {'waiting', 'preparing', 'spinning', 'winner_selected',
                'winner_announced', 'ready_for_next'}
     if phase not in allowed:
@@ -1335,14 +1415,17 @@ def set_projector_state(db, phase, actor, winner=None, prize=None, round_name=No
         prize = winner.get('prize') or prize
         round_name = winner.get('round_name') or round_name
         spin_seconds = get_setting('projector_spin_seconds', db=db)
-        winner_json = json.dumps({
+        presentation = {
             'name': winner.get('name'),
             'employee_id': winner.get('employee_id'),
             'department': winner.get('department'),
             'prize': prize,
             'round_name': round_name,
             'spin_duration_ms': spin_seconds * 1000 if spin_seconds is not None else None,
-        }, ensure_ascii=False, separators=(',', ':'))
+        }
+        if draw_digit_options is not None:
+            presentation['draw_digit_options'] = draw_digit_options
+        winner_json = json.dumps(presentation, ensure_ascii=False, separators=(',', ':'))
         started_at = datetime.now(timezone.utc)
         spin_started_at = started_at.isoformat(timespec='milliseconds')
         reveal_at = (started_at + timedelta(seconds=spin_seconds or PROJECTOR_SPIN_SECONDS)).isoformat(timespec='milliseconds')
@@ -1392,6 +1475,7 @@ def get_projector_state(db=None):
     if selected_winner is not None and 'spin_duration_ms' in selected_winner:
         timing['spin_duration_ms'] = selected_winner.pop('spin_duration_ms')
     show_employee_id = bool(get_setting('projector_show_employee_id', True, db))
+    digit_options = selected_winner.pop('draw_digit_options', None) if selected_winner else None
     draw_employee_id = (selected_winner.get('employee_id') if selected_winner and show_employee_id
                         and phase in ('spinning', 'winner_selected') else None)
     winner = selected_winner if phase in ('winner_selected', 'winner_announced') else None
@@ -1405,6 +1489,12 @@ def get_projector_state(db=None):
     prizes = order_reward_prizes(db, [dict(row) for row in db.execute('''SELECT p.id,p.name,p.quantity,p.updated_at,
         EXISTS(SELECT 1 FROM reward_images i WHERE i.prize_id=p.id) AS has_image
         FROM prizes p WHERE p.active=1 ORDER BY p.id''')])
+    assignments = arcade_game_assignments(db, prizes)
+    open_plinko = _open_plinko_draw(db)
+    active_game = _assigned_draw_game(open_plinko, assignments)
+    if (phase == 'preparing' and open_plinko and not active_game
+            and result.get('prize_name') == open_plinko['prize_name']):
+        phase = 'ready_for_next'
     custom_order = get_setting('reward_order', [], db)
     for index, item in enumerate(prizes, 1):
         item['number'] = index if custom_order else next(
@@ -1428,6 +1518,8 @@ def get_projector_state(db=None):
         'sequence': result['sequence'], 'phase': phase, 'prize': result.get('prize_name'),
         'round_name': result.get('round_name'), 'winner': winner,
         'draw_employee_id': draw_employee_id,
+        **({'draw_digit_options': digit_options} if digit_options and show_employee_id
+           and (draw_employee_id or winner) else {}),
         'spin_started_at': result.get('spin_started_at'), 'reveal_at': result.get('reveal_at'),
         **timing,
         'updated_at': result.get('updated_at'), 'eligible': eligible,
@@ -1440,6 +1532,8 @@ def get_projector_state(db=None):
                             else (('/api/projector/prize-image?v=' + prize_image['id']) if prize_image_valid else None)),
         'prize_image_name': prize_image.get('filename') if prize_image_valid else None,
         'prizes': prizes,
+        'arcade_game_assignments': assignments,
+        **_digit_game_status(assignments, active_game),
         'server_time': now(),
     }
 
@@ -1475,11 +1569,23 @@ def _draw_with_db(db, prize, actor, prize_id=None, enforce_quantity=False,
         if drawn >= prize_row['quantity']:
             return None, 'prize_exhausted'
     predicate, params = _eligible_sql(db, exclude_employee_id)
-    count = db.execute('SELECT COUNT(*) FROM employees e WHERE ' + predicate, params).fetchone()[0]
-    if count == 0:
+    eligible_ids = [normalize_employee_id(row['employee_id']) for row in db.execute(
+        'SELECT e.employee_id FROM employees e WHERE ' + predicate, params)]
+    if not eligible_ids:
         return None, 'no_eligible'
     employee = db.execute('SELECT e.* FROM employees e WHERE ' + predicate +
-                          ' ORDER BY e.id LIMIT 1 OFFSET ?', params + [secrets.randbelow(count)]).fetchone()
+                          ' ORDER BY e.id LIMIT 1 OFFSET ?', params + [secrets.randbelow(len(eligible_ids))]).fetchone()
+    # Historic text IDs remain eligible and use the existing plain-text winner display.
+    numeric_ids = [code for code in eligible_ids if len(code) == EMPLOYEE_ID_WIDTH and code.isascii() and code.isdecimal()]
+    digit_options = ([_position_digits(numeric_ids, i) for i in range(EMPLOYEE_ID_WIDTH)]
+                     if normalize_employee_id(employee['employee_id']) in numeric_ids else None)
+    return _record_draw_winner(db, employee, prize_row, actor, round_label, reroll_of_winner_id,
+                               draw_digit_options=digit_options), 'drawn'
+
+
+def _record_draw_winner(db, employee, prize_row, actor, round_label=None,
+                        reroll_of_winner_id=None, projector_phase='spinning', draw_digit_options=None):
+    prize_id, prize = prize_row['id'], prize_row['name']
     stamp = now()
     round_number = db.execute('SELECT COALESCE(MAX(round_number),0)+1 FROM lucky_draw_rounds WHERE prize_id=?',
                               (prize_id,)).fetchone()[0]
@@ -1511,14 +1617,32 @@ def _draw_with_db(db, prize, actor, prize_id=None, enforce_quantity=False,
     result.update({'winner_id': winner_cursor.lastrowid, 'round_id': round_cursor.lastrowid,
                    'round_number': round_number, 'round_name': round_label,
                    'prize_id': prize_id, 'prize': prize, 'drawn_at': stamp})
-    set_projector_state(db, 'spinning', actor, result, prize, round_label)
-    return result, 'drawn'
+    set_projector_state(db, projector_phase, actor, result, prize, round_label, draw_digit_options)
+    return result
+
+
+def _assigned_prize_game(db, prize_id):
+    return next((game for game, assigned in arcade_game_assignments(db).items()
+                 if str(assigned) == str(prize_id)), None)
+
+
+def _game_required_code(game):
+    return game.removeprefix('lucky_') + '_required'
 
 
 def draw_winner(prize, actor, round_label=None):
     with db_connection() as db:
         db.execute('BEGIN IMMEDIATE')
         try:
+            if active_digit_draw(db):
+                raise PlinkoDrawError('A draw is already in progress. Wait for the winner.', 'draw_in_progress')
+            if isinstance(prize, str):
+                configured = db.execute('SELECT id FROM prizes WHERE name=? COLLATE NOCASE', (prize.strip(),)).fetchone()
+                game = _assigned_prize_game(db, configured['id']) if configured else None
+                if game:
+                    raise PlinkoDrawError(f'Open the projector to draw this prize using {DIGIT_GAMES[game][0]}.',
+                                          _game_required_code(game))
+            _retire_unassigned_plinko(db, actor)
             winner, _ = _draw_with_db(db, prize, actor, round_label=round_label)
             if winner is None:
                 db.rollback()
@@ -1536,9 +1660,17 @@ def draw_configured_prize(prize_id, actor, round_label=None, prevent_overlap=Fal
     with db_connection() as db:
         db.execute('BEGIN IMMEDIATE')
         try:
+            game = _assigned_prize_game(db, prize_id)
+            if game:
+                db.rollback()
+                return None, _game_required_code(game)
+            if active_digit_draw(db):
+                db.rollback()
+                return None, 'draw_in_progress'
             if prevent_overlap and get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
                 db.rollback()
                 return None, 'draw_in_progress'
+            _retire_unassigned_plinko(db, actor)
             winner, state = _draw_with_db(
                 db, None, actor, prize_id=prize_id, enforce_quantity=enforce_quantity,
                 round_label=round_label)
@@ -1550,6 +1682,271 @@ def draw_configured_prize(prize_id, actor, round_label=None, prevent_overlap=Fal
         except Exception:
             db.rollback()
             raise
+
+
+class PlinkoDrawError(ValueError):
+    def __init__(self, message, code, status=409):
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+
+def plinko_slots(employee_ids, position):
+    counts = Counter(code[position] for code in employee_ids)
+    return [{'digit': digit, 'count': count, 'probability': count / len(employee_ids)}
+            for digit, count in sorted(counts.items())]
+
+
+def choose_plinko_digit(slots):
+    if len(slots) == 1:
+        return slots[0]['digit']
+    ticket = secrets.randbelow(sum(slot['count'] for slot in slots))
+    for slot in slots:
+        if ticket < slot['count']:
+            return slot['digit']
+        ticket -= slot['count']
+    raise RuntimeError('No result slot contains the Quick Plinko ticket.')
+
+
+def _latest_plinko_draw(db, prize_id, game='plinko'):
+    if prize_id is None:
+        return None
+    return db.execute('''SELECT * FROM plinko_draws WHERE prize_id=? AND id LIKE ?
+                         ORDER BY started_at DESC,id DESC LIMIT 1''', (prize_id, DIGIT_GAMES[game][1] + '%')).fetchone()
+
+
+def _plinko_candidates(db):
+    predicate, params = _eligible_sql(db)
+    rows = db.execute('SELECT e.id,e.employee_id FROM employees e WHERE ' + predicate + ' ORDER BY e.id', params)
+    candidates = {}
+    for row in rows:
+        candidates.setdefault(row['employee_id'], row['id'])
+    return candidates
+
+
+def _position_digits(candidates, position):
+    return sorted({code[position] for code in candidates})
+
+
+def _position_slots(candidates, position):
+    return [{'digit': digit} for digit in _position_digits(candidates, position)]
+
+
+def _plinko_snapshot(row):
+    snapshot = json.loads(row['candidates_json'])
+    # Resume older draws with the board and selection rules they started with.
+    if 'candidates' not in snapshot:
+        return {'candidates': snapshot}
+    if snapshot['version'] == 2:
+        snapshot['slots_by_position'] = [snapshot['slots']] * EMPLOYEE_ID_WIDTH
+    return snapshot
+
+
+def _plinko_result(db, row):
+    snapshot = _plinko_snapshot(row)
+    candidates = snapshot['candidates']
+    rounds = json.loads(row['rounds_json'])
+    prefix = ''.join(step['selected_digit'] for step in rounds)
+    remaining = [code for code in candidates if code.startswith(prefix)]
+    slots = []
+    if row['status'] == 'active':
+        if 'selected_code' in snapshot:
+            slots = snapshot['slots_by_position'][len(rounds)]
+        else:
+            slots = plinko_slots(remaining, len(rounds))
+    winner = None
+    if row['status'] == 'completed':
+        entry = db.execute('''SELECT w.id AS winner_id,w.round_id,w.prize_id,w.prize_name AS prize,
+                              w.won_at AS drawn_at,r.label AS round_name,r.round_number,
+                              e.name,e.department
+                              FROM lucky_draw_winners w JOIN lucky_draw_rounds r ON r.id=w.round_id
+                              JOIN employees e ON e.id=w.employee_id
+                              WHERE w.id=? AND w.prize_id=? AND w.won_at=? AND w.status='active' ''',
+                           (row['winner_id'], row['prize_id'], row['finished_at'])).fetchone()
+        # An explicit administrative removal should not resurrect an award on refresh.
+        if entry is None:
+            return None
+        winner = dict(entry)
+        winner['employee_id'] = prefix
+    return {'id': row['id'], 'prize_id': row['prize_id'], 'status': row['status'],
+            'started_at': row['started_at'], 'finished_at': row['finished_at'], 'failure': row['failure'],
+            'eligible_count': len(candidates), 'remaining_count': len(remaining),
+            'id_length': EMPLOYEE_ID_WIDTH, 'round': len(rounds), 'rounds': rounds, 'prefix': prefix,
+            'slots': slots, 'winner': winner}
+
+
+def _plinko_envelope(prize_id, draw=None, eligible_count=None, can_start=False, start_message=None):
+    if eligible_count is None:
+        eligible_count = draw['eligible_count'] if draw else 0
+    return {'prize_id': prize_id, 'draw': draw,
+            'eligible_count': eligible_count, 'can_start': can_start, 'start_message': start_message}
+
+
+def get_plinko_state(game='plinko'):
+    game_name = DIGIT_GAMES[game][0]
+    with db_connection() as db:
+        prize_id = digit_game_prize_id(db, game)
+        if prize_id is None:
+            return _plinko_envelope(None)
+        if not get_setting('projector_show_employee_id', True, db):
+            return _plinko_envelope(prize_id, start_message=f'Enable employee IDs on the projector before starting {game_name}.')
+        row = _latest_plinko_draw(db, prize_id, game)
+        draw = _plinko_result(db, row) if row else None
+        if draw and draw['status'] != 'blocked':
+            return _plinko_envelope(prize_id, draw)
+        candidates = _plinko_candidates(db)
+        count = len(candidates)
+        prize = db.execute('SELECT * FROM prizes WHERE id=?', (prize_id,)).fetchone()
+        if not _plinko_prize_available(db, prize):
+            message = 'Prize quantity has already been fully drawn.'
+        elif not count:
+            message = 'No eligible checked-in employees are available.'
+        elif not _plinko_ids_supported(candidates):
+            message = f'{game_name} requires {EMPLOYEE_ID_WIDTH}-digit employee IDs.'
+        else:
+            message = None
+        preview = _plinko_envelope(prize_id, draw, count, can_start=message is None, start_message=message)
+        preview['slots'] = _position_slots(candidates, 0) if message is None else []
+        return preview
+
+
+def start_plinko_draw(prize_id, actor, game='plinko'):
+    game_name = DIGIT_GAMES[game][0]
+    with db_connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            if type(prize_id) is not int or prize_id != digit_game_prize_id(db, game):
+                raise PlinkoDrawError(f'{game_name} is available only for its assigned prize.', 'invalid_prize', 404)
+            if not get_setting('projector_show_employee_id', True, db):
+                raise PlinkoDrawError(f'Enable employee IDs on the projector before starting {game_name}.', 'employee_ids_hidden')
+            row = _latest_plinko_draw(db, prize_id, game)
+            draw = _plinko_result(db, row) if row else None
+            if not draw or draw['status'] == 'blocked':
+                draw = _create_plinko_draw(db, prize_id, actor, game)
+            db.commit()
+            return _plinko_envelope(prize_id, draw)
+        except Exception:
+            db.rollback()
+            raise
+
+
+def _create_plinko_draw(db, prize_id, actor, game='plinko'):
+    game_name, prefix, _, _ = DIGIT_GAMES[game]
+    if active_digit_draw(db) or get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
+        raise PlinkoDrawError('A draw is already in progress. Wait for the winner.', 'draw_in_progress')
+    prize = db.execute('SELECT * FROM prizes WHERE id=?', (prize_id,)).fetchone()
+    if not _plinko_prize_available(db, prize):
+        raise PlinkoDrawError('Prize quantity has already been fully drawn.', 'prize_exhausted')
+    candidates = _plinko_candidates(db)
+    if not candidates:
+        raise PlinkoDrawError('No eligible checked-in employees are available.', 'no_eligible')
+    if not _plinko_ids_supported(candidates):
+        raise PlinkoDrawError(f'{game_name} requires {EMPLOYEE_ID_WIDTH}-digit employee IDs. At least one eligible ID has a different format.',
+                          'unsupported_employee_id')
+    draw_id, stamp = prefix + secrets.token_hex(15), now()
+    _retire_unassigned_plinko(db, actor)
+    # Every arcade reveal uses one private, uniformly sampled employee ticket.
+    selected_code = tuple(candidates)[secrets.randbelow(len(candidates))]
+    snapshot = {'version': 3, 'candidates': candidates, 'selected_code': selected_code,
+                'slots_by_position': [_position_slots(candidates, i) for i in range(EMPLOYEE_ID_WIDTH)]}
+    db.execute('''INSERT INTO plinko_draws(id,prize_id,started_at,status,candidates_json)
+                  VALUES (?,?,?,'active',?)''', (draw_id, prize_id, stamp, json.dumps(snapshot)))
+    audit(db, actor, game + '.started', 'plinko_draw', draw_id,
+          {'prize_id': prize_id, 'eligible_count': len(candidates)})
+    set_projector_state(db, 'preparing', actor, prize=prize['name'])
+    return _plinko_result(db, db.execute('SELECT * FROM plinko_draws WHERE id=?', (draw_id,)).fetchone())
+
+
+def _plinko_ids_supported(candidates):
+    return all(len(code) == EMPLOYEE_ID_WIDTH and code.isascii() and code.isdecimal() for code in candidates)
+
+
+def _plinko_prize_available(db, prize):
+    if not prize or not prize['active']:
+        return False
+    drawn = db.execute("SELECT COUNT(*) FROM lucky_draw_winners WHERE prize_id=? AND status='active'",
+                       (prize['id'],)).fetchone()[0]
+    return drawn < prize['quantity']
+
+
+def drop_plinko_digit(draw_id, expected_round, actor, game='plinko'):
+    game_name, prefix, _, _ = DIGIT_GAMES[game]
+    if (not isinstance(draw_id, str) or not re.fullmatch(re.escape(prefix) + r'[0-9a-f]{30}', draw_id)
+            or type(expected_round) is not int or not 0 <= expected_round < EMPLOYEE_ID_WIDTH
+            or (game == 'lucky_dice' and expected_round % 2 != 0)):
+        raise PlinkoDrawError(f'Invalid {game_name} round.', 'invalid_round', 400)
+    with db_connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            row = db.execute('SELECT * FROM plinko_draws WHERE id=?', (draw_id,)).fetchone()
+            if not row:
+                raise PlinkoDrawError(f'{game_name} draw not found.', 'draw_not_found', 404)
+            if row['prize_id'] != digit_game_prize_id(db, game):
+                raise PlinkoDrawError(f'This prize is no longer assigned to {game_name}.', 'invalid_prize', 404)
+            if not get_setting('projector_show_employee_id', True, db):
+                raise PlinkoDrawError(f'Enable employee IDs on the projector before continuing {game_name}.', 'employee_ids_hidden')
+            draw = _plinko_result(db, row)
+            if not draw:
+                raise PlinkoDrawError(f'The award for this {game_name} draw was removed.', 'draw_not_found', 404)
+            if expected_round > draw['round']:
+                raise PlinkoDrawError(f'The current {game_name} round changed. Refresh the game and try again.', 'round_conflict')
+            if draw['status'] == 'active' and expected_round == draw['round']:
+                _advance_plinko_draw(db, row, draw, actor, game)
+                draw = _plinko_result(db, db.execute('SELECT * FROM plinko_draws WHERE id=?', (draw_id,)).fetchone())
+            db.commit()
+            return _plinko_envelope(row['prize_id'], draw)
+        except Exception:
+            db.rollback()
+            raise
+
+
+def _advance_plinko_draw(db, row, draw, actor, game):
+    snapshot = _plinko_snapshot(row)
+    candidates = snapshot['candidates']
+    selected_code = snapshot.get('selected_code')
+    remaining = [code for code in candidates if code.startswith(draw['prefix'])]
+    rounds, index = draw['rounds'], draw['round']
+    stop = EMPLOYEE_ID_WIDTH
+    if game == 'lucky_dice':
+        # Each roll is atomic. An older draw already at six digits reveals only its last die.
+        stop = next(end for end in DICE_TURN_ENDS if end > index)
+    elif selected_code is not None:
+        stop = index + 1
+    while index < stop:
+        if selected_code is None:
+            slots = plinko_slots(remaining, index)
+            digit = choose_plinko_digit(slots)
+        else:
+            slots = snapshot['slots_by_position'][index]
+            digit = selected_code[index]
+        remaining = [code for code in remaining if code[index] == digit]
+        rounds.append({'index': index, 'slots': slots, 'selected_digit': digit,
+                       'forced': len(slots) == 1, 'remaining_count': len(remaining), 'drawn_at': now()})
+        index += 1
+        if selected_code is None and len(remaining) > 1:
+            break
+
+    status, winner, failure = 'active', None, None
+    if index == EMPLOYEE_ID_WIDTH:
+        code, = remaining
+        employee_id = candidates[code]
+        predicate, params = _eligible_sql(db)
+        employee = db.execute('SELECT e.* FROM employees e WHERE e.id=? AND e.employee_id=? AND ' + predicate,
+                              [employee_id, code] + params).fetchone()
+        prize = db.execute('SELECT * FROM prizes WHERE id=?', (row['prize_id'],)).fetchone()
+        if not employee or not _plinko_prize_available(db, prize):
+            status = 'blocked'
+            failure = 'Eligibility or prize availability changed during this draw. No award was recorded.'
+            set_projector_state(db, 'ready_for_next', actor)
+        else:
+            status = 'completed'
+            winner = _record_draw_winner(db, employee, prize, actor, projector_phase='winner_announced')
+        audit(db, actor, game + '.' + status, 'plinko_draw', row['id'],
+              {'prize_id': row['prize_id'], 'winner_id': winner['winner_id'] if winner else None})
+
+    finished_at = winner['drawn_at'] if winner else (now() if failure else None)
+    db.execute('''UPDATE plinko_draws SET rounds_json=?,status=?,winner_id=?,finished_at=?,failure=? WHERE id=?''',
+               (json.dumps(rounds), status, winner['winner_id'] if winner else None, finished_at, failure, row['id']))
 
 
 def get_stats():
@@ -2678,7 +3075,7 @@ def publish_reward_drafts(data, actor):
             drafts = db.execute('SELECT * FROM reward_drafts ORDER BY id').fetchall()
             if sorted(str(row['id']) for row in drafts) != sorted(str(i) for i in ids):
                 raise ValueError('The reward list changed. Refresh and review it before submitting.')
-            if get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
+            if active_digit_draw(db) or get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
                 raise ValueError('Wait for the current draw to finish.')
             stamp = datetime.now(timezone.utc).isoformat(timespec='microseconds')
             for row in drafts:
@@ -2729,7 +3126,7 @@ def save_prize(payload, actor):
     with db_connection() as db:
         db.execute('BEGIN IMMEDIATE')
         try:
-            if get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
+            if active_digit_draw(db) or get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
                 raise ValueError('Wait for the current draw to finish before changing rewards.')
             stamp = now()
             if prize_id is not None:
@@ -2852,7 +3249,8 @@ def update_user(payload, actor):
 
 def update_settings(payload, actor):
     allowed = {'event_name', 'require_verification_for_draw', 'allow_multiple_wins', 'accent_color',
-               'projector_title', 'projector_theme', 'projector_show_employee_id', 'projector_spin_seconds'}
+               'projector_title', 'projector_theme', 'projector_show_employee_id', 'projector_spin_seconds',
+               'arcade_game_assignments'}
     if not isinstance(payload, dict) or not set(payload).intersection(allowed):
         raise ValueError('No supported settings were provided.')
     values = {}
@@ -2881,9 +3279,26 @@ def update_settings(payload, actor):
             value = str(value or '').strip()
             if not re.fullmatch(r'#[0-9A-Fa-f]{6}', value):
                 raise ValueError('Accent color must be a six-digit hex color.')
+        elif key == 'arcade_game_assignments':
+            if (not isinstance(value, dict) or value.keys() - DIGIT_GAMES.keys()
+                    or any(type(prize_id) is not int or prize_id <= 0 for prize_id in value.values())
+                    or len(set(value.values())) != len(value)):
+                raise ValueError('Each arcade game must map to a distinct active prize ID.')
         values[key] = value
     with db_connection() as db:
         db.execute('BEGIN IMMEDIATE')
+        if active_digit_draw(db) and {'projector_show_employee_id', 'allow_multiple_wins',
+                                       'require_verification_for_draw', 'arcade_game_assignments'}.intersection(values):
+            raise ValueError('Wait for the active draw to finish before changing draw settings.')
+        if 'arcade_game_assignments' in values:
+            assignments = arcade_game_assignments(db)
+            for game, (label, _, setting, pattern) in DIGIT_GAMES.items():
+                prize_id = values['arcade_game_assignments'].get(game)
+                if prize_id is not None and prize_id != assignments.get(game):
+                    prize = db.execute('SELECT name FROM prizes WHERE id=? AND active=1', (prize_id,)).fetchone()
+                    if not prize or not pattern.search(prize['name']):
+                        raise ValueError(f'This prize cannot be assigned to {label}.')
+                set_setting(db, setting, prize_id or 0, actor)
         for key, value in values.items():
             set_setting(db, key, value, actor)
         audit(db, actor, 'settings.updated', 'settings', None, values)
@@ -2902,6 +3317,12 @@ def reroll_winner(winner_id, reason, actor):
                                   (winner_id,)).fetchone()
             if not original:
                 raise ValueError('Active winner not found.')
+            if active_digit_draw(db):
+                raise PlinkoDrawError('Wait for the active draw to finish.', 'draw_in_progress')
+            game = _assigned_prize_game(db, original['prize_id'])
+            if game:
+                raise PlinkoDrawError(f'This prize uses {DIGIT_GAMES[game][0]}. A standard reroll is unavailable.',
+                                      _game_required_code(game))
             stamp = now()
             db.execute('''UPDATE lucky_draw_winners SET status='rerolled',rerolled_at=?,rerolled_by=?,reroll_reason=?
                           WHERE id=?''', (stamp, actor_name(actor), reason, original['id']))
@@ -3288,6 +3709,9 @@ class PartyHandler(BaseHTTPRequestHandler):
                 if filename not in ('styles.css', 'app.js', 'theme-init.js', 'projector.css',
                                     'projector.js', 'projector-audio.js', 'digit-draw.css', 'digit-draw.js',
                                     'projector-energy.js', 'ceremony.css',
+                                    'lucky-spin-board.js', 'saikoro.css', 'assets/saikoro-cabinet.svg', 'assets/lucky-spin-lever.svg',
+                                    'weighted-wheel.js', 'plinko-board.js', 'plinko.css', 'plinko-stage.js', 'plinko-stage.css',
+                                    'assets/lucky-wheel-cabinet.png', 'assets/lucky-doors-cabinet.png',
                                     'assets/audio/festival-loop.wav', 'assets/audio/drum-roll.wav',
                                     'assets/audio/digit-lock.wav', 'assets/audio/victory.wav',
                                     'assets/audio/slot-machine-random-wheel.wav', 'assets/audio/payout-award-ding.wav',
@@ -3479,7 +3903,19 @@ class PartyHandler(BaseHTTPRequestHandler):
                     rounds = [dict(row) for row in db.execute('''SELECT r.*,p.name AS prize_name
                         FROM lucky_draw_rounds r LEFT JOIN prizes p ON p.id=r.prize_id ORDER BY r.id DESC LIMIT 100''')]
                     settings = {key: get_setting(key, value, db) for key, value in DEFAULT_SETTINGS.items()}
-                return self.respond({'prizes': prizes, 'rounds': rounds, 'settings': settings})
+                    assignments = arcade_game_assignments(db)
+                    games = _digit_game_status(assignments, _assigned_draw_game(_open_plinko_draw(db), assignments))
+                return self.respond({'prizes': prizes, 'rounds': rounds, 'settings': settings, **games})
+            if path == '/api/plinko':
+                user = self.authorize(roles=('lucky_draw_operator',))
+                if not user: return
+                game = parse_qs(urlsplit(self.path).query).get('game', ['plinko'])[0]
+                if game not in DIGIT_GAMES:
+                    return self.fail('Unsupported digit game.', 400)
+                state = get_plinko_state(game)
+                if user['role'] != 'admin' and state['can_start']:
+                    state = {**state, 'can_start': False, 'start_message': 'Admin access required.'}
+                return self.respond(state)
             if path == '/api/draw/eligible-ids':
                 if not self.authorize(admin=True): return
                 with db_connection() as db:
@@ -3907,6 +4343,16 @@ class PartyHandler(BaseHTTPRequestHandler):
                 user = self.authorize(admin=True, modify=True)
                 if not user: return
                 return self.respond(publish_reward_drafts(self.read_json(), user))
+            if path in ('/api/plinko/start', '/api/plinko/drop'):
+                user = self.authorize(admin=True, modify=True)
+                if not user: return
+                data = self.read_json()
+                game = data.get('game', 'plinko')
+                if not isinstance(game, str) or game not in DIGIT_GAMES:
+                    return self.fail('Unsupported digit game.', 400)
+                if path == '/api/plinko/start':
+                    return self.respond(start_plinko_draw(data.get('prize_id'), user, game))
+                return self.respond(drop_plinko_digit(data.get('draw_id'), data.get('round'), user, game))
             if path == '/api/draw':
                 user = self.authorize(admin=True, modify=True)
                 if not user: return
@@ -3921,6 +4367,9 @@ class PartyHandler(BaseHTTPRequestHandler):
                     state = 'drawn' if winner else 'no_eligible'
                 if winner is None:
                     message = {'prize_exhausted':'Prize quantity has already been fully drawn.',
+                               'plinko_required':'Open the projector to draw this prize using Quick Plinko.',
+                               'wheel_required':'Open the projector to draw this prize using Lucky Wheel.',
+                               'dice_required':'Open the projector to draw this prize using Lucky Spin.',
                                'draw_in_progress':'A draw is already in progress. Wait for the winner.'}.get(state, 'No eligible employees are available.')
                     return self.fail_code(message, state, 409)
                 return self.respond({'winner': winner})
@@ -3933,7 +4382,7 @@ class PartyHandler(BaseHTTPRequestHandler):
                     return self.fail('Unsupported projector state.', 400)
                 with db_connection() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    if get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
+                    if active_digit_draw(db) or get_projector_state(db)['phase'] in ('spinning', 'winner_selected'):
                         db.rollback()
                         return self.fail_code('A draw is already in progress. Wait for the winner.', 'draw_in_progress', 409)
                     set_projector_state(db, phase, user, prize=data.get('prize'),
@@ -4031,6 +4480,8 @@ class PartyHandler(BaseHTTPRequestHandler):
                 filename, payload = self.read_upload()
                 return self.respond(import_employees(get_import_rows(filename, payload), user))
             return self.fail('Not found.', 404)
+        except PlinkoDrawError as exc:
+            return self.fail_code(str(exc), exc.code, exc.status)
         except ValueError as exc:
             return self.fail(str(exc))
         except Exception:

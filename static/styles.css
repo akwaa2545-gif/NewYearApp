@@ -528,6 +528,7 @@ input,select,textarea{width:100%;border:1px solid #d8dee9;border-radius:0;backgr
 #checkinWorkspace .employee-popup .modal-submit:hover{background:#bb3808}
 #checkinWorkspace .employee-popup .modal-cancel{border-color:transparent;background:#f1f2f1;color:#47505a;box-shadow:none}
 #checkinWorkspace .employee-popup [aria-disabled="true"]{cursor:progress}
+#checkinWorkspace .employee-popup .modal-submit:disabled{cursor:default}
 #checkinWorkspace .employee-popup .modal-submit[aria-disabled="true"]{background:#626c75;box-shadow:none}
 #checkinWorkspace .employee-popup .checkin-dialog-actions:has(.modal-submit[hidden]){grid-template-columns:1fr}
 #checkinWorkspace .employee-popup :is(.button,.popup-close):active{transform:translateY(1px)}

@@ -203,6 +203,32 @@ class BusinessRulesTests(unittest.TestCase):
             self.assertEqual(app.restore_attendance({'batch_id':saved['batch_id']}, 'admin'),
                              {'restored':17, 'skipped':0})
             self.assertLessEqual(max(sql.parameter_counts), 100)
+    def test_disabled_arcades_route_even_an_unfinished_md_plinko_to_the_normal_draw(self):
+        gift = app.save_prize({'name': 'Special Gift from MD'}, 'test')['id']
+        app.import_employees([('0123456', 'Synthetic Guest', 'Rehearsal')], 'test')
+        with app.db_connection() as db:
+            token = db.execute('SELECT qr_token FROM employees').fetchone()[0]
+        app.scan_action(token, 'checkin', 'test')
+        app.update_settings({'arcade_game_assignments': {'plinko': gift}}, 'test')
+        previous = app.start_plinko_draw(gift, 'test')['draw']
+        with self.assertRaisesRegex(ValueError, 'active draw'):
+            app.update_settings({'arcade_game_assignments': {}}, 'test')
+        # Reproduce a restored draw whose prize no longer has its Plinko assignment.
+        with app.db_connection() as db:
+            app.set_setting(db, 'md_plinko_prize_id', 0, 'test')
+        state = app.get_projector_state()
+        self.assertEqual(state['arcade_game_assignments'], {})
+        self.assertIsNone(state['plinko_prize_id'])
+        self.assertFalse(state['plinko_active'])
+        for game in ('lucky_dice', 'lucky_doors', 'lucky_wheel'):
+            with self.assertRaises(ValueError):
+                app.update_settings({'arcade_game_assignments': {game: gift}}, 'test')
+        with self.assertRaises(app.PlinkoDrawError):
+            app.start_plinko_draw(gift, 'test')
+        with self.assertRaises(app.PlinkoDrawError):
+            app.drop_plinko_digit(previous['id'], 0, 'test')
+        winner, outcome = app.draw_configured_prize(gift, 'test', prevent_overlap=True)
+        self.assertEqual((outcome, winner['employee_id']), ('drawn', '0123456'))
 
     def test_attendance_removal_requires_confirmation_and_preserves_history(self):
         app.import_employees([('E901', 'Test One', 'IT'), ('E902', 'Test Two', 'IT')], 'test')
@@ -1403,6 +1429,20 @@ class APITests(unittest.TestCase):
             'assets/ceremony-medal.svg': 'image/svg+xml',
             'assets/ceremony-podium.webp': 'image/webp',
             'assets/overview-podium.webp': 'image/webp',
+            'weighted-wheel.js': 'text/javascript',
+            'plinko-board.js': 'text/javascript',
+            'plinko-stage.js': 'text/javascript',
+            'plinko.css': 'text/css',
+            'plinko-stage.css': 'text/css',
+            'lucky-spin-board.js': 'text/javascript',
+            'saikoro.css': 'text/css',
+            'assets/saikoro-cabinet.svg': 'image/svg+xml',
+            'assets/lucky-spin-lever.svg': 'image/svg+xml',
+            'assets/lucky-wheel-cabinet.png': 'image/png',
+            'assets/lucky-doors-cabinet.png': 'image/png',
+            'assets/prize-rank-ribbon.png': 'image/png',
+            'assets/md-best-prize-medal.png': 'image/png',
+            'assets/tokin-projector-logo.png': 'image/png',
             'assets/nameplate/cinzel-variable.ttf': 'font/ttf',
             'assets/nameplate/pridi-semibold.ttf': 'font/ttf',
             'assets/audio/festival-loop.wav': 'audio/wav',

@@ -40,7 +40,7 @@
     animation: hall-glint 22s ease-in-out -14s infinite;
   }
   .presentation:has(#drawStage.is-revealed:not([hidden])) .hall-winner-light {
-    animation: hall-winner-bloom 3.4s ease-out both;
+    animation: hall-winner-bloom 4.8s ease-in-out both;
   }
 }
 @keyframes hall-reflections {
@@ -74,7 +74,9 @@
 }
 @keyframes hall-winner-bloom {
   from { opacity: 0; }
-  27% { opacity: .92; }
+  20% { opacity: .92; }
+  45% { opacity: .52; }
+  68% { opacity: .82; }
   to { opacity: .5; }
 }
 
@@ -370,20 +372,36 @@
   50% { transform: translateY(-.82cqh); }
 }
 
-.is-draw-view .prize-set { translate: 0 -3.4%; }
-.draw-platform {
+/* The podium and every photo share one moving coordinate system, even when
+   a refreshed winner photo is decoded halfway through the return to center. */
+@property --platform-width { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --platform-foot { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --photo-height-limit { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.prize-set {
+  --photo-height-limit: 43cqh;
+  --viewport-bottom: 29.1cqh;
+  --block-bottom: 1.15cqh;
   --platform-width: min(55.2cqw,98cqh);
-  top: calc(72.25% - var(--platform-width) * 316 / 1440);
+  --platform-foot: 72.25cqh;
+  /* The center of the gold top is 42px down the 1440 × 316 podium artwork. */
+  --photo-seat: calc(var(--platform-foot) - var(--platform-width) * 274 / 1440);
+  --photo-max-width: calc(var(--platform-width) * .83);
+  --photo-max-height: min(var(--photo-height-limit), calc(var(--photo-seat) - 18cqh));
 }
-.prize-viewport { overflow: clip; }
+.is-draw-view .prize-set { translate: 0 -3.4%; }
+.is-draw-view .draw-platform {
+  width: var(--platform-width);
+  top: calc(var(--platform-foot) - var(--platform-width) * 316 / 1440);
+}
+.prize-viewport { overflow: clip visible; }
 .is-draw-view .prize-block { --plate-width: min(31cqw,55cqh); }
 .prize-block .prize-nameplate { font-family: Georgia,Pridi,serif; font-style: italic; }
 .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
   --rank-badge-size: 13.8cqh;
   inset: -7cqh auto auto calc(50% - min(22cqw,38cqh)); scale: 1;
 }
-.is-draw-view .prize-visual img { scale: 1.64; }
-.is-draw-view:not(.is-digit-game-playing) .prize-visual { margin-top: -2.7cqh; }
+.is-standard-draw .prize-visual img { scale: 1.64; }
+.is-standard-draw .prize-visual { margin-top: -2.7cqh; }
 .is-standard-draw .draw-platform { display: none; }
 .is-standard-draw .prize-set {
   z-index: 1;
@@ -397,12 +415,15 @@
 }
 .is-standard-draw .prize-viewport { inset: 12.5cqh 0 calc(100% - var(--center-foot)); }
 .is-standard-draw .prize-block { inset: 0; grid-template-rows: minmax(0,1fr) var(--center-deck-height); row-gap: 0; }
-.is-standard-draw .prize-block .prize-visual {
-  align-self: end; width: min(46cqw,calc(43cqh * var(--photo-ratio,1)));
-  height: auto; aspect-ratio: var(--photo-ratio,1); margin: 0; animation: none;
-  translate: 0 calc(var(--photo-bottom-gap,0%) + .6cqh);
+.prize-block .prize-visual {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100cqh - var(--viewport-bottom) - var(--block-bottom) - var(--photo-seat));
+  width: min(calc(var(--photo-max-width) / var(--ink-width,1)),
+             calc(var(--photo-max-height) * var(--photo-ratio,1) / var(--ink-height,1)));
+  aspect-ratio: var(--photo-ratio,1);
+  translate: calc(-50% + var(--photo-center-shift,0%)) var(--photo-bottom-gap,0%);
 }
-.is-standard-draw .prize-visual img { scale: 1; transition: none; }
 .is-standard-draw .prize-block > :is(.prize-nameplate,.prize-plaque) { align-self: center; translate: 0 .65cqh; }
 .is-standard-draw .prize-block > .poster-prize-rank { top: 13%; }
 .is-standard-draw .poster-prizes.is-selecting .poster-prize.is-selected {
@@ -538,15 +559,119 @@
 .is-standard-draw:has(#drawStage.is-reel-focus.is-revealed:not([hidden])) #repeatProjectorDraw {
   bottom: max(.65rem, env(safe-area-inset-bottom));
 }
-.is-draw-view.is-digit-game-playing .prize-set { translate: -33.8% 12.5%; }
-.is-digit-game-playing .draw-platform {
+.is-draw-view:is(.is-arcade-playing,.is-digit-game-playing) .prize-set {
   --platform-width: min(28.5cqw,52cqh);
-  top: calc(69.3% - var(--platform-width) * 316 / 1440);
+  --platform-foot: 69.3cqh;
+  --photo-height-limit: 34cqh;
+  translate: -33.8% 12.5%;
 }
-.is-draw-view.is-digit-game-playing .prize-visual img { scale: 1.36; }
-.is-digit-game-playing .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
+:is(.is-arcade-playing,.is-digit-game-playing) .prize-block > .poster-prize-rank:not(.poster-prize-rank--award) {
   --rank-badge-size: 9.8cqh; inset: -14cqh auto auto 37.3%;
 }
+.arcade-cabinet { left: 49.2%; top: 23%; width: auto; height: min(69cqh,52cqw); aspect-ratio: 683/1007; }
+.arcade-cabinet .wheel-face, .arcade-cabinet .door-wing, .arcade-cabinet .door-number,.door-interior { display: none; }
+[data-cabinet="lucky_wheel"] .wheel-face {
+  display: block; position: absolute; left: 50%; top: 52%; width: 75%; aspect-ratio: 1;
+  translate: -50% -50%;
+}
+.wheel-face .wheel-dial { display: block; filter: none; }
+.wheel-face::after {
+  content: ""; position: absolute; left: 50%; top: -2%; translate: -50%; width: 11%; height: 12%;
+  clip-path: polygon(0 0,100% 0,50% 100%); background: linear-gradient(110deg,#a26012,#fff1b9 48%,#e5a43a 64%,#825017);
+}
+.is-digit-game-playing[data-cabinet="lucky_wheel"] .arcade-cabinet {
+  opacity: 1; translate: 0; visibility: visible;
+}
+.weighted-dial { display: block; width: 100%; height: 100%; border-radius: 50%; background: #12254c; }
+[data-cabinet="lucky_wheel"] .wheel-face::after { content: none; }
+[data-cabinet="lucky_wheel"] .arcade-cabinet::after {
+  content: ""; position: absolute; inset: 0;
+  background: url('/static/assets/lucky-wheel-cabinet.png') center / contain no-repeat;
+  clip-path: polygon(45% 23%,55.6% 23%,50.2% 32.5%);
+}
+.wheel-rotor { transform-origin: 0 0; }
+.wheel-rotor path { stroke: #ffda8b; stroke-width: .55; stroke-linejoin: round; }
+.wheel-number {
+  fill: #fff3cb; font: 700 18px Georgia,serif; stroke: #14203b; stroke-width: .95;
+  paint-order: stroke fill; font-variant-numeric: lining-nums tabular-nums;
+  transform-box: fill-box; transform-origin: center;
+}
+.wheel-rotor .is-landed { filter: brightness(1.35); }
+.wheel-hub {
+  position: absolute; inset: 39%; border: .28cqh solid #ffe5a0; border-radius: 50%;
+  background: radial-gradient(circle at 37% 22%,#fff9cb,transparent 35%),
+    conic-gradient(from 30deg,#a8661b,#fff1a4,#a26323,#f9d98a,#79400c,#eeb64e,#a8661b);
+  box-shadow: 0 .33cqh .52cqh #10142bd9,inset 0 0 0 .35cqh #af7029;
+}
+.wheel-key { display: flex; justify-content: center; flex-wrap: wrap; gap: .3em; margin-top: .7cqh; }
+.wheel-key span { padding: .1em .45em; border: 1px solid #f1d68c; border-radius: .3em;
+  background: var(--sector-color); color: white; font: 700 1.8cqh/1.25 Georgia,serif; }
+[data-cabinet="lucky_doors"] :is(.door-interior,.door-number,.door-wing) { display: block; position: absolute; }
+.door-interior { inset: 28.3% 21% 16%; border-radius: 48% 48% 0 0 / 26% 26% 0 0;
+  background: radial-gradient(ellipse at 50% 55%,#5267a0,#112756 48%,#040c29 89%);
+  box-shadow: inset 0 0 1.7cqh #010512;
+}
+.door-number { top: 49%; translate: -50% 0; color: #fff4c6; font: italic 700 7cqh/1.1 Georgia,serif; text-shadow: 0 0 1cqh #f9ab42; }
+.door-wing { inset: 0; background: url('/static/assets/lucky-doors-cabinet.png') center / 100% 100%; backface-visibility: hidden; }
+.door-left { clip-path: polygon(20% 39%,23% 33%,30% 29%,39% 27%,50% 27%,50% 84%,20% 84%); transform-origin: 20% center; }
+.door-right { clip-path: polygon(50% 27%,61% 27%,70% 29%,77% 33%,80% 39%,80% 84%,50% 84%); transform-origin: 80% center; }
+.arcade-progress { display: none; }
+.is-arcade-playing .arcade-progress {
+  display: block; position: absolute; inset: auto 0 calc(100% + 5.2cqh);
+  color: #ffde93; font: italic 700 3.2cqh/1.1 Georgia,serif; text-shadow: 0 .15cqh .3cqh #051027;
+}
+.is-arcade-playing .id-draw-wrap { top: 49%; }
+.is-arcade-playing .energy-controls { top: 63%; }
+.is-arcade-playing .energy-controls::after { width: 95%; }
+.is-arcade-playing .energy-button { min-width: 88%; }
+.plinko-stage { --plinko-center: 49%; --plinko-width: min(42.2cqw,69cqh); }
+.plinko-machine { top: 23.5%; }
+.is-quick-plinko-view .game-title { display: none; }
+.is-digit-game-playing .plinko-progress { top: 31.6%; }
+.plinko-stats { display: flex; flex-direction: column-reverse; gap: 2.6cqh; }
+.plinko-stats > div { min-height: 6.7cqh; }
+.plinko-stats dt { font-size: min(2.18cqh,1.18cqw); text-transform: none; letter-spacing: 0; }
+.plinko-stats > div:first-child {
+  width: 80%; align-self: center; border-radius: 3cqh; min-height: 4.8cqh;
+  background: linear-gradient(150deg,#163971,#0a1b3e); border-color: #98caee;
+}
+.plinko-stats > div:first-child dt { padding-inline-start: 1.7cqw; }
+.plinko-stats > div:first-child dd { background: transparent; color: #ffe1a0; box-shadow: none; font-size: 3.1cqh; }
+.plinko-drop {
+  background: radial-gradient(ellipse at 40% -17%,#467bad,transparent 68%) padding-box,
+    linear-gradient(#243f7b,#081a47 58%,#254473) padding-box,linear-gradient(143deg,#fffada,#d49334 34%,#fff1ba 54%,#935717 73%,#f9c668) border-box;
+  color: #ffe4a4; text-shadow: 0 .14cqh .27cqh #050c29;
+}
+.plinko-drop:enabled { animation: none; }
+.plinko-peg.is-hit { animation-duration: .23s; }
 @media (prefers-reduced-motion: reduce) {
   .event-header,.is-overview .poster-prize,.energy-controls::after { animation: none; }
+}
+
+/* One light cue follows the enabled control on the shared projector stage. */
+.is-standard-draw #confirmProjectorDraw,
+.is-digit-game-playing #plinkoDrop { anchor-name: --ready-draw-button; }
+#drawReadyArrow {
+  display: none;
+  position: absolute;
+  position-anchor: --ready-draw-button;
+  position-visibility: no-overflow;
+  left: calc(anchor(right) + .35cqh);
+  top: calc(anchor(bottom) - 4.25cqh);
+  width: min(15.75cqw, 25.5cqh);
+  height: auto;
+  z-index: 12;
+  pointer-events: none;
+  filter: drop-shadow(0 0 .28cqh #ff5148) drop-shadow(0 0 .82cqh #ff1834bf);
+  animation: draw-ready-pulse 1.7s ease-in-out infinite alternate;
+}
+.is-standard-draw:has(#drawStage[data-energy="ready"]:not([hidden], .is-revealed) #energyControls:not([hidden]) #confirmProjectorDraw:enabled:not([hidden])) #drawReadyArrow,
+.is-digit-game-playing:not(.is-saikoro-view):has(.is-plinko-playing:not([hidden]) #plinkoDrop:enabled:not([hidden])) #drawReadyArrow,
+.is-saikoro-view.is-digit-game-playing:has(.is-plinko-playing:not([hidden]) #luckySpinLever:enabled:not([hidden], .is-pulling, .is-dragging)) #drawReadyArrow { display: block; }
+@keyframes draw-ready-pulse {
+  from { opacity: .24; }
+  to { opacity: .95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #drawReadyArrow { animation: none; opacity: .8; }
 }

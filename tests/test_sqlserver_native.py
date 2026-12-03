@@ -91,6 +91,28 @@ class NativeSqlServerTests(unittest.TestCase):
         self.assertEqual(sorted(row[0] for row in rows), ['IT', 'QA', 'it'])
         self.assertEqual([row[0].lower() for row in rows], ['it', 'it', 'qa'])
 
+    def test_plinko_persists_snapshot_and_records_one_native_award(self):
+        import app
+        gift = app.save_prize({'name': 'Special Gift from MD'}, 'test')['id']
+        app.update_settings({'arcade_game_assignments': {'plinko': gift}}, 'test')
+        app.import_employees([('0100000', 'Synthetic One', 'Test'), ('1000000', 'Synthetic Two', 'Test'),
+                              ('2000000', 'Synthetic Absent', 'Test')], 'test')
+        with self.connection() as db:
+            tokens = db.execute("SELECT qr_token FROM employees WHERE employee_id IN ('0100000','1000000')").fetchall()
+        for token, in tokens:
+            self.assertEqual(app.scan_action(token, 'checkin', 'test')[1], 'done')
+        with patch.object(app.secrets, 'randbelow', return_value=0):
+            draw = app.start_plinko_draw(gift, 'test')['draw']
+        self.assertEqual([slot['digit'] for slot in draw['slots']], ['0', '1'])
+        for index in range(7):
+            completed = app.drop_plinko_digit(draw['id'], index, 'test')['draw']
+            self.assertEqual(completed['prefix'], '0100000'[:index + 1])
+        self.assertEqual(completed['winner']['employee_id'], '0100000')
+        self.assertEqual(app.get_plinko_state()['draw'], completed)
+        self.assertEqual(app.drop_plinko_digit(draw['id'], draw['round'], 'test')['draw'], completed)
+        with self.connection() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 1)
+
     def test_reward_case_accepts_integer_conditions_and_boolean_branches(self):
         with self.connection() as db:
             for changed, image in ((0, None), (1, None), (1, b'photo')):

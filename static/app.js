@@ -54,7 +54,13 @@ function startAppBackground() {
 }
 
 function staffRoundInProgress() {
-  return ['preparing','spinning','winner_selected'].includes(staffProjectorState?.phase);
+  return ['plinko','wheel','dice'].some(game => staffProjectorState?.[game + '_active'] === true) ||
+    ['preparing','spinning','winner_selected'].includes(staffProjectorState?.phase);
+}
+
+function staffDrawBlocked(prize) {
+  const game = staffArcadeGame(prize);
+  return staffRoundInProgress() && !(game && staffProjectorState[game + '_active']);
 }
 
 function updateDrawAvailability() {
@@ -64,9 +70,13 @@ function updateDrawAvailability() {
   const saving = changing || state.prizeImageUploading || status?.offline === true;
   const busy = saving || staffRoundInProgress();
   const selectedPrize = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
+  const game = staffArcadeGame(selectedPrize);
   if (button) {
-    button.disabled = saving || (!status?.uncertain && (busy || !selectedPrize));
-    button.textContent = status?.uncertain ? 'Retry same draw' : selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw';
+    const waiting = staffDrawBlocked(selectedPrize) && !status?.uncertain;
+    button.disabled = saving || waiting || (!status?.uncertain && !selectedPrize);
+    button.title = waiting ? 'Finish the current draw on the projector first.' : '';
+    const arcadeLabel = {plinko:'Open Quick Plinko', wheel:'Open Lucky Wheel', dice:'Open Lucky Spin'}[game];
+    button.textContent = status?.uncertain ? 'Retry same draw' : arcadeLabel || (selectedPrize?.drawn > 0 ? 'Draw again' : 'Draw');
   }
   document.querySelectorAll('.reward-card-tile').forEach(card => {
     card.disabled = changing;
@@ -1396,9 +1406,8 @@ function showCheckinDialog(workspace, kind, person=null, note='', title='') {
   workspace.modalReasonSelect.value = kind === 'found' && workspace.lookup?.employee_id ? 'unreadable' : '';
   workspace.modalDetail.value = '';
   workspace.modalDetailLabel.hidden = true;
-  workspace.modalSubmit.hidden = kind !== 'found';
-  workspace.modalSubmit.textContent = 'Check in';
-  workspace.modalSubmit.disabled = false;
+  workspace.modalSubmit.hidden = !['found','checked'].includes(kind);
+  workspace.modalSubmit.textContent = kind === 'checked' ? 'Checked in' : 'Check in';
   workspace.modalCancel.textContent = kind === 'found' ? 'Skip' : kind === 'checked' ? 'Close' : 'Try another scan';
   workspace.reviewPending = kind !== 'checked';
   workspace.checkedPreview = kind === 'checked';
@@ -1489,8 +1498,9 @@ function setCheckinSaving(workspace, pending) {
   if (workspace.modalDetail) workspace.modalDetail.disabled = pending;
   for (const button of [workspace.modalSubmit, workspace.modalCancel, workspace.popupClose]) {
     if (!button) continue;
-    button.disabled = false;
-    button.setAttribute?.('aria-disabled', String(pending));
+    const checkedIn = button === workspace.modalSubmit && workspace.checkedPreview === true;
+    button.disabled = checkedIn;
+    button.setAttribute?.('aria-disabled', String(pending || checkedIn));
   }
   if (pending) {
     workspace.modalSubmit.textContent = 'Saving…';
@@ -1882,7 +1892,9 @@ function createWorkspace(hostId, mode) {
       event.stopPropagation();
     }, true);
     document.addEventListener('focusin', event => {
-      if (outsideFallback(event)) (workspace.modalSubmit.hidden ? workspace.modalCancel : workspace.modalSubmit).focus();
+      if (!outsideFallback(event)) return;
+      const submit = workspace.modalSubmit;
+      (submit.hidden || submit.disabled ? workspace.modalCancel : submit).focus();
     });
   }
   workspace.confirm.hidden = mode !== 'checkin';
@@ -1912,6 +1924,11 @@ function createWorkspace(hostId, mode) {
   state.workspaces[mode] = workspace;
 }
 
+function staffArcadeGame(prize) {
+  if (prize?.id == null) return null;
+  return ['plinko','wheel','dice'].find(game => String(staffProjectorState?.[game + '_prize_id']) === String(prize.id));
+}
+
 async function drawWinner(event) {
   event.preventDefault();
   if (state.profile?.role !== 'admin') { goView('draw'); return; }
@@ -1920,9 +1937,13 @@ async function drawWinner(event) {
   const uncertain = storage?.current().uncertain;
   if (storage?.current().offline) return toast('Draws are unavailable offline.', 'error');
   if (state.prizeImageUploading) return toast('Wait for the upload.', 'error');
-  if (staffRoundInProgress() && !uncertain) return;
   const selected = rewardData.prizes.find(item => String(item.id) === String(state.selectedPrizeId));
-  if (!selected && !uncertain) return;
+  if (!uncertain && (!selected || staffDrawBlocked(selected))) return;
+  const game = staffArcadeGame(selected);
+  if (game && !uncertain) {
+    openProjectorWindow(selected.id, game);
+    return;
+  }
   let prize = selected?.name;
   let round = $('roundInput').value.trim();
   let data = {prize_id:selected?.id, round_name:round};
@@ -2136,14 +2157,25 @@ function bindProjectorVolumes() {
   window.addEventListener('storage', event => { if (event.key === audio.volumeKey) update(); });
 }
 
-function openProjectorWindow() {
+function openProjectorWindow(prizeId, game) {
+  const gamePrize = typeof prizeId === 'number' || typeof prizeId === 'string';
+  const url = gamePrize ? '/projector?' + new URLSearchParams({[game]:prizeId}) : '/projector?intro=1';
   if (projectorPopup && !projectorPopup.closed) {
+    if (gamePrize) {
+      let ready = false;
+      try {
+        ready = /^\/projector\/?$/.test(projectorPopup.location.pathname) &&
+          projectorPopup.document.readyState === 'complete';
+      } catch (_) { /* The presenter may have navigated the window off-site. */ }
+      if (ready) projectorPopup.postMessage({type:'eventdesk-open-' + game, prizeId}, location.origin);
+      else projectorPopup.location.replace(url);
+    }
     projectorPopup.focus();
     setProjectorButtonState('open');
     return;
   }
   setProjectorButtonState('opening');
-  const projector = window.open('/projector?intro=1', 'eventdesk-projector');
+  const projector = window.open(url, 'eventdesk-projector');
   if (!projector) {
     setProjectorButtonState('closed');
     toast('Allow pop-ups to open the screen.', 'error');

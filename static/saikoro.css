@@ -1,0 +1,121 @@
+/* The prize and scoreboard share their established arcade stage positions. */
+.saikoro-cabinet { display: none; }
+.is-saikoro-view #plinkoBoard,
+.is-saikoro-view .quick-wheel-cabinet { display: none; }
+.is-saikoro-view .plinko-stage {
+  --plinko-center: 49.1%;
+  --plinko-width: min(46.3cqw, 81.2cqh);
+}
+.is-saikoro-view .plinko-stage .plinko-machine { top: 12.4%; }
+.is-saikoro-view .saikoro-cabinet {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 800 / 690;
+}
+.saikoro-scenery {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.saikoro-dice {
+  position: absolute;
+  left: 9.5%;
+  top: 31.3%;
+  width: 81%;
+  aspect-ratio: 600 / 324;
+}
+.saikoro-dice > svg { display: block; overflow: visible; }
+
+/* The side casting is bolted to the cabinet. Only the shaft and grip follow the pull. */
+@property --spin-lever-travel {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.is-saikoro-view .plinko-machine #plinkoDrop { display: none !important; }
+.is-saikoro-view #drawReadyArrow {
+  position-anchor: --lucky-spin-lever;
+  left: anchor(right);
+  top: anchor(90%);
+}
+.saikoro-cabinet #luckySpinLever {
+  anchor-name: --lucky-spin-lever;
+  --lever-pull: 0;
+  position: absolute;
+  left: 70.5%;
+  bottom: 1.1%;
+  width: 22.5%;
+  aspect-ratio: 200 / 315;
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent url("/static/assets/lucky-spin-lever.svg") left center / 400% 100% no-repeat;
+  transform: none;
+  opacity: 1;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+.saikoro-cabinet #luckySpinLever:disabled { cursor: default; opacity: 1; }
+.saikoro-cabinet #luckySpinLever:enabled:active { cursor: grabbing; }
+.spin-lever-arm, .spin-lever-arm::before, .spin-lever-arm::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.spin-lever-arm {
+  --spin-lever-travel: var(--lever-pull);
+  filter: drop-shadow(.18cqh .27cqh .18cqh #21132b72);
+}
+.spin-lever-arm::before, .spin-lever-arm::after {
+  content: "";
+  background-image: url("/static/assets/lucky-spin-lever.svg");
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+}
+/* Parallel projection of the pull at the bearing. The grip travels with its rod tip. */
+.spin-lever-arm::before {
+  background-position: 33.333333% center;
+  transform-origin: 49% 71.746%;
+  transform: matrix(1, 0, calc(.015 * var(--spin-lever-travel)), calc(1 - .70 * var(--spin-lever-travel)), 0, 0);
+}
+.spin-lever-arm::after {
+  background-position: 66.666667% center;
+  transform-origin: 68% 15.556%;
+  transform: translate(calc(-1.3275% * var(--spin-lever-travel)), calc(39.3333% * var(--spin-lever-travel)))
+    scale(calc(1 + .045 * var(--spin-lever-travel)));
+}
+#luckySpinLever:enabled:not(.is-dragging,.is-pulling) .spin-lever-arm {
+  transition: --spin-lever-travel 220ms cubic-bezier(.22,.74,.34,1.12);
+}
+#luckySpinLever.is-pulling .spin-lever-arm { animation: spin-lever-stroke 560ms both; }
+@keyframes spin-lever-stroke {
+  0% { --spin-lever-travel: var(--lever-start, 0); animation-timing-function: cubic-bezier(.38,.12,.69,1); }
+  38%, 48% { --spin-lever-travel: 1; animation-timing-function: cubic-bezier(.25,.67,.25,1); }
+  82% { --spin-lever-travel: -.045; animation-timing-function: ease-in-out; }
+  100% { --spin-lever-travel: 0; }
+}
+.spin-lever-label {
+  /* The engraved plate supplies the visible lettering; retain the native button name. */
+  position: absolute;
+  inset: 76% 17% 7% 18%;
+  overflow: hidden;
+  color: transparent;
+  font-size: 1px;
+  pointer-events: none;
+}
+#luckySpinLever:focus-visible .spin-lever-label {
+  outline: .18cqh solid #96edff;
+  outline-offset: .16cqh;
+}
+.saikoro-cabinet #luckySpinLever:focus-visible { outline: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #luckySpinLever:enabled:not(.is-dragging,.is-pulling) .spin-lever-arm { transition: none; }
+  #luckySpinLever.is-pulling .spin-lever-arm { animation: none; }
+}

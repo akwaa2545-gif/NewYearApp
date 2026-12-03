@@ -58,6 +58,70 @@ function rememberStandardDraw(value) {
 function awaitingStandardResult() {
   return Boolean(standardResume?.confirmed && lastRenderedSequence <= standardResume.after);
 }
+const plinkoStage = window.EventDeskPlinkoStage?.create({
+  quick:true,
+  audio:projectorAudio, reducedMotion, getCsrf:() => projectorCsrf, canDraw:() => projectorCanDraw,
+  onChange:() => renderView(),
+  onWinner:celebrateWinner
+});
+
+const wheelDial = byId('wheelDial');
+const wheelBoard = wheelDial && window.EventDeskWeightedWheel?.create(wheelDial, reducedMotion);
+const wheelStage = wheelBoard && window.EventDeskPlinkoStage?.create({
+  quick:true, wheel:wheelBoard,
+  audio:projectorAudio, reducedMotion, getCsrf:() => projectorCsrf, canDraw:() => projectorCanDraw,
+  onChange:() => renderView(),
+  onWinner:celebrateWinner
+});
+
+const spinBoard = window.EventDeskLuckySpinBoard?.create(byId('luckySpinReels'), reducedMotion);
+const spinStage = spinBoard && window.EventDeskPlinkoStage?.create({
+  quick:true, reels:spinBoard,
+  audio:projectorAudio, reducedMotion, getCsrf:() => projectorCsrf, canDraw:() => projectorCanDraw,
+  onChange:() => renderView(), onWinner:celebrateWinner
+});
+
+const arcadeGames = [
+  {key:'plinko', stage:plinkoStage}, {key:'wheel', stage:wheelStage}, {key:'dice', stage:spinStage}
+];
+for (const game of arcadeGames) {
+  game.dismissalKey = 'eventdesk-dismissed-quick-' + game.key;
+  game.dismissed = null;
+  try { game.dismissed = sessionStorage.getItem(game.dismissalKey); } catch (_) {}
+}
+const prizeRequestParams = new URLSearchParams(location.search);
+let staffArcadeRequest = arcadeGames.map(game => prizeRequestParams.get(game.key)).find(Boolean);
+let earlyArcadeRequest = null;
+
+function arcadeForPrize(id) {
+  if (id == null) return null;
+  return arcadeGames.find(game => String(latestState?.[game.key + '_prize_id']) === String(id));
+}
+
+function isArcadePrize(id) {
+  return Boolean(arcadeForPrize(id));
+}
+
+function assignedArcadeDraw(game) {
+  const draw = game?.stage?.draw();
+  return draw && arcadeForPrize(draw.prize_id) === game ? draw : null;
+}
+
+function visibleArcadeDraw() {
+  let completed = null;
+  for (const game of arcadeGames) {
+    const draw = assignedArcadeDraw(game);
+    if (draw?.status === 'active') return draw;
+    if (draw?.status === 'completed' && String(draw.id) !== game.dismissed
+        && boardPrizes.some(prize => arcadeForPrize(prize.id) === game && latestState?.prize === prize.name)) completed = draw;
+  }
+  return completed;
+}
+
+function arcadeDrawBusy() {
+  return arcadeGames.some(game => game.stage?.busy() || assignedArcadeDraw(game)?.status === 'active');
+}
+
 function projectorBackgroundAllowed() { return projectorReady && projectorActivity?.isActive() === true; }
 
 // The audience display can be visible on another monitor while staff use the draw window.
@@ -335,6 +399,11 @@ function cancelReelFocusReset() {
   reelFocusTimer = null;
 }
 
+function celebrateWinner() {
+  createConfetti();
+  projectorAudio?.celebrate();
+}
+
 function displayWinnerDetails(state) {
   const winner = state.winner;
   const id = state.show_employee_id === false ? '' : winner.employee_id || '';
@@ -430,22 +499,34 @@ function fitPrizeNameplate(label) {
   label.style.setProperty('--letter-scale', small);
 }
 
-// Seat the visible product on the deck even when an uploaded PNG has clear space below it.
-function alignStandardPhoto(visual, image) {
-  if (!image.naturalHeight) return;
-  visual.style.setProperty('--photo-ratio', String(image.naturalWidth / image.naturalHeight));
+// Fit the visible product; the original image, including soft shadows, stays intact.
+function alignPrizePhoto(visual, image) {
+  const {naturalWidth:width, naturalHeight:height} = image;
+  if (!width || !height) return;
+  visual.style.setProperty('--photo-ratio', String(width / height));
   const sample = document.createElement('canvas');
-  sample.width = sample.height = 64;
+  const scale = Math.min(1, 256 / Math.max(width, height));
+  sample.width = Math.max(1, Math.round(width * scale));
+  sample.height = Math.max(1, Math.round(height * scale));
   const context = sample.getContext('2d');
   if (!context) return;
   context.drawImage(image, 0, 0, sample.width, sample.height);
   const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
-  for (let i = pixels.length - 1; i >= 0; i -= 4) {
-    if (pixels[i] < 48) continue;
-    const bottom = Math.floor(i / (4 * sample.width)) + 1;
-    visual.style.setProperty('--photo-bottom-gap', (100 * (1 - bottom / sample.height)) + '%');
-    return;
+  let left = sample.width, top = sample.height, right = 0, bottom = 0;
+  for (let y = 0; y < sample.height; y++) {
+    for (let x = 0; x < sample.width; x++) {
+      if (pixels[(y * sample.width + x) * 4 + 3] < 96) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = y + 1;
+    }
   }
+  if (right <= left) return;
+  visual.style.setProperty('--ink-width', String((right - left) / sample.width));
+  visual.style.setProperty('--ink-height', String((bottom - top) / sample.height));
+  visual.style.setProperty('--photo-center-shift', (50 - 50 * (left + right) / sample.width) + '%');
+  visual.style.setProperty('--photo-bottom-gap', (100 * (1 - bottom / sample.height)) + '%');
 }
 
 function makePrizeGroup(request) {
@@ -462,9 +543,7 @@ function makePrizeGroup(request) {
   const round = document.createElement('small');
   const image = request.image || document.createElement('img');
   visual.className = 'prize-visual';
-  if (request.image && byId('presentation').classList.contains('is-standard-draw')) alignStandardPhoto(visual, image);
-  if (/^(?:Grand Filano 2026|Motorcycle)$/i.test(request.label)) visual.classList.add('prize-visual--motorcycle');
-  if (/^(?:Samsung (?:Mini LED )?55-inch TV|TV)$/i.test(request.label)) visual.classList.add('prize-visual--tv');
+  if (request.image) alignPrizePhoto(visual, image);
   visual.hidden = !request.image;
   label.className = 'prize-nameplate';
   label.lang = /[\u0e00-\u0e7f]/u.test(request.label) ? 'th' : 'en';
@@ -812,12 +891,14 @@ function animatePosterEntry(button) {
 }
 
 function openPrize(id, animateEntry = false) {
-  if (projectorDrawing || pendingPrize
+  if (projectorDrawing || pendingPrize || arcadeDrawBusy()
       || winnerHoldTimer !== null || projectorDigits?.isSpinning() || ['spinning','winner_selected'].includes(currentPhase)) return;
   byId('presentation').classList.toggle('has-poster-entry', animateEntry);
   rememberStandardDraw(null);
+  staffArcadeRequest = null;
   localPrizePreviewId = id; currentView = 'draw'; text('projectorMessage', '');
   renderView();
+  void arcadeForPrize(id)?.stage?.sync();
   return true;
 }
 function startShow() {
@@ -825,6 +906,14 @@ function startShow() {
   if (next) openPrize(next.id);
 }
 function returnToPrizeBoard() {
+  if (arcadeDrawBusy()) return;
+  const game = arcadeForPrize(selectedPrizeId);
+  const completed = assignedArcadeDraw(game);
+  if (completed?.status === 'completed') {
+    game.dismissed = String(completed.id);
+    try { sessionStorage.setItem(game.dismissalKey, game.dismissed); } catch (_) {}
+  }
+  staffArcadeRequest = null;
   rememberStandardDraw(null);
   dismissedPrizeSequence = lastRenderedSequence;
   localPrizePreviewId = null;
@@ -832,11 +921,14 @@ function returnToPrizeBoard() {
 }
 function advancePrize() {
   const index = boardPrizes.findIndex(prize => prize.id === selectedPrizeId);
-  if (index < 0 || projectorDrawing || pendingPrize
+  if (index < 0 || projectorDrawing || pendingPrize || arcadeDrawBusy()
       || winnerHoldTimer !== null || projectorDigits?.isSpinning()
       || ['spinning','winner_selected'].includes(currentPhase)) return;
   const next = boardPrizes[index + 1];
-  if (next) openPrize(next.id);
+  if (next) {
+    if (isArcadePrize(selectedPrizeId)) returnToPrizeBoard();
+    openPrize(next.id);
+  }
   else returnToPrizeBoard();
 }
 
@@ -845,7 +937,8 @@ async function navigateStage(action) {
   if (leavingStage || energy.held) return;
   const sequence = lastRenderedSequence, prize = selectedPrizeId;
   leavingStage = true;
-  const layers = [byId('drawStage')];
+  if (isArcadePrize(prize)) renderView();
+  const layers = [byId('drawStage'), byId('plinkoStage')];
   if (action === returnToPrizeBoard) layers.push(byId('prizeTrack'));
   const animations = reducedMotion.matches ? [] : layers.filter(layer => !layer.hidden && layer.animate)
     .map(layer => layer.animate([{opacity:1}, {opacity:0, transform:'translateY(5px)'}],
@@ -856,6 +949,7 @@ async function navigateStage(action) {
   } finally {
     animations.forEach(item => item.cancel());
     leavingStage = false;
+    if (isArcadePrize(selectedPrizeId)) renderView();
   }
 }
 function renderView() {
@@ -863,12 +957,17 @@ function renderView() {
   byId('presentation').scrollTop = 0;
   if (latestState.phase === 'waiting' || latestState.prize) openingWelcome = false;
   const preview = boardPrizes.find(prize => prize.id === localPrizePreviewId);
+  const restoredDraw = visibleArcadeDraw();
+  const restored = restoredDraw && boardPrizes.find(prize => String(prize.id) === String(restoredDraw.prize_id));
+  const requested = isArcadePrize(staffArcadeRequest)
+    && boardPrizes.find(prize => String(prize.id) === String(staffArcadeRequest));
   const matchingRound = standardResume && lastRenderedSequence === standardResume.after + 1
     && ['spinning','winner_selected','winner_announced'].includes(latestState.phase);
   const resumed = standardResume && boardPrizes.find(prize => prize.id === standardResume.id
     && ((matchingRound && prize.name === latestState.prize) || awaitingStandardResult()
       || window.EventDeskStorage?.current().uncertain));
-  const selected = preview || resumed || (dismissedPrizeSequence !== lastRenderedSequence
+  const livePrize = restoredDraw?.status === 'active' && restored;
+  const selected = livePrize || requested || preview || restored || resumed || (dismissedPrizeSequence !== lastRenderedSequence
     && latestState.phase !== 'waiting'
     && boardPrizes.find(prize => prize.name === latestState.prize));
   if (posterSelection && !preview) {
@@ -879,12 +978,22 @@ function renderView() {
   byId('presentation').classList.toggle('is-welcome', currentView === 'welcome');
   byId('presentation').classList.toggle('is-overview', currentView === 'overview');
   byId('presentation').classList.toggle('is-draw-view', currentView === 'draw');
-  byId('presentation').classList.toggle('is-standard-draw', Boolean(selected));
-  if (!selected) {
+  const arcade = arcadeForPrize(selected?.id);
+  const digitStage = arcade?.stage;
+  const plinkoView = Boolean(digitStage);
+  byId('presentation').classList.toggle('is-standard-draw', Boolean(selected && !plinkoView));
+  byId('presentation').classList.toggle('is-quick-plinko-view', plinkoView);
+  byId('presentation').classList.toggle('is-quick-wheel-view', plinkoView && arcade.key === 'wheel');
+  byId('presentation').classList.toggle('is-saikoro-view', plinkoView && arcade.key === 'dice');
+  byId('confirmProjectorDraw').hidden = plinkoView;
+  if (!selected || plinkoView) {
     byId('repeatProjectorDraw').hidden = true;
     energy.select(null);
     byId('drawStage').dataset.energy = 'idle';
     byId('energyControls').hidden = true;
+  }
+  for (const game of arcadeGames) {
+    if (game.stage !== digitStage) game.stage?.show({visible:false, ready:false});
   }
   renderPrizeBoard();
   if (!selected) {
@@ -928,6 +1037,20 @@ function renderView() {
   byId('drawNavigation').hidden = displayedPrize === null || entering;
   const switching = Boolean(prizeAnimation) || displayedPrize?.id !== selected.id;
   if (switching) byId('drawStage').hidden = true;
+  if (plinkoView) {
+    const ready = !switching && !entering && !leavingStage;
+    const result = assignedArcadeDraw(arcade);
+    const busy = !ready || digitStage.busy() || result?.status === 'active';
+    byId('drawStage').hidden = byId('winnerStage').hidden = true;
+    byId('showRewards').disabled = byId('prizeNext').disabled = busy;
+    byId('showRewards').textContent = 'All Prizes';
+    byId('prizeNext').textContent = 'Next Prize';
+    digitStage.show({visible:true, ready, selectedId:selected.id, showEmployeeId:latestState.show_employee_id !== false});
+    if (ready && result?.status === 'completed' && result.winner && !digitStage.busy()) {
+      displayWinnerDetails({...latestState, winner:result.winner, prize:selected.name});
+    }
+    return;
+  }
   byId('showRewards').textContent = 'Back to All Prizes';
   if (switching || entering) {
     if (['spinning','winner_selected'].includes(displayState.phase)) pendingReelState = displayState;
@@ -970,8 +1093,6 @@ function renderView() {
     : !helperReady ? 'Refresh to draw' : retry ? 'Retry draw'
     : energy.held && energy.charged ? 'Release to draw' : charging ? 'Charging' : 'Hold to charge';
   button.classList.toggle('is-held', energy.held);
-  text('energyMessage', energy.phase === 'gathering' ? 'Gathering eligible employees'
-    : charging ? (energy.held && energy.charged ? 'Energy ready' : 'Charging the reels') : !latestState.eligible ? 'Waiting for check-in' : '');
   const repeat = byId('repeatProjectorDraw');
   repeat.hidden = switching || entering || !revealed || retry || !stage.classList.contains('is-revealed');
   repeat.disabled = !projectorCanDraw || busy || !Number(latestState.eligible) || (!helperReady || status?.offline === true);
@@ -1019,7 +1140,7 @@ async function requestProjectorDraw(prize) {
 async function drawProjectorPrize(prize) {
   if (!projectorCanDraw) return;
   projectorActivity?.touch();
-  if (projectorDrawing || !prize || prizeAnimation || winnerHoldTimer !== null || awaitingStandardResult()
+  if (projectorDrawing || !prize || isArcadePrize(prize.id) || prizeAnimation || winnerHoldTimer !== null || awaitingStandardResult()
       || (requestedPrize && displayedPrize?.id !== requestedPrize.id)) return;
   const before = Number(latestState?.sequence ?? -1);
   const retryingSavedDraw = standardResume?.id === prize.id &&
@@ -1069,7 +1190,13 @@ function render(state) {
   document.title = `Projector | ${state.event_name || 'EventDesk'}`;
   boardPrizes = Array.isArray(state.prizes) ? [...state.prizes].sort((left, right) => prizeNumber(right) - prizeNumber(left)) : [];
   boardSelected = state.prize || '';
-  latestState = state; renderView();
+  latestState = state;
+  if (earlyArcadeRequest) {
+    const {game, prizeId} = earlyArcadeRequest;
+    earlyArcadeRequest = null;
+    acceptArcadeRequest(game, prizeId);
+  }
+  renderView();
 }
 function loadState({fresh = false} = {}) {
   if (stateRead) {
@@ -1087,7 +1214,16 @@ async function fetchProjectorState() {
   if (!response.ok) throw new Error('state');
   const state = await response.json();
   window.EventDeskStorage?.update(response.headers, state, observation);
+  const previous = latestState;
   render(state);
+  for (const game of arcadeGames) {
+    const field = game.key + '_prize_id';
+    if ((previous && previous[field] !== state[field]) || state[game.key + '_active'] || (state[field] != null &&
+        (arcadeForPrize(selectedPrizeId) === game || arcadeForPrize(staffArcadeRequest) === game ||
+         (game.dismissed === null && boardPrizes.some(prize => arcadeForPrize(prize.id) === game && prize.name === state.prize))))) {
+      await game.stage?.sync();
+    }
+  }
   if (projectorStatePollingAllowed()) setConnection('online', 'Live');
   return state;
 }
@@ -1195,7 +1331,7 @@ function prepareEnergyParticles() {
   }
 }
 window.EventDeskEnergy.bindInput(chargeButton, energy, () =>
-  !leavingStage && currentView === 'draw' && !byId('energyControls').hidden, source => {
+  !leavingStage && currentView === 'draw' && !isArcadePrize(selectedPrizeId) && !byId('energyControls').hidden, source => {
   if (pendingPrize || window.EventDeskStorage?.current().uncertain) {
     void drawProjectorPrize(boardPrizes.find(prize => prize.id === selectedPrizeId));
   } else energy.press(source);
@@ -1211,6 +1347,27 @@ byId('showRewards').addEventListener('click', () => navigateStage(returnToPrizeB
 byId('boardPrevious').addEventListener('click', () => { boardPage = (boardPage + Math.ceil(boardPrizes.length / boardPageSize) - 1) % Math.ceil(boardPrizes.length / boardPageSize); renderPrizeBoard(); });
 byId('boardNext').addEventListener('click', () => { boardPage += 1; renderPrizeBoard(); });
 byId('prizeNext').addEventListener('click', () => navigateStage(advancePrize));
+function acceptArcadeRequest(game, prizeId) {
+  if (arcadeForPrize(prizeId) !== game || arcadeDrawBusy() || projectorDrawing || pendingPrize
+      || awaitingStandardResult() || projectorDigits?.isSpinning() || winnerHoldTimer !== null
+      || reelFocusTimer !== null || ['spinning','winner_selected'].includes(currentPhase)) return false;
+  staffArcadeRequest = prizeId;
+  localPrizePreviewId = null;
+  return true;
+}
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== window.opener) return;
+  const game = arcadeGames.find(item => event.data?.type === 'eventdesk-open-' + item.key);
+  const prizeId = Number(event.data?.prizeId);
+  if (!game || !Number.isSafeInteger(prizeId) || prizeId < 1) return;
+  if (!latestState) {
+    earlyArcadeRequest = {game, prizeId};
+    return;
+  }
+  if (!acceptArcadeRequest(game, prizeId)) return;
+  renderView();
+  void game.stage?.sync();
+});
 document.addEventListener('fullscreenchange', () => text('fullscreenToggle', document.fullscreenElement ? 'Exit full screen' : 'Full screen'));
 window.addEventListener('online', () => {
   if (projectorStatePollingAllowed()) { setConnection('connecting', 'Connecting'); refreshProjectorState(); }

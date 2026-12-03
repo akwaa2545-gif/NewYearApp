@@ -103,6 +103,30 @@ test('the automatic staff session opens Scan without a staff password form', () 
   assert.equal(element('logoutButton').hidden, true);
 });
 
+test('a projector that is still loading opens the selected arcade view in the same tab', () => {
+  const {context} = appAt('#/draw');
+  const actions = [];
+  const popup = {
+    closed:false,
+    document:{readyState:'loading'},
+    location:{pathname:'/projector',replace:url=>actions.push(['replace',url])},
+    focus() {},
+    postMessage:(message, origin) => actions.push(['post',message.type,message.prizeId,origin]),
+  };
+  context.location.origin = 'https://eventdesk.example';
+  context.URLSearchParams = URLSearchParams;
+  context.setInterval = () => 1;
+  context.window.open = url => { actions.push(['open',url]); return popup; };
+  vm.runInContext("openProjectorWindow(); openProjectorWindow(23, 'dice');", context);
+  popup.document.readyState = 'complete';
+  vm.runInContext("openProjectorWindow(24, 'wheel');", context);
+  assert.deepEqual(actions, [
+    ['open','/projector?intro=1'],
+    ['replace','/projector?dice=23'],
+    ['post','eventdesk-open-wheel',24,'https://eventdesk.example'],
+  ]);
+});
+
 test('sign-in without a retained session explains the cookie failure on the login page', async () => {
   const {context, element} = appAt('#/', false);
   await vm.runInContext('login({preventDefault() {}})', context);

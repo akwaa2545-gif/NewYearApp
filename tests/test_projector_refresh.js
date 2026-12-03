@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const {webcrypto} = require('node:crypto');
 
-function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
-  const nodes = new Map(), requests = [];
+function fixture({includeStorage = true, reducedMotion = true, audio, createPlinkoStage} = {}) {
+  const nodes = new Map(), requests = [], windowListeners = new Map();
   const motion = {matches:reducedMotion};
   const entries = new Map();
   const localStorage = {get length() { return entries.size; }, key:index => [...entries.keys()][index] ?? null,
@@ -45,13 +45,17 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
     return nodes.get(id);
   };
   const context = vm.createContext({document:{getElementById:node, createElement:element,
-    body:element(), addEventListener() {}}, window:{addEventListener() {}, crypto:webcrypto, TextEncoder, localStorage},
+    createElementNS:(_namespace, tag) => element(tag),
+    body:element(), addEventListener() {}}, window:{addEventListener:(event, callback) => windowListeners.set(event, callback), crypto:webcrypto, TextEncoder, localStorage},
     location:{search:''}, URLSearchParams, matchMedia:() => motion,
     localStorage, sessionStorage:{getItem() {}, setItem() {}, removeItem() {}}, setInterval() {}, clearInterval() {}, setTimeout() { return 1; }, clearTimeout() {},
     fetch:async path => { requests.push(path); return {ok:true, status:200, json:async () => ({items:[]})}; },
   });
   const run = code => vm.runInContext(code, context);
   if (audio) context.window.EventDeskProjectorAudio = {create:() => audio};
+  if (createPlinkoStage) {
+    context.window.EventDeskPlinkoStage = {create:createPlinkoStage};
+  }
   if (includeStorage) run(fs.readFileSync('static/storage-status.js', 'utf8'));
   run(fs.readFileSync('static/digit-draw.js', 'utf8'));
   run(fs.readFileSync('static/projector-energy.js', 'utf8'));
@@ -61,7 +65,7 @@ function fixture({includeStorage = true, reducedMotion = true, audio} = {}) {
     server_time:'2026-11-18T00:00:00Z', prize:'', winner:null,
     prizes:[{id:1, name:'Prize one', quantity:2, has_image:true,
       winners:[{employee_id:'0000001', name:'First'}, {employee_id:'0000002', name:'Second'}]}], ...extra});
-  return {node, requests, context, run, state, entries, motion,
+  return {node, requests, context, run, state, entries, motion, windowListeners,
     render:value => run(`render(${JSON.stringify(value)})`),
     async settle() { for (let index = 0; index < 20; index++) await Promise.resolve(); },
   };
@@ -487,18 +491,442 @@ test('projector toolbar advances prizes and returns to the board without clearin
   assert.equal(f.node('prizeNext').disabled, true);
 });
 
-test('all prizes use the normal charge control even with the previous three-game map', () => {
-  const f = fixture();
+test('each assigned special prize uses its own machine while other prizes use the normal charge control', () => {
+  const f = fixture({createPlinkoStage:() => ({show() {}, sync() {}, draw:() => null, busy:() => false})});
+  f.run("arcadeGames[1].stage = arcadeGames[2].stage = arcadeGames[0].stage;");
   const prizes = [{id:7,name:'Special Gift from MD'},{id:2,name:'Grand Filano 2026'},
     {id:3,name:'iPhone 18 Pro Max'},{id:11,name:'Apple Watch Series 12 GPS'}]
     .map(p => ({...p,quantity:1,has_image:false,winners:[]}));
-  f.render(f.state({prizes, wheel_prize_id:null, arcade_game_assignments:{plinko:2,lucky_wheel:3,lucky_doors:7}}));
+  f.render(f.state({prizes, plinko_prize_id:7, wheel_prize_id:3, dice_prize_id:2}));
   for (const prize of prizes) {
     f.run('openPrize(' + prize.id + ')');
     const stage = f.node('presentation');
-    assert.equal(stage.classList.contains('is-standard-draw'), true, prize.name);
-    assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge', prize.name);
+    assert.equal(stage.classList.contains('is-standard-draw'), prize.id === 11, prize.name);
+    assert.equal(stage.classList.contains('is-quick-plinko-view'), prize.id !== 11, prize.name);
+    assert.equal(stage.classList.contains('is-saikoro-view'), prize.id === 2, prize.name);
+    assert.equal(stage.classList.contains('is-quick-wheel-view'), prize.id === 3, prize.name);
+    assert.equal(f.node('confirmProjectorDraw').hidden, prize.id !== 11, prize.name);
+    if (prize.id === 11) assert.equal(f.node('confirmProjectorDraw').textContent, 'Hold to charge', prize.name);
     f.run('returnToPrizeBoard()');
+  }
+});
+
+test('an explicit dice prize opens ahead of an older completed game while a live game retains priority', () => {
+  let status = 'completed';
+  const stage = {busy:() => false, show() {}, sync() {}, draw:() => ({id:'q-old', prize_id:7, status,
+    winner:status === 'completed' ? {employee_id:'9700001',name:'Synthetic'} : null})};
+  const f = fixture({createPlinkoStage:() => stage});
+  const prizes = [{id:7,name:'Special Gift from MD'},{id:2,name:'Grand Filano 2026'}]
+    .map(p=>({...p,quantity:1,has_image:false,winners:[]}));
+  f.run("staffArcadeRequest = '2'");
+  f.render(f.state({prizes,prize:prizes[0].name,plinko_prize_id:7,dice_prize_id:2}));
+  assert.equal(f.run('selectedPrizeId'), 2);
+  status = 'active';
+  f.run('renderView()');
+  assert.equal(f.run('selectedPrizeId'), 7);
+});
+
+test('the projector applies a trusted opener request after its first state confirms the assigned game', () => {
+  for (const [type, expected] of [['eventdesk-open-dice', 2], ['eventdesk-open-wheel', null]]) {
+    const f = fixture({createPlinkoStage:() => ({show() {}, sync() {}, draw:() => null, busy:() => false})});
+    f.context.location.origin = 'https://projector.test';
+    f.context.window.opener = {};
+    f.run("arcadeGames[2].stage = arcadeGames[0].stage;");
+    const message = f.windowListeners.get('message');
+    message({origin:f.context.location.origin, source:{}, data:{type, prizeId:2}});
+    assert.equal(f.run('earlyArcadeRequest'), null);
+    message({origin:f.context.location.origin, source:f.context.window.opener, data:{type, prizeId:2}});
+    assert.equal(f.run('earlyArcadeRequest.prizeId'), 2);
+    f.render(f.state({prizes:[{id:2, name:'Grand Filano 2026', quantity:1, has_image:false, winners:[]}],
+      dice_prize_id:2}));
+    assert.equal(f.run('selectedPrizeId'), expected);
+    assert.equal(f.run('earlyArcadeRequest'), null);
+  }
+});
+
+test('an arcade opener cannot interrupt standard pending, spinning, or winner reveal states', () => {
+  const f = fixture({createPlinkoStage:() => ({show() {}, sync() {}, draw:() => null, busy:() => false})});
+  f.context.location.origin = 'https://projector.test';
+  f.context.window.opener = {};
+  f.run("arcadeGames[2].stage = arcadeGames[0].stage;");
+  const prizes = [{id:2,name:'Grand Filano 2026'},{id:1,name:'Prize one'}]
+    .map(prize => ({...prize,quantity:1,has_image:false,winners:[]}));
+  f.render(f.state({prizes,dice_prize_id:2}));
+  f.run('openPrize(1)');
+  const message = () => f.windowListeners.get('message')({origin:f.context.location.origin,
+    source:f.context.window.opener,data:{type:'eventdesk-open-dice',prizeId:2}});
+  for (const [lock, unlock] of [['pendingPrize = {id:1}', 'pendingPrize = null'],
+    ["currentPhase = 'spinning'", "currentPhase = 'waiting'"],
+    ['winnerHoldTimer = 1', 'winnerHoldTimer = null']]) {
+    f.run(lock);
+    message();
+    assert.equal(f.run('selectedPrizeId'),1);
+    f.run(unlock);
+  }
+  message();
+  assert.equal(f.run('selectedPrizeId'),2);
+});
+
+test('Plinko auto-starts once after entry and eligibility, and cancels a dismissed entrance', async () => {
+  const f = fixture();
+  const timers = new Map(), starts = [];
+  let next = 0, eligible = false;
+  f.context.setTimeout = callback => { timers.set(++next, callback); return next; };
+  f.context.clearTimeout = handle => timers.delete(handle);
+  f.context.window.EventDeskPlinkoBoard = {create:() => ({reset() {}, render() {}})};
+  f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'test',
+    beginRequest() {}, completeOperation:async () => true, update() {}};
+  f.context.fetch = async (path, options) => {
+    let draw = null;
+    if (path === '/api/plinko/start') {
+      starts.push(JSON.parse(options.body));
+      draw = {id:1, prize_id:7, status:'active', prefix:'', id_length:7, slots:[{digit:'0'}], remaining_count:1};
+    }
+    return {ok:true, headers:{get:() => null}, json:async () => ({prize_id:7, can_start:eligible, draw})};
+  };
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const game = f.run("window.EventDeskPlinkoStage.create({reducedMotion:{matches:true},canDraw:() => true,getCsrf:() => 'test',onChange() {}})");
+  const selected = {visible:true, ready:true, selectedId:7, showEmployeeId:true};
+  await game.sync();
+  game.show(selected);
+  game.show({visible:false, ready:false});
+  assert.equal(timers.size, 0);
+  game.show(selected);
+  game.show(selected);
+  assert.equal(timers.size, 1);
+  [...timers.values()][0]();
+  assert.deepEqual(starts, []);
+  eligible = true;
+  await game.sync();
+  game.show(selected);
+  game.show(selected);
+  await f.settle();
+  assert.deepEqual(starts, [{prize_id:7}]);
+  assert.equal(f.node('plinkoDrop').disabled, false);
+});
+
+test('arcade preview keeps a decorative digit when new check-ins make its old labels eligible', async () => {
+  const f = fixture();
+  let openStage, shown = [];
+  f.context.setTimeout = callback => { openStage = callback; return 1; };
+  f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
+  f.context.window.EventDeskPlinkoBoard = {create:() => ({
+    render(slots) { shown = Array.from(slots, slot => slot.digit); }
+  })};
+  const slots = digits => Array.from(digits, digit => ({digit}));
+  let server = {prize_id:7, can_start:true, slots:slots('0129'), draw:null};
+  f.context.fetch = async () => ({ok:true, json:async () => server});
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const game = f.run('window.EventDeskPlinkoStage.create({quick:true,reducedMotion:{matches:true},canDraw:() => true,onChange() {}})');
+  await game.sync();
+  game.show({visible:true, ready:true, selectedId:7, showEmployeeId:true});
+  openStage();
+  const eligibleAtStart = [...shown].sort();
+  assert.equal(eligibleAtStart.length, 6);
+  for (const digit of '0129') assert(eligibleAtStart.includes(digit));
+  // Late check-ins now have both of the prefixes that were decorative in the preview.
+  server = {prize_id:7, draw:{id:'example', status:'active', round:0, id_length:7,
+    prefix:'', slots:slots(eligibleAtStart), remaining_count:6}};
+  await game.sync();
+  for (const digit of eligibleAtStart) assert(shown.includes(digit));
+  assert(shown.some(digit => !eligibleAtStart.includes(digit)), 'At least one digit remains decorative');
+  const locked = [...shown];
+  await game.sync();
+  assert.deepEqual(shown, locked);
+});
+
+async function playArcadeDraw(gameName, legacy = false) {
+  const f = fixture();
+  f.context.setTimeout = callback => { queueMicrotask(callback); return 1; };
+  const digits = '0789912', requests = [], landings = [];
+  const available = [[{digit:'0'},{digit:'9'}], [{digit:'7'}], [{digit:'8'},{digit:'9'}]];
+  const completedSteps = Array.from(digits, (digit, index) => ({
+    selected_digit:digit, slots:available[index] || [{digit}], remaining_count:index < 2 ? 2 : 1
+  }));
+  f.context.sessionStorage = f.context.localStorage;
+  f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
+  let serverRound = 0, releaseBall, releaseFade, releaseSecond, releaseLast, renderedSlots = [];
+  const response = round => ({
+    prize_id:7, can_start:false, draw:{
+      id:'q-demo', prize_id:7, round, id_length:7, status:round === 7 ? 'completed' : 'active',
+      eligible_count:3, remaining_count:round ? 2 : 3, prefix:digits.slice(0, round),
+      winner:round === 7 ? {employee_id:digits} : null,
+      slots:completedSteps[round]?.slots || [],
+      rounds:completedSteps.slice(0, round)
+    }
+  });
+  const playedBoards = [];
+  let renders = 0;
+  const board = {
+    reset() {},
+    render(slots) {
+      renders++;
+      renderedSlots = slots;
+      if (landings.length === 1 && !releaseFade) return new Promise(resolve => { releaseFade = resolve; });
+    },
+    play(digit, {forced}) {
+      playedBoards.push(Array.from(renderedSlots, slot => slot.digit));
+      landings.push([digit, forced]);
+      if (landings.length === 1) return new Promise(resolve => { releaseBall = resolve; });
+      if (landings.length === 2) return new Promise(resolve => { releaseSecond = resolve; });
+      if (landings.length === 7) return new Promise(resolve => { releaseLast = resolve; });
+    }
+  };
+  f.context.window.EventDeskPlinkoBoard = {create:() => board};
+  f.context.wheel = gameName === 'Lucky Wheel' ? board : undefined;
+  f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'test',
+    beginRequest() {}, completeOperation:async () => true, update() {}};
+  f.context.fetch = async (path, options) => {
+    if (path === '/api/plinko/drop') {
+      const round = JSON.parse(options.body).round;
+      requests.push(round);
+      serverRound = legacy && round >= 2 ? 7 : round + 1;
+    }
+    return {ok:true, headers:{get:() => null}, json:async () => response(serverRound)};
+  };
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const selected = {visible:true, ready:true, selectedId:7, showEmployeeId:true};
+  let game, celebrations = 0;
+  f.context.rerender = () => game.show(selected);
+  f.context.celebrate = () => { celebrations++; };
+  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,wheel,reducedMotion:{matches:true},canDraw:() => true,getCsrf:() => 'test',onChange:rerender,onWinner:celebrate})");
+  game = create();
+  await game.sync();
+  game.show(selected);
+  assert.deepEqual(requests, []);
+  assert.equal(f.node('plinkoStats').hidden, true);
+  const preview = Array.from(renderedSlots, slot => slot.digit);
+  assert.equal(preview.length, 6);
+  assert(available[0].every(slot => preview.includes(slot.digit)), 'Every possible landing is on the ready board');
+  const completion = f.node('plinkoDrop').listeners.click();
+  await f.node('plinkoDrop').listeners.click();
+  await f.settle();
+  assert.equal(f.node('plinkoResultDigit').dataset.landed, '');
+  for (let attempt = 0; attempt < 10 && !releaseBall; attempt++) await f.settle();
+  assert.deepEqual(playedBoards[0], preview, 'Starting the reveal preserves the ready board order');
+  const rendersDuringDrop = renders;
+  game.show(selected);
+  await game.sync();
+  assert.equal(renders, rendersDuringDrop, 'Polling does not rebuild the moving board');
+  assert.deepEqual(Array.from(renderedSlots, s => s.digit), playedBoards[0]);
+  releaseBall();
+  for (let attempt = 0; attempt < 10 && !releaseFade; attempt++) await f.settle();
+  assert.deepEqual(requests, [0]);
+  assert.equal(f.node('plinkoResultDigit').dataset.landed, '0');
+  assert.equal(f.node('plinkoId').children[0].textContent, '0');
+  assert.equal(f.node('plinkoDrop').disabled, true);
+  releaseFade();
+  for (let attempt = 0; attempt < 10 && !releaseSecond; attempt++) await f.settle();
+  assert.deepEqual(requests, [0, 1]);
+  assert.equal(game.draw().prefix, '0');
+  assert.equal(f.node('plinkoDrop').disabled, true);
+  await f.node('plinkoDrop').listeners.click();
+  assert.deepEqual(requests, [0, 1]);
+  releaseSecond();
+  await completion;
+  assert.deepEqual(requests, [0, 1]);
+  assert.deepEqual(landings, [['0', false], ['7', true]]);
+  assert.equal(f.node('plinkoResultDigit').dataset.landed, '07');
+  assert.equal(game.draw().prefix, '07');
+  assert.equal(f.node('plinkoDrop').disabled, false);
+  f.node('plinkoResultDigit').replaceChildren();
+  delete f.node('plinkoResultDigit').dataset.landed;
+  game = create();
+  await game.sync();
+  assert.equal(game.draw().prefix, '07');
+  assert.equal(f.node('plinkoResultDigit').dataset.landed, '07');
+  await f.node('plinkoDrop').listeners.click();
+  assert.equal(game.draw().prefix, '0789');
+  assert.equal(f.node('plinkoResultDigit').dataset.landed, '89');
+  assert.equal(game.draw().winner, null);
+  const lastTurn = f.node('plinkoDrop').listeners.click();
+  for (let attempt = 0; attempt < 15 && !releaseLast; attempt++) await f.settle();
+  assert.ok(releaseLast, 'press three automatically begins the seventh digit');
+  assert.equal(f.node('plinkoId').children[6].textContent, '–');
+  assert.equal(f.node('plinkoDrop').disabled, true);
+  await f.node('plinkoDrop').listeners.click();
+  assert.deepEqual(requests, legacy ? [0,1,2] : [0,1,2,3,4,5,6]);
+  releaseLast();
+  await lastTurn;
+  assert.deepEqual(landings.slice(2), [['8', false], ['9', true], ['9', true], ['1', true], ['2', true]]);
+  assert.equal(game.draw().winner.employee_id, digits);
+  assert.equal(f.node('plinkoResultDigit').dataset.landed, '912');
+  assert.equal(celebrations, 1);
+  assert.equal(playedBoards.length, digits.length);
+  for (const [index, order] of playedBoards.entries()) {
+    assert.equal(order.length, 6);
+    assert(order.includes(digits[index]), 'The landing digit is present');
+    assert(order.every(digit => /^\d$/.test(digit)));
+    assert.equal(new Set(order).size, order.length, 'Each digit has a single landing position');
+    const possible = completedSteps[index].slots.map(slot => slot.digit);
+    assert(possible.every(digit => order.includes(digit)), 'Every candidate has a landing position');
+    assert(order.some(digit => !possible.includes(digit)), 'Decorative digits also appear on fixed rounds');
+  }
+  assert(playedBoards.some(order => order.join('') !== [...order].sort().join('')), 'Digits are shuffled');
+  assert(new Set(playedBoards.map(order => order.join(''))).size > 1, 'The display is regenerated across reveals');
+}
+
+for (const gameName of ['Quick Plinko', 'Lucky Wheel']) {
+  test(`${gameName} plays three locked turns with shuffled display digits`, () => playArcadeDraw(gameName));
+  test(`${gameName} finishes a legacy saved reveal in three turns`, () => playArcadeDraw(gameName, true));
+}
+
+test('Lucky Spin accepts click, drag and Space once per turn and restores each saved reel result', async () => {
+  const f = fixture();
+  f.context.setTimeout = callback => { queueMicrotask(callback); return 1; };
+  const id = '9800012', requests = [], rolls = [], readyCounts = [];
+  let end = 0, finishRoll, celebrations = 0, keyHandler;
+  f.context.sessionStorage = f.context.localStorage;
+  f.context.document.createElementNS = (_, tag) => f.context.document.createElement(tag);
+  f.context.document.addEventListener = (name, handler) => { if (name === 'keydown') keyHandler = handler; };
+  f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'receipt',
+    beginRequest() {}, completeOperation:async () => true, update() {}};
+  f.context.reels = {reset() {}, setRestingDigits() {}, prepareRoll(count) { readyCounts.push(count); }, play(digits, {onStop}) {
+    rolls.push(Array.from(digits).join(''));
+    return new Promise(resolve => {
+      finishRoll = index => {
+        onStop(index);
+        if (index === digits.length - 1) resolve();
+      };
+    });
+  }};
+  f.context.fetch = async (path, options) => {
+    if (path === '/api/plinko/drop') {
+      const body = JSON.parse(options.body);
+      assert.equal(body.game, 'lucky_dice');
+      assert.equal(body.round, end);
+      requests.push(end);
+      end = end === 0 ? 2 : end === 2 ? 4 : 7;
+    } else assert.equal(path, '/api/plinko?game=lucky_dice');
+    return {ok:true, headers:{get:() => null}, json:async () => ({prize_id:8, draw:{
+      id:'dice-fixture', prize_id:8, round:end, id_length:7, prefix:id.slice(0,end),
+      slots:[{digit:'0'}], status:end === 7 ? 'completed' : 'active',
+      winner:end === 7 ? {employee_id:id} : null,
+      rounds:Array.from(id.slice(0,end), (digit,index) => ({index,selected_digit:digit}))
+    }})};
+  };
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const selection = {visible:true, ready:true, selectedId:8, showEmployeeId:true};
+  let game;
+  f.context.rerender = () => game.show(selection);
+  f.context.celebrate = () => celebrations++;
+  const create = () => f.run("window.EventDeskPlinkoStage.create({quick:true,reels,reducedMotion:{matches:true},canDraw:() => true,getCsrf:() => 'csrf',onChange:rerender,onWinner:celebrate})");
+  game = create();
+  await game.sync();
+  game.show(selection);
+  const lever = f.node('luckySpinLever');
+  lever.getBoundingClientRect = () => ({height:120});
+  lever.setPointerCapture = () => {};
+  const pointer = (type, y) => lever.listeners[type]({type, clientY:y, pointerId:8, button:0});
+  const click = () => lever.listeners.click({detail:1});
+  assert.match(lever.title, /pull down/i);
+  game.show({...selection, showEmployeeId:false});
+  assert.equal(f.node('plinkoMachine').hidden, true);
+  assert.equal(f.node('plinkoId').hidden, true);
+  assert.equal(lever.hidden, true);
+  click();
+  assert.deepEqual(requests, []);
+  game.show(selection);
+  assert.match(fs.readFileSync('static/projector.html','utf8'), /id="luckySpinLever"[^>]*>[\s\S]*?PULL TO SPIN<\/span>/);
+  const key = repeat => keyHandler({code:'Space',repeat,target:{},preventDefault() {}});
+  pointer('pointerdown', 100); pointer('pointermove', 150); pointer('pointercancel', 150); click();
+  pointer('pointerdown', 100); pointer('pointermove', 80); pointer('pointerup', 80); click();
+  assert.equal(requests.length, 0, 'A cancelled or upward drag must leave the round ready');
+  for (const [i, expected] of ['98','00','012'].entries()) {
+    assert.equal(readyCounts.at(-1), expected.length);
+    finishRoll = null;
+    if (i === 0) click();
+    if (i === 1) {
+      pointer('pointerdown', 100); pointer('pointermove', 155); pointer('pointerup', 155);
+      click(); // The native click following a captured drag.
+    }
+    if (i === 2) key(false);
+    key(true);
+    click();
+    await f.settle();
+    assert.equal(rolls.at(-1), expected);
+    assert.equal(requests.length, i+1);
+    assert.equal(lever.disabled, true);
+    assert.equal(f.node('plinkoId').children[i*2].textContent, '–');
+    for (let index = 0; index < expected.length; index++) {
+      finishRoll(index);
+      await f.settle();
+      assert.equal(f.node('plinkoResultDigit').dataset.landed, expected.slice(0, index + 1));
+    }
+    if (i < 2) {
+      assert.equal(game.draw().prefix, id.slice(0, (i+1)*2));
+      game = create();
+      await game.sync(); game.show(selection);
+      assert.equal(game.draw().prefix, id.slice(0, (i+1)*2));
+      assert.equal(f.node('plinkoResultDigit').dataset.landed, expected);
+    }
+  }
+  assert.deepEqual(requests, [0,2,4]);
+  assert.equal(game.draw().winner.employee_id, id);
+  assert.equal(celebrations, 1);
+});
+
+test('a read-only projector sees the saved Lucky Spin but cannot dispatch or replay a turn', async () => {
+  const f = fixture();
+  const requests = [];
+  const active = {id:'read-only-game', prize_id:8, round:2, id_length:7, prefix:'98',
+    slots:[{digit:'0'}], status:'active', rounds:[]};
+  f.context.sessionStorage = f.context.localStorage;
+  f.context.sessionStorage.setItem('eventdesk-dice-pending-command', JSON.stringify({
+    action:'drop',body:{draw_id:active.id,round:2}}));
+  let keyHandler;
+  f.context.document.addEventListener = (name, handler) => { if (name === 'keydown') keyHandler = handler; };
+  f.context.reels = {reset() {}, setRestingDigits() {}, prepareRoll() {}};
+  f.context.window.EventDeskStorage = {current:() => ({}), prepareOperation:async () => 'receipt',
+    beginRequest() {}, completeOperation:async () => true, update() {}};
+  f.context.fetch = async (path,options) => {
+    requests.push([path,options?.method]);
+    return {ok:true, headers:{get:() => null}, json:async () => ({prize_id:8, draw:active})};
+  };
+  f.run(fs.readFileSync('static/plinko-stage.js', 'utf8'));
+  const game = f.run("window.EventDeskPlinkoStage.create({quick:true,reels,reducedMotion:{matches:true},canDraw:() => false,getCsrf:() => 'csrf',onChange() {}})");
+  await game.sync();
+  game.show({visible:true,ready:true,selectedId:8,showEmployeeId:true});
+  const lever = f.node('luckySpinLever');
+  assert.equal(f.node('plinkoMachine').hidden,false);
+  assert.equal(f.node('plinkoId').children[0].textContent,'9');
+  assert.equal(lever.disabled,true);
+  lever.listeners.click({detail:1});
+  keyHandler({code:'Space',target:{},preventDefault:() => assert.fail('Read-only projector consumed Space')});
+  await f.settle();
+  assert.deepEqual(requests,[['/api/plinko?game=lucky_dice',undefined]]);
+});
+
+test('landed LED accumulates 2/2/3 and holds every digit before the employee ID can advance', async () => {
+  const f = fixture();
+  const {createLandedReveal} = f.context.window.EventDeskDigitDraw;
+  const saved = '0079216';
+  const groups = ['0', '00', '7', '79', '2', '21', '216'];
+  let led, employeeId = '', releaseHold, finishTransfer;
+  const present = createLandedReveal({
+    onResult(group) { led = group; return group.at(-1); },
+    wait(ms) {
+      assert.equal(ms, 850);
+      return new Promise(resolve => { releaseHold = resolve; });
+    },
+    onTransfer(face, index) {
+      assert.equal(face, saved[index]);
+      return new Promise(resolve => { finishTransfer = resolve; });
+    },
+    onId(prefix) { employeeId = prefix; }
+  });
+  // Multiple physical stops may arrive within one animation frame.
+  const pending = Array.from(saved, (_, index) => present(saved.slice(0, index + 1)));
+  for (const [index, group] of groups.entries()) {
+    await f.settle();
+    assert.equal(led, group);
+    assert.equal(employeeId, saved.slice(0, index));
+    releaseHold();
+    await f.settle();
+    assert.equal(employeeId, saved.slice(0, index));
+    finishTransfer();
+    await pending[index];
+    assert.equal(employeeId, saved.slice(0, index + 1));
   }
 });
 
@@ -676,7 +1104,7 @@ test('decoded prize groups share one horizontal animation and coalesce rapid sel
   assert.equal(animations.length, 2);
 });
 
-test('a new selection waits for the last spinning digit before moving the prize', () => {
+test('a new selection waits for the last spinning digit before moving the prize', async () => {
   const f = fixture({reducedMotion:false});
   let tick;
   f.context.performance = {now:() => 0};
@@ -694,7 +1122,7 @@ test('a new selection waits for the last spinning digit before moving the prize'
   assert.equal(f.node('projectorPrize').textContent,'Watch');
 });
 
-test('an early next-prize selection waits for the current winner and fanfare', () => {
+test('an early next-prize selection waits for the current winner and fanfare', async () => {
   let fanfares = 0;
   const f = fixture({reducedMotion:false, audio:{startDraw() {}, reelTick() {}, finishDraw() {}, reset() {},
     celebrate() { fanfares++; }}});
@@ -727,7 +1155,7 @@ test('an early next-prize selection waits for the current winner and fanfare', (
   assert.equal(fanfares,1);
 });
 
-test('the next snapshot can recover the saved winner when the announcement was missed', () => {
+test('the next snapshot can recover the saved winner when the announcement was missed', async () => {
   const f = fixture({reducedMotion:false});
   let tick, finishHold;
   f.context.performance = {now:() => 0};
@@ -750,7 +1178,7 @@ test('the next snapshot can recover the saved winner when the announcement was m
   assert.equal(f.node('projectorPrize').textContent,'Watch');
 });
 
-test('a draw arriving mid-slide starts only after its prize reaches the platform', () => {
+test('a draw arriving mid-slide starts only after its prize reaches the platform', async () => {
   const f = fixture({reducedMotion:false});
   let animation, tick;
   f.context.performance = {now:() => 0};
@@ -1265,19 +1693,52 @@ test('each prize includes the gold plaque without a second image request', () =>
   assert.ok(block.children.some(child => child.id === 'svg'));
 });
 
-test('standard prizes rest on their visible bottom edge while preserving the full image', () => {
+test('draw prizes use the visible bounds of the complete source image for podium placement', () => {
   const f = fixture();
-  const pixels = new Uint8ClampedArray(64 * 64 * 4);
-  pixels[(48 * 64 - 1) * 4 + 3] = 255;
-  pixels[pixels.length - 1] = 8; // Ignore a faint shadow below the product.
   const visual = f.node('samplePhoto');
   const properties = new Map();
   visual.style.setProperty = (name, value) => properties.set(name, value);
-  const canvas = {getContext: () => ({drawImage() {}, getImageData: () => ({data:pixels})})};
-  f.context.document.createElement = () => canvas;
-  f.run("alignStandardPhoto(byId('samplePhoto'), {naturalWidth:900, naturalHeight:600})");
-  assert.equal(properties.get('--photo-ratio'), '1.5');
-  assert.equal(properties.get('--photo-bottom-gap'), '25%');
+  const cases = [
+    {width:800, height:400, bounds:[.125,.25,.625,.875], expected:[.5,.625,12.5,12.5]},
+    {width:300, height:900, bounds:[0,0,1,1], expected:[1,1,0,0]},
+    {width:452, height:694, bounds:null, expected:[1,1,0,0]}
+  ];
+  for (const {width,height,bounds,expected} of cases) {
+    properties.clear();
+    const image = {naturalWidth:width, naturalHeight:height};
+    const canvas = {getContext:() => ({
+      drawImage(source, ...args) {
+        assert.equal(source, image);
+        // Sample the entire uploaded photo, including its transparent margins.
+        const destination = [0,0,canvas.width,canvas.height];
+        assert.deepEqual(args, args.length === 8 ? [0,0,width,height,...destination] : destination);
+      },
+      getImageData(x,y,w,h) {
+        assert.deepEqual([x,y,w,h], [0,0,canvas.width,canvas.height]);
+        assert(Math.max(w,h) <= 256 && Math.abs(w - h * width / height) <= 1);
+        const data = new Uint8ClampedArray(w * h * 4);
+        if (bounds) {
+          const [left,top,right,bottom] = bounds.map((value,i) => Math.round(value * (i % 2 ? h : w)));
+          for (let row = top; row < bottom; row++) {
+            for (let col = left; col < right; col++) data[(row*w+col)*4+3] = 255;
+          }
+          if (bottom < h) data[data.length-1] = 95; // A faint shadow outside the product.
+        }
+        return {data};
+      }
+    })};
+    f.context.document.createElement = () => canvas;
+    f.context.sourcePhoto = image;
+    f.run("alignPrizePhoto(byId('samplePhoto'), sourcePhoto)");
+    assert.equal(Number(properties.get('--photo-ratio')), width/height);
+    const names = ['--ink-width','--ink-height','--photo-center-shift','--photo-bottom-gap'];
+    for (const [i, name] of names.entries()) {
+      const fallback = i < 2 ? 1 : '0%';
+      const raw = properties.get(name) ?? fallback;
+      if (i >= 2 && expected[i]) assert(String(raw).endsWith('%'));
+      assert(Math.abs(parseFloat(raw) - expected[i]) < .005, name);
+    }
+  }
 });
 
 test('the selected prize shows the latest winner while waiting for another draw', () => {
@@ -1294,7 +1755,11 @@ test('the selected prize shows the latest winner while waiting for another draw'
 
 test('same-sequence eligibility and prize changes refresh the display', async () => {
   const f = fixture(); f.render(f.state());
-  f.render(f.state({eligible:11, prizes:[{id:1, name:'Updated prize', quantity:3, has_image:false, winners:[]}]}));
+  const selected = f.state({sequence:2, phase:'ready_for_next', prize:'Updated prize', eligible:0,
+    prizes:[{id:1, name:'Updated prize', quantity:3, has_image:false, winners:[]}]});
+  f.render(selected);
+  assert.equal(f.node('confirmProjectorDraw').disabled, true);
+  f.render({...selected, eligible:11});
   await f.settle();
   assert.equal(f.node('eligibleCount').textContent, undefined);
   assert.doesNotMatch(fs.readFileSync('static/projector.html', 'utf8'), /id="eligibleCount"/);

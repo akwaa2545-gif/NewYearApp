@@ -7,6 +7,19 @@ GO
 IF SCHEMA_ID(N'eventdesk') IS NULL EXEC(N'CREATE SCHEMA [eventdesk]')
 GO
 
+IF OBJECT_ID(N'[eventdesk].[plinko_draws]', N'U') IS NULL CREATE TABLE [eventdesk].[plinko_draws] ([id] NVARCHAR(400) COLLATE Latin1_General_100_BIN2 NOT NULL,
+[prize_id] BIGINT NOT NULL,
+[started_at] NVARCHAR(400) COLLATE Latin1_General_100_BIN2 NOT NULL,
+[status] NVARCHAR(400) COLLATE Latin1_General_100_BIN2 NOT NULL,
+[candidates_json] NVARCHAR(MAX) NOT NULL,
+[rounds_json] NVARCHAR(MAX) NOT NULL DEFAULT '[]',
+[winner_id] BIGINT NULL,
+[finished_at] NVARCHAR(MAX) NULL,
+[failure] NVARCHAR(MAX) NULL,
+PRIMARY KEY ([id]),
+CHECK ([status] IN ('active', 'completed', 'blocked')))
+GO
+
 IF OBJECT_ID(N'[eventdesk].[employees]', N'U') IS NULL CREATE TABLE [eventdesk].[employees] ([id] BIGINT IDENTITY(1,1) NOT NULL,
 [employee_id] NVARCHAR(128) COLLATE Latin1_General_100_BIN2 NOT NULL,
 [name] NVARCHAR(400) COLLATE Latin1_General_100_CI_AS NOT NULL,
@@ -278,6 +291,15 @@ IF OBJECT_ID(N'[eventdesk].[_eventdesk_projector_images]', N'U') IS NULL CREATE 
 [content_type] NVARCHAR(MAX) NOT NULL,
 [image] VARBINARY(MAX) NOT NULL,
 PRIMARY KEY ([image_id]))
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'[eventdesk].[plinko_draws]') AND name=N'ed_plinko_draws_0') CREATE UNIQUE INDEX [ed_plinko_draws_0] ON [eventdesk].[plinko_draws] ([status]) WHERE status='active'
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'[eventdesk].[plinko_draws]') AND name=N'ed_plinko_draws_1') CREATE INDEX [ed_plinko_draws_1] ON [eventdesk].[plinko_draws] ([prize_id],[started_at])
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id=OBJECT_ID(N'[eventdesk].[plinko_draws]') AND name=N'ed_fk_plinko_draws_0') ALTER TABLE [eventdesk].[plinko_draws] ADD CONSTRAINT [ed_fk_plinko_draws_0] FOREIGN KEY ([prize_id]) REFERENCES [eventdesk].[prizes] ([id])
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'[eventdesk].[employees]') AND name=N'ed_employees_0') CREATE INDEX [ed_employees_0] ON [eventdesk].[employees] ([checked_in_at])

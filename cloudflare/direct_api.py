@@ -17,6 +17,7 @@ POST_PATHS = frozenset('/api/' + name for name in (
     'rewards/reorder', 'winners/remove', 'winners/history/clear', 'admin/attendance/checkin-all',
     'admin/employees/event-details',
     'admin/attendance/restore',
+    'plinko/start', 'plinko/drop',
 ))
 IMAGE_PATHS = frozenset(('/api/rewards/image', '/api/projector/prize-image'))
 EMERGENCY_CONTACT_PATH = '/api/employees/emergency-contact'
@@ -155,6 +156,8 @@ class DirectAPIProxy(OnlineReadProxy):
     async def _unavailable(self, envelope, fallback, make_response):
         if envelope['path'].split('?', 1)[0] == EMERGENCY_CONTACT_PATH:
             return make_response(_failure('Emergency contact unavailable.'))
+        if envelope['path'].split('?', 1)[0] == '/api/plinko':
+            return make_response(_failure('Arcade draw results are unavailable until SQL reconnects.'))
         if envelope['method'] == 'GET' or envelope['path'] in FALLBACK_POSTS:
             try:
                 result = await fallback(envelope)

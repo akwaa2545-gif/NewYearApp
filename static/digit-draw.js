@@ -3,6 +3,78 @@
 // The draw service supplies the ID. These settings control only its presentation.
 window.EventDeskDigitDraw = (() => {
   const WIDTH = 7;
+  const arcadeTurnEnds = [2, 4, WIDTH];
+  function arcadeTurnEnd(revealed) {
+    return arcadeTurnEnds.find(end => end > revealed) ?? WIDTH;
+  }
+  function lastArcadeDigits(prefix) {
+    const start = arcadeTurnEnds.findLast(end => end < prefix.length) ?? 0;
+    return prefix.slice(start);
+  }
+  // Queue physical stops so a slow frame or simultaneous stop cannot skip a reading beat.
+  function createLandedReveal({onResult, onId, onTransfer, isCurrent = () => true,
+      wait = ms => new Promise(resolve => setTimeout(resolve, ms))}) {
+    let queued = Promise.resolve();
+    return prefix => {
+      queued = queued.then(async () => {
+        if (!isCurrent()) return;
+        const face = onResult(lastArcadeDigits(prefix));
+        await wait(850);
+        if (!isCurrent()) return;
+        if (onTransfer) await onTransfer(face, prefix.length - 1);
+        if (isCurrent()) onId(prefix);
+      });
+      return queued;
+    };
+  }
+
+  function setScoreboardDigit(element, value) {
+    element.textContent = value;
+    if (!value) return;
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const glyph = document.createElementNS(svgNamespace, 'svg');
+    glyph.setAttribute('viewBox', '0 0 6 8');
+    glyph.setAttribute('class', 'plinko-led-glyph');
+    glyph.setAttribute('aria-hidden', 'true');
+    const pixels = document.createElementNS(svgNamespace, 'use');
+    pixels.setAttribute('href', `#plinko-led-glyph-${value === '–' ? 'dash' : value}`);
+    glyph.append(pixels);
+    element.append(glyph);
+  }
+
+  function renderLandedResult(host, digits, animate = false) {
+    // Preserve the earlier LED faces while appending the next digit of this turn.
+    const previous = host.dataset.landed || '';
+    const motion = animate && host.animate;
+    const lefts = motion ? Array.from(host.children, face => face.getBoundingClientRect().left) : [];
+    let start = previous.length;
+    if (!digits || !digits.startsWith(previous) || host.children.length !== start) {
+      host.replaceChildren();
+      start = 0;
+    }
+    for (const digit of digits.slice(start)) {
+      const face = document.createElement('span');
+      face.className = 'plinko-result-face plinko-scoreboard-digit';
+      face.dataset.plinkoDigit = digit;
+      setScoreboardDigit(face, digit);
+      host.append(face);
+    }
+    if (motion && digits !== previous) {
+      const timing = {duration:230, easing:'ease-out'};
+      Array.from(host.children).forEach((face, index) => {
+        if (index < start) {
+          const dx = lefts[index] - face.getBoundingClientRect().left;
+          face.animate([{transform:`translateX(${dx}px)`}, {transform:'none'}], timing);
+        } else {
+          face.animate([{opacity:.3, transform:'translateY(.35cqh)'}, {opacity:1, transform:'none'}], timing);
+        }
+      });
+    }
+    host.dataset.landed = digits;
+    host.setAttribute('aria-label', digits.split('').join(' '));
+    return host.children[digits.length - 1];
+  }
+
   const ROWS_PER_TURN = 10;
   const config = Object.freeze({
     firstStopMs: 5000,
@@ -13,6 +85,26 @@ window.EventDeskDigitDraw = (() => {
     decelerationMs: 1400,
     finalDecelerationMs: 1900
   });
+
+  // Decorative labels only. The server picks the employee before these are used.
+  function displayDigits(required = '', size = 6) {
+    const digits = Array.from('0123456789');
+    const requiredDigits = new Set(Array.isArray(required) ? required.map(String) : [String(required)]);
+    const shown = digits.filter(digit => requiredDigits.has(digit));
+    const extra = digits.filter(digit => !requiredDigits.has(digit));
+    // Include every possible landing before the server discloses this round's digit.
+    const count = Math.min(digits.length, Math.max(size, shown.length + 1));
+    while (shown.length < count) {
+      const index = Math.floor(Math.random() * extra.length);
+      shown.push(extra.splice(index, 1)[0]);
+    }
+    for (let i = shown.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shown[i], shown[j]] = [shown[j], shown[i]];
+    }
+    if (shown.every((digit, i) => i === 0 || shown[i - 1] < digit)) shown.reverse();
+    return shown;
+  }
 
   function normalize(value) {
     const id = String(value ?? '').trim();
@@ -204,5 +296,6 @@ window.EventDeskDigitDraw = (() => {
     reset();
     return {reset, pending, show, play, isSpinning:() => frame !== null};
   }
-  return {create, normalize, config};
+  return {create, normalize, config, displayDigits, reelTravel:distance, arcadeTurnEnd, lastArcadeDigits,
+    createLandedReveal, renderLandedResult, setScoreboardDigit};
 })();

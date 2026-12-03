@@ -749,6 +749,66 @@ test('the draw console can preview another reward during the current reveal', as
   assert.equal(f.node('spinButton').disabled, false);
 });
 
+test('staff opens Lucky Spin only for the assigned motorcycle, including during a saved roll', async () => {
+  const f = fixture([]);
+  f.run("rewardData.prizes.push({id:23,name:'Grand Filano 2026',drawn:0});");
+  f.run("var opened = []; openProjectorWindow = (id, game) => opened.push([id,game]);");
+  f.run("renderProjectorState({sequence:5,phase:'preparing',dice_prize_id:23,dice_active:true,prize:'Grand Filano 2026'});");
+  assert.equal(f.node('spinButton').textContent, 'Open Lucky Spin');
+  assert.equal(f.node('spinButton').disabled, false);
+  await f.run('drawWinner({preventDefault(){}})');
+  assert.equal(f.run('JSON.stringify(opened)'), '[[23,"dice"]]');
+  f.run('state.selectedPrizeId = 1; updateDrawAvailability();');
+  assert.equal(f.node('spinButton').disabled, true);
+  assert.equal(f.calls.length, 0);
+});
+
+test('staff can reopen active MD Plinko and preview another reward without advancing the draw', async () => {
+  const f = fixture([]);
+  const card = f.node('rewardCard');
+  f.context.document.querySelectorAll = () => [card];
+  f.node('selectedPrize').scrollIntoView = () => {};
+  f.run("rewardData.prizes.push({id:2,name:'Special Gift from MD',drawn:0});");
+  f.run("var opened = []; openProjectorWindow = id => opened.push(id); toast = () => {};");
+  const active = {sequence:5, phase:'preparing', plinko_prize_id:2, plinko_active:true, prize:'Special Gift from MD'};
+  f.run('renderProjectorState(' + JSON.stringify(active) + ')');
+  assert.equal(f.node('spinButton').textContent, 'Open Quick Plinko');
+  assert.equal(f.node('spinButton').disabled, false);
+  await f.run('drawWinner({preventDefault(){}})');
+  assert.deepEqual([...f.run('opened')], [2]);
+  assert.equal(card.disabled, false);
+  assert.equal(f.node('readyNextDraw').disabled, true);
+  await f.run('selectReward(rewardData.prizes[0])');
+  assert.equal(f.run('state.selectedPrizeId'), 1);
+  assert.equal(f.node('spinButton').textContent, 'Draw');
+  assert.equal(f.node('spinButton').disabled, true);
+  await f.run('drawWinner({preventDefault(){}})');
+  assert.equal(f.calls.length, 0);
+  f.run('renderProjectorState(' + JSON.stringify(active) + ')');
+  assert.equal(f.run('state.selectedPrizeId'), 1);
+  f.run('renderProjectorState(' + JSON.stringify({...active, sequence:6, phase:'winner_announced',plinko_active:false}) + ')');
+  assert.equal(f.run('state.selectedPrizeId'), 1);
+  assert.equal(f.node('spinButton').disabled, false);
+});
+
+test('preparing locks a new draw and rapid submissions record one winner after the projector is ready', async () => {
+  const f = fixture([{status:200,payload:{winner:{winner_id:22,employee_id:'0100002',name:'Synthetic two'}}}]);
+  f.node('roundInput').value = '';
+  f.run(`rewardData.prizes[0].drawn = 1; winnerData = [{winner_id:21,prize_id:1,status:'active'}];
+    renderSelectedPrizeWinners = () => {}; loadWinnerHistory = loadProjectorState = loadPrizeList = refreshStats = async () => {};
+    setProjectorPhase = async () => {};
+    renderProjectorState({phase:'preparing', prize:'Reward', sequence:8, plinko_active:false});`);
+  assert.equal(f.node('spinButton').textContent, 'Draw again');
+  assert.equal(f.node('spinButton').disabled, true);
+  await f.run('drawWinner({preventDefault(){}})');
+  assert.equal(f.calls.length, 0);
+  f.run("renderProjectorState({phase:'ready_for_next', prize:'Reward', sequence:9, plinko_active:false});");
+  assert.equal(f.node('spinButton').disabled, false);
+  await f.run('Promise.all([drawWinner({preventDefault(){}}), drawWinner({preventDefault(){}})])');
+  assert.deepEqual(f.calls.map(call => call.path), ['/api/draw']);
+  assert.deepEqual([...f.run('winnerData.map(w => w.winner_id)')], [22,21]);
+});
+
 test('clicking the published prize card sends it directly to the projector', async () => {
   const f = fixture([]);
   f.node('selectedPrize').scrollIntoView = () => {};

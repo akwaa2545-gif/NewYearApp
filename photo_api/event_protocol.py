@@ -20,7 +20,7 @@ MAX_HEADER_BYTES = 16384
 GET_PATHS = frozenset('/api/' + name for name in (
     'me', 'stats', 'attendance', 'employees', 'wristbands', 'wristbands/qr',
     'import/history', 'draw/config', 'draw/eligible-ids', 'rewards', 'rewards/image',
-    'projector/state', 'projector/prize-image', 'projector/events', 'winners',
+    'projector/state', 'projector/prize-image', 'projector/events', 'winners', 'plinko',
     'settings', 'users', 'admin/draw-history', 'admin/activity', 'verifications',
     'admin/attendance/history', 'employees/emergency-contact',
     'export/attendance', 'export/winners', 'export/qr', 'export/report',
@@ -28,7 +28,7 @@ GET_PATHS = frozenset('/api/' + name for name in (
 POST_PATHS = frozenset('/api/' + name for name in (
     'staff-session', 'login', 'logout', 'lookup', 'scan/checkin',
     'checkin/wristband-lost', 'scan/verify', 'draw/participants', 'rewards/draft',
-    'rewards/draft/delete', 'rewards/publish', 'rewards/reorder', 'draw', 'projector/state',
+    'rewards/draft/delete', 'rewards/publish', 'rewards/reorder', 'draw', 'plinko/start', 'plinko/drop', 'projector/state',
     'projector/prize-image', 'winners/reroll', 'winners/remove', 'winners/history/clear',
     'wristbands/generate', 'wristbands/action',
     'prizes', 'settings', 'users', 'users/update', 'admin/employees', 'admin/employees/event-details',

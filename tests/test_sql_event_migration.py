@@ -38,6 +38,11 @@ class EventMigrationValidationTests(unittest.TestCase):
         self.assertEqual(summarize(load_source(path)), summary)
         self.assertNotIn('\u54e1\u5de5', json.dumps(summary))
 
+    def test_pre_arcade_snapshot_migrates_with_an_empty_arcade_table(self):
+        snapshot = load_source(self.path)
+        self.assertEqual(snapshot['tables'].pop('plinko_draws'), [])
+        self.assertEqual(validate_snapshot(snapshot)['tables']['plinko_draws'], [])
+
     def test_partial_duplicate_and_bad_foreign_key_sources_are_rejected(self):
         source = load_source(self.path)
         partial = {**source, 'tables': {key: value for key, value in source['tables'].items() if key != 'audit_logs'}}

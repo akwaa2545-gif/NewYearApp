@@ -146,6 +146,51 @@ test('charge uses one local rising cue on the effects bus and reset stops it', a
   assert.equal(charge.stopped, true);
 });
 
+test('Lucky Spin plays a quiet ratchet, lever and brakes on the effects bus', async () => {
+  const f = fixture();
+  f.audio.open();
+  await f.unlock();
+  const peak = () => f.sources.at(-1).buffer.getChannelData(0).reduce((n, v) => Math.max(n, Math.abs(v)), 0);
+  f.audio.startReels();
+  const lever = f.sources.at(-1);
+  f.audio.reelMechanism('tick');
+  const tick = peak();
+  f.audio.reelMechanism('brake');
+  assert.equal(f.sources.at(-1).output, f.gains[0]);
+  assert.notEqual(f.sources.at(-1).buffer, lever.buffer);
+  assert.ok(tick > 0 && peak() > tick);
+  f.preferences.saveVolumes({effects:0});
+  f.audio.reloadVolumes();
+  const count = f.sources.length;
+  f.audio.reelMechanism('tick');
+  assert.equal(f.sources.length, count);
+  f.preferences.saveVolumes({effects:.7});
+  f.audio.reloadVolumes();
+  f.audio.finishDraw();
+  f.audio.reelMechanism('tick');
+  assert.equal(f.sources.length, count);
+});
+
+test('Plinko peg hits use a short local cue routed through the effects volume', async () => {
+  const f = fixture(), {audio, gains, sources} = f;
+  audio.open();
+  await f.settle();
+  audio.pegHit(0);
+  assert.equal(sources.length, 0);
+  await f.unlock();
+  audio.startDraw();
+  audio.pegHit(0);
+  audio.pegHit(1);
+  const [first, second] = sources.slice(-2);
+  assert.equal(first.output, gains[0]);
+  assert.equal(first.buffer, second.buffer);
+  assert.ok(first.buffer.getChannelData(0).some(sample => sample > 0));
+  assert.notEqual(first.playbackRate.value, second.playbackRate.value);
+  assert.equal(f.requests.length, 3);
+  audio.reset();
+  assert.equal(second.stopped, true);
+});
+
 test('the ambient shine stays quiet during draws and shares mute, effects volume and cleanup with winner audio', async () => {
   const f = fixture(), {audio, sources} = f;
   audio.open();
@@ -156,11 +201,11 @@ test('the ambient shine stays quiet during draws and shares mute, effects volume
   f.document.hidden = true;
   audio.idleShine();
   f.document.hidden = false;
-  f.preferences.saveVolumes({music:.4, effects:0});
+  f.preferences.saveVolumes({effects:0});
   audio.reloadVolumes();
   audio.idleShine();
   assert.equal(sources.length, initial);
-  f.preferences.saveVolumes({music:.4, effects:.7});
+  f.preferences.saveVolumes({effects:.7});
   audio.reloadVolumes();
 
   audio.idleShine();

@@ -1,0 +1,182 @@
+.plinko-cabinet {
+  width: 100%;
+  aspect-ratio: 700 / 730;
+  pointer-events: none;
+}
+
+.plinko-playfield {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.plinko-marquee-title {
+  font: 900 61px/1 Cinzel, Georgia, serif;
+  font-variant-numeric: lining-nums;
+  letter-spacing: .075em;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+}
+
+.plinko-cabinet--quick :is(.plinko-original-marquee, .plinko-legacy-launcher) { display: none; }
+
+.plinko-quick-title {
+  font-size: 77px;
+  letter-spacing: .045em;
+}
+
+.plinko-launcher-count {
+  fill: #dbfaff;
+  font: 800 15px/1 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .08em;
+  paint-order: stroke fill;
+  stroke: #1b5e95;
+  stroke-width: 1.8px;
+}
+
+.plinko-launcher-gate,
+.plinko-launcher-latch { transition: transform .14s ease-out; }
+
+.plinko-launcher.is-feeding .plinko-launcher-gate { transform: translateY(-28px); }
+.plinko-launcher-led { filter: drop-shadow(0 0 3px #22bfff); }
+.plinko-launcher.is-feeding .plinko-launcher-led { stroke: #b2f7ff; }
+
+.plinko-playfield:has(.plinko-ball-trail.is-moving) .plinko-launcher-latch--left { transform: translateX(-10px); }
+.plinko-playfield:has(.plinko-ball-trail.is-moving) .plinko-launcher-latch--right { transform: translateX(10px); }
+
+.plinko-cabinet--quick .plinko-slot-floor { filter: drop-shadow(0 0 4px currentColor); }
+.plinko-cabinet--quick .plinko-result-slot { filter: saturate(1.22); }
+
+/* The two cabinets and their shared scoreboard use the same lamp timing.
+   Only the light inside each socket changes opacity; its metal rim stays lit. */
+.plinko-stage, #drawStage {
+  --lamp-period: 4.8s;
+  --neon-period: 16s;
+}
+.wheel-lights { display: none; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-quick-wheel-view .is-plinko-playing .wheel-lights {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* The original wheel photograph already supplies the resting light. */
+    --lamp-rest: .035;
+  }
+  .plinko-stage:has(.plinko-ball-trail.is-moving, .wheel-rotor.is-spinning) {
+    --lamp-period: 3.2s;
+    --lamp-rest: .62;
+    --neon-period: 9s;
+  }
+  #drawStage:is([data-energy="charging"], [data-energy="pulse"]),
+  #drawStage:has(#projectorDigits.is-rolling) { --neon-period: 9s; }
+  #drawStage.is-revealed { --neon-period: 6s; }
+
+  .is-plinko-playing .arcade-lamp {
+    animation: arcade-chase var(--lamp-period) ease-in-out infinite;
+    animation-delay: calc((var(--lamp-phase, 0) - 1) * var(--lamp-period));
+  }
+  :is(.is-plinko-playing, #drawStage:not([hidden])) .arcade-neon {
+    animation: arcade-spectrum var(--neon-period) ease-in-out var(--neon-delay, 0s) infinite;
+  }
+  .plinko-panel-underlight { --neon-delay: -4s; }
+  #drawStage.is-revealed .circuit-current {
+    animation: arcade-winner-current 2.4s ease-in-out 3;
+  }
+}
+@keyframes arcade-chase {
+  0%, 60%, 100% { opacity: var(--lamp-rest, .48); }
+  23% { opacity: 1; }
+  39% { opacity: .86; }
+}
+@keyframes arcade-spectrum {
+  0%, 100% { stroke: #438fff; }
+  19% { stroke: #5cefff; }
+  41% { stroke: #ab85ff; }
+  61% { stroke: #ff8fc9; }
+  80% { stroke: #ffda82; }
+}
+@keyframes arcade-winner-current {
+  0% { opacity: 0; stroke-dashoffset: 0; }
+  34%, 62% { opacity: .86; }
+  100% { opacity: 0; stroke-dashoffset: -292; }
+}
+
+.plinko-ball-trail {
+  opacity: 0;
+  transition: opacity .13s ease-out;
+}
+
+.plinko-ball-trail.is-moving {
+  opacity: .53;
+}
+
+.plinko-peg.is-hit {
+  animation: plinko-peg-spark .15s ease-out;
+}
+
+@keyframes plinko-peg-spark {
+  0% { filter: brightness(2.15) drop-shadow(0 0 6px #fffcec) drop-shadow(0 0 10px #ffb522); }
+  42% { filter: brightness(1.8) drop-shadow(0 0 5px #fff399); }
+  100% { filter: none; }
+}
+
+.plinko-result-slot {
+  color: var(--compartment-color);
+  transform-box: fill-box;
+  transform-origin: left bottom;
+}
+
+.plinko-slot-flash {
+  opacity: .14;
+  transition: opacity .24s ease-out;
+}
+
+.plinko-slot-edge {
+  transition: stroke .24s ease-out;
+}
+
+.plinko-slot-floor {
+  transition: filter .24s ease-out;
+}
+
+.plinko-slot-digit {
+  fill: #fff5c4;
+  font: italic 900 41px/1 Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  paint-order: stroke fill;
+  stroke: #140c38;
+  stroke-width: 2.5;
+}
+
+.plinko-result-slot.is-landed .plinko-slot-flash {
+  opacity: .98;
+  animation: plinko-result-shine .82s ease-out;
+}
+
+.plinko-result-slot.is-landed .plinko-slot-edge {
+  stroke: #fffde7;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+.plinko-result-slot.is-landed .plinko-slot-floor {
+  filter: brightness(1.8) drop-shadow(0 0 8px currentColor);
+}
+
+@keyframes plinko-result-shine {
+  0% { opacity: .25; }
+  34% { opacity: 1; }
+  58% { opacity: .62; }
+  100% { opacity: .98; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plinko-peg.is-hit,
+  .plinko-result-slot.is-landed .plinko-slot-flash { animation: none; }
+
+  .plinko-launcher-gate, .plinko-launcher-latch, .plinko-slot-flash, .plinko-slot-edge, .plinko-slot-floor { transition: none; }
+  .plinko-ball-trail { display: none; }
+}

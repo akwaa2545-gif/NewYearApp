@@ -164,7 +164,8 @@ test('already-checked-in QR shows a read-only photo popup and accepts the next s
   assert.equal(f.portraits.at(-1).employee_id, 'first');
   assert.match(f.workspace.modal.querySelector('.modal-name').textContent, /first/);
   assert.match(f.workspace.modal.querySelector('.modal-status').textContent, /already/i);
-  assert.equal(f.workspace.modalSubmit.hidden, true);
+  assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, true);
   assert.equal(f.workspace.modalReasonLabel.hidden, true);
   assert.equal(f.workspace.modalCancel.textContent, 'Close');
   assert.equal(f.workspace.popupClose.getAttribute('aria-label'), 'Close employee information');
@@ -176,6 +177,7 @@ test('already-checked-in QR shows a read-only photo popup and accepts the next s
   assert.equal(f.workspace.person.employee_id, 'second');
   assert.equal(f.workspace.reviewPending, true);
   assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, false);
   assert.equal(f.popup.showCount, 1, 'new QR replaces the contents of the open popup');
   assert.deepEqual(f.requests.map(r => r.path), ['/api/lookup', '/api/lookup']);
 });
@@ -429,7 +431,8 @@ test('completed scans announce through an always-present status node', async () 
   assert.match(f.workspace.announcement.textContent, /second.*already|already.*second/i);
   assert.equal(f.popup.showCount, 1, 'checked employees replace the same open dialog');
   assert.equal(f.portraits.at(-1).employee_id, 'second');
-  assert.equal(f.workspace.modalSubmit.hidden, true);
+  assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, true);
   assert.equal(f.workspace.scanBusy, false);
 });
 
@@ -499,7 +502,8 @@ test('manual lookup of an already-checked-in employee never offers a wristband c
   await f.lookup('checked', true);
   assert.equal(f.popup.open, true);
   assert.equal(f.workspace.scanBusy, false);
-  assert.equal(f.workspace.modalSubmit.hidden, true);
+  assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, true);
   assert.equal(f.workspace.modalReasonLabel.hidden, true);
   assert.match(f.workspace.modal.querySelector('.modal-status').textContent, /already checked in/i);
   await f.run('confirmAction(workspace)');
@@ -512,7 +516,8 @@ test('a duplicate save shows employee information without success motion and acc
     : {person:employee(data.code, true), state:'already_done'});
   await f.lookup('first'); await f.run('confirmAction(workspace)');
   assert.equal(f.popup.open, true);
-  assert.equal(f.workspace.modalSubmit.hidden, true);
+  assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, true);
   assert.equal(f.workspace.modalReasonLabel.hidden, true);
   assert.equal(f.field('.checkin-success').hidden, true);
   assert.equal(f.workspace.scanBusy, false);
@@ -523,6 +528,7 @@ test('a duplicate save shows employee information without success motion and acc
   await f.flush();
   assert.equal(f.workspace.person.employee_id, 'PARTY:second');
   assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, false);
   assert.equal(f.requests.filter(r => r.path === '/api/scan/checkin').length, 1);
 });
 

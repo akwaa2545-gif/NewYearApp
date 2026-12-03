@@ -228,7 +228,8 @@ test('lookup does not save attendance and identity lookup is read-only', async (
   workspace.mode = 'checkin';
   await vm.runInContext("findEmployee(workspace, {code:'PARTY:known'})", context);
   assert.equal(workspace.modal.hidden, false, 'repeated QR shows employee information');
-  assert.equal(workspace.modalSubmit.hidden, true);
+  assert.equal(workspace.modalSubmit.hidden, false);
+  assert.equal(workspace.modalSubmit.disabled, true);
   assert.equal(workspace.scanBusy, false);
   await vm.runInContext("findEmployee(workspace, {employee_id:'9900001'})", context);
   assert.equal(workspace.modal.hidden, false, 'manual duplicate lookup is information-only');

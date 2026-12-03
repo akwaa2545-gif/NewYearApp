@@ -23,7 +23,7 @@ function fixture(reducedMotion = false, random = () => .5) {
   });
   const strips = host.children.map(cell => cell.children[0].children[0]);
   const centerRow = strip => -parseFloat(strip.style.transform.slice(11)) / 100;
-  return {draw, strips, frames, events, steps,
+  return {draw, strips, frames, events, steps, displayDigits:ctx.window.EventDeskDigitDraw.displayDigits,
     positions:() => strips.map(strip => (centerRow(strip) - 2) % 10),
     centerGlyphs:() => strips.map(strip => strip.children[Math.round(centerRow(strip))].textContent).join(''),
     triplet:i => {
@@ -38,6 +38,44 @@ function fixture(reducedMotion = false, random = () => .5) {
 const order = [0, 4, 6, 2, 5, 1, 3];
 const stops = [5000, 7990, 10470, 13110, 15350, 17670, 20880];
 const forwardTravel = (from, to) => (to - from + 10) % 10;
+
+test('decorative digits are unique, shuffled and always include the saved digit', () => {
+  let n = 0;
+  const f = fixture(false, () => (n++ * 47 % 101) / 101);
+  const positions = new Set(), previews = new Set();
+  for (let i = 0; i < 50; i++) {
+    const required = String(i % 10);
+    const digits = Array.from(f.displayDigits(required));
+    assert.equal(digits.length, 6);
+    assert.equal(new Set(digits).size, 6);
+    assert(digits.every(digit => typeof digit === 'string' && /^[0-9]$/.test(digit)));
+    assert(digits.includes(required));
+    assert.notEqual(digits.join(''), [...digits].sort().join(''));
+    if (required === '0') positions.add(digits.indexOf('0'));
+    previews.add(f.displayDigits().join(''));
+  }
+  assert(positions.size > 1);
+  assert(previews.size > 1);
+  // Exercise nonascending fallback and insertion of a missing result.
+  const fixed = fixture(false, () => .99999);
+  assert(fixed.displayDigits('9').includes('9'));
+  const full = Array.from(fixed.displayDigits('', 10));
+  assert.notEqual(full.join(''), '0123456789');
+  assert.equal(full.sort().join(''), '0123456789');
+  assert(fixture(false, () => 0).displayDigits(0).includes('0'));
+});
+
+test('wide candidate sets keep every possible landing plus a decorative digit when available', () => {
+  const {displayDigits} = fixture(false, () => 0.95);
+  for (const required of ['0134579', '0123456789']) {
+    const digits = Array.from(displayDigits([...required]));
+    assert.equal(digits.length, Math.min(10, required.length + 1));
+    assert.equal(new Set(digits).size, digits.length);
+    assert([...required].every(digit => digits.includes(digit)));
+    assert(digits.every(digit => /^[0-9]$/.test(digit)));
+    assert.notEqual(digits.join(''), [...digits].sort().join(''));
+  }
+});
 
 test('all strips roll together and settle in shuffled order between their neighbours', () => {
   const f = fixture(), id = '0926809';

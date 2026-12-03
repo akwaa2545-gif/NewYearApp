@@ -87,7 +87,9 @@ test('an already-checked-in camera scan shows information and immediately accept
   assert.equal(f.workspace.person.employee_id, 'first');
   assert.equal(f.workspace.modal.hidden, false);
   assert.equal(f.workspace.popup.open, true);
-  assert.equal(f.workspace.modalSubmit.hidden, true);
+  assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, true);
+  assert.equal(f.workspace.modalSubmit.textContent, 'Checked in');
   assert.match(f.workspace.modal.querySelector('.modal-name').textContent, /first/);
   assert.equal(f.workspace.scanBusy, false);
   assert.equal(f.workspace.scanner.isScanning, true);
@@ -126,7 +128,10 @@ for (const result of ['done', 'already_done']) {
     assert.equal(f.workspace.modal.hidden, !duplicate);
     assert.equal(f.workspace.popup.open, duplicate);
     assert.equal(f.workspace.receipt.hidden, duplicate);
-    if (duplicate) assert.equal(f.workspace.modalSubmit.hidden, true);
+    if (duplicate) {
+      assert.equal(f.workspace.modalSubmit.hidden, false);
+      assert.equal(f.workspace.modalSubmit.disabled, true);
+    }
     else assert.match(f.workspace.receipt.querySelector('.receipt-name').textContent, /first/);
     assert.equal(f.workspace.scanBusy, false);
     await f.scan('second');
@@ -141,7 +146,8 @@ test('an already-checked-in manual ID shows information only and remains ready',
   assert.equal(f.workspace.modal.hidden, false);
   assert.equal(f.workspace.popup.open, true);
   assert.equal(f.workspace.scanBusy, false);
-  assert.equal(f.workspace.modalSubmit.hidden, true);
+  assert.equal(f.workspace.modalSubmit.hidden, false);
+  assert.equal(f.workspace.modalSubmit.disabled, true);
   assert.equal(f.workspace.modalReasonLabel.hidden, true);
   assert.match(f.workspace.modal.querySelector('.modal-status').textContent, /already checked in/i);
   assert.match(f.workspace.modal.querySelector('.modal-name').textContent, /manual/);

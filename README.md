@@ -46,7 +46,8 @@ To rehearse the seven-digit reels, add a synthetic employee with a numeric ID su
 - The projector uses the same blue-and-gold event hall for the prize board, draw, and winner reveal. A staff session can display the projector.
 - For a standard prize, hold the primary button or Space to charge and release to draw. A short press completes the charge automatically. The server saves the winner before the seven employee ID reels stop one at a time in a shuffled order. Keep **Show employee ID** enabled to display the number on the projector.
 - After the reveal, use **Draw again** for the same prize, **Next Prize** to move on, or **All Prizes** to return to the prize board. Refreshing the same projector tab restores its submitted draw from server state.
-- All prizes, including **Special Gift from MD**, Grand Filano, and iPhone, use the standard reels.
+- **Special Gift from MD** opens Quick Plinko, **iPhone 18 Pro Max** opens Lucky Wheel, and **Grand Filano 2026** opens Lucky Spin. Choose the game's button on the Draw page to open it on the projector.
+- For an arcade prize, press Space or use the machine control once per round. The server saves one eligible winner at the start. The three rounds reveal two, two, then three digits of that employee's ID. **Landed Result** shows each digit before it joins the full ID.
 - If a reorder response is lost, choose **Retry prize order** under **Rewards** in the same signed-in browser session. The app resends the saved order with its original request ID.
 - Open **Projector audio** on the Draw page to adjust sound effects for projector windows in the same browser. If playback is blocked, click **Enable sound** on the projector. Press **M** to mute or unmute.
 - Camera streaming requires HTTPS or localhost. On LAN HTTP, use the photo picker, handheld scanner, or manual entry. Focus, zoom, and torch controls depend on the browser and camera.
