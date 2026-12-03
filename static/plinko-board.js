@@ -354,42 +354,51 @@ window.EventDeskPlinkoBoard = (() => {
   }
 
   function makeCompartment(digit, index, quantity, ref) {
-    const left = index / quantity;
-    const right = (index + 1) / quantity;
-    const center = (left + right) / 2;
-    const leftTop = binEdge(left, BIN_TOP);
-    const rightTop = binEdge(right, BIN_TOP);
-    const leftBottom = binEdge(left, BIN_BOTTOM);
-    const rightBottom = binEdge(right, BIN_BOTTOM);
-    const mouthCenter = binEdge(center, BIN_TOP);
-    const mouthRadius = (rightTop - leftTop) / 2;
-    const face = `M ${leftTop} ${BIN_TOP} H ${rightTop} L ${rightBottom} ${BIN_BOTTOM - 5} Q ${(leftBottom + rightBottom) / 2} ${BIN_BOTTOM + 8} ${leftBottom} ${BIN_BOTTOM - 5}Z`;
     const color = COLORS[Number(digit)];
-    const group = node('g', {class:'plinko-result-slot', 'data-plinko-digit':digit, role:'listitem',
+    const element = node('g', {class:'plinko-result-slot', 'data-plinko-digit':digit, role:'listitem',
       style:`--compartment-color: ${color}`});
-    const numeral = node('text', {class:'plinko-slot-digit', x:binEdge(center, 652), y:652, 'text-anchor':'middle'});
+    const face = node('path', {fill:'currentColor', opacity:'.86'});
+    const shade = node('path', {fill:ref('slot-shade')});
+    const sheen = node('path', {fill:ref('slot-sheen'), opacity:'.48'});
+    const flash = node('path', {fill:ref('bin-halo'), class:'plinko-slot-flash'});
+    const mouth = node('ellipse', {cy:BIN_TOP + 1, ry:7, fill:'#060d28', 'fill-opacity':'.77',
+      stroke:'currentColor', 'stroke-width':'2.25'});
+    const lip = node('path', {fill:'none', stroke:'#fff', 'stroke-opacity':'.54', 'stroke-width':'1.2'});
+    const dividers = node('path', {fill:'none', stroke:'currentColor', 'stroke-width':'4.4', opacity:'.91'});
+    const edge = node('path', {fill:'none', stroke:'#e5f5ff', 'stroke-width':'1.45', opacity:'.85', class:'plinko-slot-edge'});
+    const floor = node('ellipse', {cy:BIN_BOTTOM - 7, ry:5, fill:'currentColor', filter:ref('glow'), class:'plinko-slot-floor'});
+    const numeral = node('text', {class:'plinko-slot-digit', y:652, 'text-anchor':'middle'});
     numeral.textContent = digit;
-    group.append(
-      node('path', {d:face, fill:'currentColor', opacity:'.86'}),
-      node('path', {d:face, fill:ref('slot-shade')}),
-      node('path', {d:`M ${leftTop + 3} ${BIN_TOP + 6} L ${rightTop - 3} ${BIN_TOP + 6} L ${leftBottom + 9} ${BIN_BOTTOM - 12}Z`,
-        fill:ref('slot-sheen'), opacity:'.48'}),
-      node('path', {d:face, fill:ref('bin-halo'), class:'plinko-slot-flash'}),
-      node('ellipse', {cx:mouthCenter, cy:BIN_TOP + 1, rx:mouthRadius - 1.4, ry:7,
-        fill:'#060d28', 'fill-opacity':'.77', stroke:'currentColor', 'stroke-width':'2.25'}),
-      node('path', {d:`M ${leftTop + 4} ${BIN_TOP + 3} Q ${mouthCenter} ${BIN_TOP + 11} ${rightTop - 4} ${BIN_TOP + 3}`,
-        fill:'none', stroke:'#fff', 'stroke-opacity':'.54', 'stroke-width':'1.2'}),
-      node('path', {d:`M ${leftTop + 2} ${BIN_TOP + 5} L ${leftBottom + 2} ${BIN_BOTTOM - 9}M ${rightTop - 2} ${BIN_TOP + 5} L ${rightBottom - 2} ${BIN_BOTTOM - 9}`,
-        fill:'none', stroke:'currentColor', 'stroke-width':'4.4', opacity:'.91'}),
-      node('path', {d:face, fill:'none', stroke:'#e5f5ff', 'stroke-width':'1.45', opacity:'.85', class:'plinko-slot-edge'}),
-      node('ellipse', {cx:binEdge(center, BIN_BOTTOM - 7), cy:BIN_BOTTOM - 7, rx:mouthRadius * .7, ry:5,
-        fill:'currentColor', filter:ref('glow'), class:'plinko-slot-floor'}),
-      numeral
-    );
-    return {element:group, x:binEdge(center, BIN_LANDING), entryX:mouthCenter, mouthWidth:mouthRadius * 2};
+    element.append(face, shade, sheen, flash, mouth, lip, dividers, edge, floor, numeral);
+
+    function resize(left, right) {
+      const leftTop = binEdge(left, BIN_TOP);
+      const rightTop = binEdge(right, BIN_TOP);
+      const leftBottom = binEdge(left, BIN_BOTTOM);
+      const rightBottom = binEdge(right, BIN_BOTTOM);
+      const center = (left + right) / 2;
+      const mouthCenter = binEdge(center, BIN_TOP);
+      const mouthRadius = (rightTop - leftTop) / 2;
+      const outline = `M ${leftTop} ${BIN_TOP} H ${rightTop} L ${rightBottom} ${BIN_BOTTOM - 5} Q ${(leftBottom + rightBottom) / 2} ${BIN_BOTTOM + 8} ${leftBottom} ${BIN_BOTTOM - 5}Z`;
+      for (const path of [face, shade, flash, edge]) path.setAttribute('d', outline);
+      sheen.setAttribute('d', `M ${leftTop + 3} ${BIN_TOP + 6} L ${rightTop - 3} ${BIN_TOP + 6} L ${leftBottom + 9} ${BIN_BOTTOM - 12}Z`);
+      mouth.setAttribute('cx', mouthCenter);
+      mouth.setAttribute('rx', Math.max(0, mouthRadius - 1.4));
+      lip.setAttribute('d', `M ${leftTop + 4} ${BIN_TOP + 3} Q ${mouthCenter} ${BIN_TOP + 11} ${rightTop - 4} ${BIN_TOP + 3}`);
+      dividers.setAttribute('d', `M ${leftTop + 2} ${BIN_TOP + 5} L ${leftBottom + 2} ${BIN_BOTTOM - 9}M ${rightTop - 2} ${BIN_TOP + 5} L ${rightBottom - 2} ${BIN_BOTTOM - 9}`);
+      floor.setAttribute('cx', binEdge(center, BIN_BOTTOM - 7));
+      floor.setAttribute('rx', mouthRadius * .7);
+      numeral.setAttribute('x', binEdge(center, 652));
+    }
+
+    const left = index / quantity, right = (index + 1) / quantity;
+    resize(left, right);
+    const center = (left + right) / 2;
+    return {element, resize, x:binEdge(center, BIN_LANDING), entryX:binEdge(center, BIN_TOP),
+      mouthWidth:binEdge(right, BIN_TOP) - binEdge(left, BIN_TOP)};
   }
 
-  function quickDropPath(startY, pegRows, entryX, landingX, mouthWidth, previousPegs = new Set()) {
+  function quickDropPath(startY, pegRows, entryX, mouthWidth, previousPegs = new Set()) {
     const radius = BALL_RADIUS + PEG_RADIUS;
     const gravity = 1520;
     const pegs = pegRows.flat();
@@ -411,8 +420,8 @@ window.EventDeskPlinkoBoard = (() => {
       const nearby = pegs.filter(peg => peg.x >= Math.min(from.x, segment.x) - radius &&
         peg.x <= Math.max(from.x, segment.x) + radius && peg.y >= from.y - radius - fall / 4 &&
         peg.y <= segment.y + radius);
-      for (let sample = 1; sample < 32; sample++) {
-        const {x, y} = quickBallPosition(segment, sample / 32);
+      for (let sample = 1; sample < 48; sample++) {
+        const {x, y} = quickBallPosition(segment, sample / 48);
         if (nearby.some(peg => (peg.x - x) ** 2 + (peg.y - y) ** 2 < (radius - .04) ** 2)) return false;
       }
       return true;
@@ -425,10 +434,14 @@ window.EventDeskPlinkoBoard = (() => {
       const progress = (rowIndex + 1) / (pegRows.length + 1);
       const drift = sway * Math.sin(Math.PI * progress) * Math.sin(phase + progress * Math.PI);
       const ideal = CENTER + (entryX - CENTER) * progress ** 1.12 + drift;
+      const contactVariation = (Math.random() - .5) * .09;
+      const timingVariation = (Math.random() - .5) * .016;
+      const contactNormals = [-.72, -.52, -.32, .32, .52, .72].map(normal => normal + contactVariation);
+      const reboundTimes = [.275, .31, .345, .38].map(time => time + timingVariation);
       const next = [];
       for (const peg of row) {
         const repeatCost = previousPegs.has(peg.element) ? 40 : 0;
-        for (const nx of [-.72, -.52, -.32, .32, .52, .72]) {
+        for (const nx of contactNormals) {
           const ny = -Math.sqrt(1 - nx * nx);
           const contact = {x:peg.x + radius * nx, y:peg.y + radius * ny, nx, ny, peg:peg.element, rowIndex};
           let best = null;
@@ -438,7 +451,7 @@ window.EventDeskPlinkoBoard = (() => {
             const impact = initial ? 0 : from.vx * from.nx + from.vy * from.ny;
             const lateral = initial ? 0 : from.vx * .83 - 1.36 * impact * from.nx;
             const upward = initial ? 0 : from.vy * .75 - 1.36 * impact * from.ny;
-            const times = initial ? [Math.sqrt(2 * (contact.y - from.y) / gravity)] : [.275, .31, .345, .38];
+            const times = initial ? [Math.sqrt(2 * (contact.y - from.y) / gravity)] : reboundTimes;
             for (const seconds of times) {
               const segment = arc(from, contact, seconds);
               if (segment.vx * nx + segment.vy * ny >= 0) continue;
@@ -460,37 +473,40 @@ window.EventDeskPlinkoBoard = (() => {
     const widthScale = 1 + (entryY - BIN_TOP) * .19 / 263;
     const entryCenter = CENTER + (entryX - CENTER) * widthScale;
     const room = mouthWidth * widthScale / 2 - BALL_RADIUS - .7;
-    const clearance = Math.min(40, room);
+    const clearance = Math.min(44, room - 1);
+    const floor = BIN_BOTTOM - BALL_RADIUS - 7;
+    const travel = floor - entryY;
+    const floorScale = 1 + (floor - BIN_TOP) * .19 / 263;
+    const floorCenter = CENTER + (entryX - CENTER) * floorScale;
+    const floorRoom = mouthWidth * floorScale / 2 - BALL_RADIUS - 1.7;
     for (const from of [...previous, ...penultimate]) {
       const lastRow = from.rowIndex === pegRows.length - 1;
       const times = lastRow ? [.19, .235, .28, .325, .37, .42, .47, .52, .57] : [.37, .42, .47, .52];
-      for (const offset of [0, -.5, .5, -1, 1]) {
+      const impact = from.vx * from.nx + from.vy * from.ny;
+      const lateral = from.vx * .83 - 1.36 * impact * from.nx;
+      const upward = from.vy * .75 - 1.36 * impact * from.ny;
+      for (const offset of [0, -.25, .25, -.5, .5, -.75, .75, -1, 1]) {
         const x = entryCenter + clearance * offset;
         if (Math.abs(x - from.x) > 110) continue;
         for (const seconds of times) {
           const segment = arc(from, {x, y:entryY}, seconds);
-          for (const bias of [1, .6, .25, .08]) {
-            if (segment.vx * bias * from.nx + segment.launchY * from.ny <= 0) continue;
-            const vx = segment.vx * (3 - 2 * bias);
-            const score = from.score + (vx / 60) ** 2 + offset ** 2 + (lastRow ? 0 : 20);
-            segment.bias = bias;
-            if ((!entry || score < entry.score) && clear(segment)) entry = {...segment, score, vx};
-          }
+          if (segment.vx * from.nx + segment.launchY * from.ny <= 0) continue;
+          const fallSeconds = 2 * travel / (Math.sqrt(segment.vy ** 2 + 2 * gravity * travel) + segment.vy);
+          const landingX = x + segment.vx * fallSeconds;
+          if (Math.abs(landingX - floorCenter) > floorRoom) continue;
+          const score = from.score + ((segment.vx - lateral) ** 2 + (segment.launchY - upward) ** 2) / 1400 +
+            (segment.vx / 155) ** 2 + offset ** 2 + (lastRow ? 0 : 20);
+          if ((!entry || score < entry.score) && clear(segment)) entry = {...segment, score, landingX, fallSeconds};
         }
       }
     }
     if (!entry) return null;
 
-    const floor = BIN_BOTTOM - BALL_RADIUS - 7;
-    const travel = floor - entry.y;
-    const fallSeconds = (Math.sqrt(entry.vy ** 2 + 2 * gravity * travel) - entry.vy) / gravity;
+    const {landingX, fallSeconds} = entry;
     const path = [];
     for (let segment = entry; segment.from; segment = segment.from) path.unshift(segment);
-    const entryOffset = entry.x - entryCenter;
-    const drift = Math.max(-4 * (room + entryOffset), Math.min(4 * (room - entryOffset), entry.vx * fallSeconds));
     path.push({from:entry, x:landingX, y:floor, duration:fallSeconds * 1000,
-      dx:landingX - entry.x, dy:travel, fall:gravity * fallSeconds ** 2 / 2,
-      drift});
+      dx:landingX - entry.x, dy:travel, fall:gravity * fallSeconds ** 2 / 2});
     for (const [height, duration] of [[6, 168], [1.6, 91]]) {
       path.push({from:path.at(-1), x:landingX, y:floor, duration, dx:0, dy:0, fall:height * 4});
     }
@@ -498,11 +514,8 @@ window.EventDeskPlinkoBoard = (() => {
   }
 
   function quickBallPosition(segment, t) {
-    const {from, dx, dy, fall, drift, bias = 1} = segment;
-    const x = drift === undefined
-      ? dx * (bias * t + (1 - bias) * t ** 3)
-      : dx * t * t * (3 - 2 * t) + drift * t * (1 - t) ** 2;
-    return {x:from.x + x, y:from.y + (dy - fall) * t + fall * t * t};
+    const {from, dx, dy, fall} = segment;
+    return {x:from.x + dx * t, y:from.y + (dy - fall) * t + fall * t * t};
   }
 
   function ballPosition(from, to, t) {
@@ -564,17 +577,7 @@ window.EventDeskPlinkoBoard = (() => {
     let settle = null;
     let highlightedPeg = null;
     const previousPegs = new Set();
-    const availableDigits = new Set();
-    if (quick) {
-      slots.setAttribute('aria-label', 'Number compartments');
-      COLORS.forEach((_, index) => {
-        const digit = String(index);
-        const slot = makeCompartment(digit, index, COLORS.length, ref);
-        slot.element.setAttribute('aria-disabled', 'true');
-        slotElements.set(digit, slot);
-        slots.append(slot.element);
-      });
-    }
+    let finishMorph, morphReady;
 
     function moveBall(x, y, rotation = 0) {
       ball.setAttribute('cx', x);
@@ -588,6 +591,7 @@ window.EventDeskPlinkoBoard = (() => {
     }
 
     function reset() {
+      finishMorph?.();
       cancelAnimationFrame(frame);
       if (settle) settle(null);
       frame = 0;
@@ -601,21 +605,13 @@ window.EventDeskPlinkoBoard = (() => {
     }
 
     function render(options) {
-      reset();
       const digitOrder = options.map(({digit}) => String(digit));
+      const sameDigits = digitOrder.join('') === [...slotElements.keys()].join('');
+      if (sameDigits && finishMorph) return morphReady;
+      reset();
       if (digitOrder.length) parkBall();
-      if (quick) {
-        availableDigits.clear();
-        digitOrder.forEach(digit => availableDigits.add(digit));
-        const elements = Array.from(slotElements.values(), ({element}) => element);
-        elements.forEach(element => {
-          const disabled = String(!availableDigits.has(element.dataset.plinkoDigit));
-          if (element.getAttribute('aria-disabled') !== disabled) element.setAttribute('aria-disabled', disabled);
-        });
-        if (reducedMotion.matches) return;
-        return Promise.allSettled(elements.flatMap(element => element.getAnimations().map(fade => fade.finished)));
-      }
-      if (digitOrder.join('') === [...slotElements.keys()].join('')) return;
+      if (sameDigits) return;
+      if (quick) return renderQuickCompartments(digitOrder);
 
       const before = new Map([...slotElements].map(([digit, {element}]) => [digit, element.getBBox()]));
       slotElements = new Map(digitOrder.map((digit, index) =>
@@ -634,10 +630,66 @@ window.EventDeskPlinkoBoard = (() => {
       });
     }
 
+    function renderQuickCompartments(digits) {
+      const before = slotElements;
+      const after = new Map(digits.map((digit, index) =>
+        [digit, makeCompartment(digit, index, digits.length, ref)]));
+      slotElements = after;
+      const finalElements = [...after.values()].map(({element}) => element);
+      if (reducedMotion.matches || !before.size || !after.size) {
+        slots.replaceChildren(...finalElements);
+        return;
+      }
+
+      // Missing digits collapse to a divider so neighboring bays share an edge throughout the change.
+      let previousEdge = 0, nextEdge = 0;
+      const changes = [...new Set([...before.keys(), ...digits])].sort().map(digit => {
+        const wasPresent = before.has(digit), isPresent = after.has(digit);
+        const left = previousEdge / before.size, nextLeft = nextEdge / after.size;
+        if (wasPresent) previousEdge++;
+        if (isPresent) nextEdge++;
+        const right = previousEdge / before.size, nextRight = nextEdge / after.size;
+        const slot = after.get(digit) ?? before.get(digit);
+        if (!isPresent) slot.element.setAttribute('aria-hidden', 'true');
+        return {slot, left, right, nextLeft, nextRight, wasPresent, isPresent};
+      });
+      slots.replaceChildren(...changes.map(({slot}) => slot.element));
+
+      function resize(progress) {
+        for (const {slot, left, right, nextLeft, nextRight, wasPresent, isPresent} of changes) {
+          slot.resize(left + (nextLeft - left) * progress, right + (nextRight - right) * progress);
+          slot.element.setAttribute('opacity', wasPresent ? (isPresent ? 1 : 1 - progress) : progress);
+        }
+      }
+
+      const started = performance.now();
+      const duration = 400;
+      let morphFrame;
+      resize(0);
+      morphReady = new Promise(resolve => {
+        finishMorph = () => {
+          cancelAnimationFrame(morphFrame);
+          resize(1);
+          slots.replaceChildren(...finalElements);
+          finishMorph = null;
+          resolve();
+        };
+        function step(stamp) {
+          const t = Math.min(1, (stamp - started) / duration);
+          if (t === 1) finishMorph();
+          else {
+            resize(t * t * (3 - 2 * t));
+            morphFrame = requestAnimationFrame(step);
+          }
+        }
+        morphFrame = requestAnimationFrame(step);
+      });
+      return morphReady;
+    }
+
     function play(digit, {forced = false, onPegHit} = {}) {
-      const label = String(digit);
-      const selected = slotElements.get(label);
-      if (!selected || (quick && !availableDigits.has(label))) return Promise.resolve(null);
+      const selected = slotElements.get(String(digit));
+      if (!selected) return Promise.resolve(null);
       reset();
       const {element, x, entryX, mouthWidth} = selected;
       if ((forced && !quick) || reducedMotion.matches) {
@@ -649,7 +701,7 @@ window.EventDeskPlinkoBoard = (() => {
       parkBall();
 
       const path = [{x:CENTER, y:startY, duration:0}];
-      const gravityPath = quick ? quickDropPath(startY, pegRows, entryX, x, mouthWidth, previousPegs) : null;
+      const gravityPath = quick ? quickDropPath(startY, pegRows, entryX, mouthWidth, previousPegs) : null;
       if (gravityPath) {
         path.push(...gravityPath);
         previousPegs.clear();
@@ -694,7 +746,8 @@ window.EventDeskPlinkoBoard = (() => {
             segment++;
           }
           if (segment === path.length) {
-            moveBall(x, path.at(-1).y, rotation);
+            const landed = path.at(-1);
+            moveBall(landed.x, landed.y, rotation);
             trail.classList.remove('is-moving');
             element.classList.add('is-landed');
             settle = null;

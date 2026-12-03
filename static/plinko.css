@@ -47,14 +47,7 @@
   filter: drop-shadow(0 0 4px #ff4904);
 }
 .plinko-cabinet--quick .plinko-slot-floor { filter: drop-shadow(0 0 4px currentColor); }
-.plinko-cabinet--quick .plinko-result-slot {
-  filter: saturate(1.22);
-  transition: opacity .25s ease-out, filter .25s ease-out;
-}
-.plinko-cabinet--quick .plinko-result-slot[aria-disabled="true"] {
-  opacity: .44;
-  filter: saturate(.28) brightness(.72);
-}
+.plinko-cabinet--quick .plinko-result-slot { filter: saturate(1.22); }
 
 .plinko-marquee-light,
 .plinko-frame-light,
@@ -147,6 +140,5 @@
   .plinko-result-slot.is-landed .plinko-slot-flash { animation: none; }
 
   .plinko-slot-flash, .plinko-slot-edge, .plinko-slot-floor { transition: none; }
-  .plinko-cabinet--quick .plinko-result-slot { transition: none; }
   .plinko-ball-trail { display: none; }
 }
