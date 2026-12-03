@@ -38,7 +38,8 @@ In SQL mode, core requests use the authenticated PhotoPilot API directly from th
 | `ASSETS` | KV namespace | Content-addressed asset chunks from the build |
 | `APP_CONFIG` | Secret | Private setup configuration JSON, including signing secret and password hashes |
 | `PUBLIC_ORIGIN` | Plain text | The Worker's canonical HTTPS origin. It remains `https://eventdesk.pages.dev` for the hosted event. |
-| `STATIC_MANIFEST` | Plain text | Contents of generated `static-manifest-binding.txt` |
+| `STATIC_MANIFEST` | Plain text | Required first value in `static-manifest-bindings.json` |
+| `STATIC_MANIFEST_CONTINUATION` | Plain text | Additional manifest value when present in `static-manifest-bindings.json` |
 | `DEPLOYMENT_KEY` | Temporary secret | Random bootstrap key of at least 32 characters |
 | `PHOTO_PILOT` | Service | Protected gateway for photos and fixed event routes |
 | `PHOTO_PILOT_ACCESS_TOKEN` | Secret | Gateway edge bearer token, never sent to browsers |
@@ -62,7 +63,9 @@ The ignored `data/cloudflare-deploy/` output contains:
 - `module-manifest.json`: entry module, runtime module names, and asset chunk names.
 - `worker.py`, `app.py`, `vendor.zip`: the Python Worker modules.
 - `assets/`: public file chunks for the `ASSETS` KV namespace.
-- `static-manifest.json` and `static-manifest-binding.txt`: asset mappings and the compressed binding value.
+- `static-manifest.json` contains the asset mappings used when merging a release with existing assets.
+- `static-manifest-bindings.json` lists the exact plain-text bindings to upload. Remove any prior continuation when the file lists only the original binding.
+- `static-manifest-binding.txt` contains the full compressed manifest for inspection.
 
 The vendor archive contains the hosting adapters, metadata-only `eventdesk_storage` table catalog, and pure-Python dependencies. Native SQL drivers and the SQL query compiler belong in the protected Windows backend package, not the Cloudflare archive. Private image and font files are omitted from public source. On the existing deployment, preserve the authorized FC Pride font entry and its verified KV chunks when merging a new static manifest. A fresh public build can use its system font fallback.
 

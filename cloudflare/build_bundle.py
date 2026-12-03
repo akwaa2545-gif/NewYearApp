@@ -16,6 +16,7 @@ import zlib
 
 
 CHUNK_BYTES = 512 * 1024
+MANIFEST_BINDING_LIMIT = 5 * 1024
 RUNTIME_FILES = (
     '__init__.py', 'crypto_compat.py', 'handler_adapter.py', 'hosted_storage.py',
     'qr_image.py', 'sqlite_adapter.py',
@@ -127,6 +128,17 @@ def _write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=True, sort_keys=True, indent=2) + '\n', encoding='utf-8')
 
 
+def encode_static_manifest_bindings(manifest):
+    compact = json.dumps(manifest, ensure_ascii=True, separators=(',', ':')).encode('utf-8')
+    encoded = 'zlib:' + base64.b64encode(zlib.compress(compact, level=9)).decode('ascii')
+    if len(encoded) > 2 * MANIFEST_BINDING_LIMIT:
+        raise ValueError('The compressed asset manifest exceeds the two Worker text bindings.')
+    bindings = {'STATIC_MANIFEST': encoded[:MANIFEST_BINDING_LIMIT]}
+    if len(encoded) > MANIFEST_BINDING_LIMIT:
+        bindings['STATIC_MANIFEST_CONTINUATION'] = encoded[MANIFEST_BINDING_LIMIT:]
+    return bindings
+
+
 def build_bundle(project_root=None, output=None, package_roots=None):
     """Build three Worker modules and content-addressed public-asset chunks.
 
@@ -156,8 +168,9 @@ def build_bundle(project_root=None, output=None, package_roots=None):
         'static_manifest': manifest,
     }
     _write_json(destination / 'static-manifest.json', manifest)
-    compact_manifest = json.dumps(manifest, ensure_ascii=True, separators=(',', ':')).encode('utf-8')
-    encoded_manifest = 'zlib:' + base64.b64encode(zlib.compress(compact_manifest, level=9)).decode('ascii')
+    bindings = encode_static_manifest_bindings(manifest)
+    _write_json(destination / 'static-manifest-bindings.json', bindings)
+    encoded_manifest = ''.join(bindings.values())
     (destination / 'static-manifest-binding.txt').write_text(encoded_manifest, encoding='ascii')
     _write_json(destination / 'module-manifest.json', {
         'main_module': 'worker.py', 'modules': result['modules'], 'asset_chunks': chunks,

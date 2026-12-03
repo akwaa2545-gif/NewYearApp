@@ -239,7 +239,8 @@ class Default(WorkerEntrypoint):
 
     async def asset(self, request, path):
         key = 'index.html' if path == '/' else 'projector.html' if path in ('/projector', '/projector/') else path.removeprefix('/static/') if path.startswith('/static/') else None
-        manifest = parse_static_manifest(self.env.STATIC_MANIFEST)
+        continuation = getattr(self.env, 'STATIC_MANIFEST_CONTINUATION', '') or ''
+        manifest = parse_static_manifest(self.env.STATIC_MANIFEST + continuation)
         item = manifest.get(key)
         if not item:
             return response('Not found.', 404)

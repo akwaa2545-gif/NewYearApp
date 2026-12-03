@@ -100,6 +100,18 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.worker.parse_static_manifest(original), manifest)
         self.assertEqual(self.worker.parse_static_manifest(compressed), manifest)
 
+    async def test_static_asset_resolves_when_the_manifest_uses_a_continuation(self):
+        manifest = {'projector.html': {'size': 3, 'type': 'text/html', 'keys': ['projector:0']}}
+        compressed = 'zlib:' + base64.b64encode(zlib.compress(json.dumps(manifest).encode())).decode()
+        instance = self.worker.Default()
+        assets = SimpleNamespace(get=AsyncMock())
+        instance.env = SimpleNamespace(STATIC_MANIFEST=compressed[:19],
+                                       STATIC_MANIFEST_CONTINUATION=compressed[19:], ASSETS=assets)
+        result = await instance.asset(request('/projector', method='HEAD'), '/projector')
+        self.assertEqual(result.status, 200)
+        self.assertEqual(result.headers.get('Content-Type'), 'text/html')
+        assets.get.assert_not_awaited()
+
     async def test_decoder_worker_keeps_strict_script_policy_for_get_and_head(self):
         manifest = {name: {'size': 1, 'type': 'text/javascript', 'keys': ['chunk']}
                     for name in ['app.js', 'qr-detail-worker.js']}

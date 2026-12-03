@@ -1,4 +1,5 @@
 """Verify deployment artifacts contain only runtime code and public assets."""
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -6,6 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 import zipfile
+import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cloudflare.build_bundle import CHUNK_BYTES, build_bundle
@@ -101,6 +103,23 @@ class BuildBundleTests(unittest.TestCase):
         self.assertEqual(snapshot.read_bytes(), b'keep-private-snapshot')
         self.assertEqual((self.output / 'vendor.zip').read_bytes(), vendor)
         self.assertEqual((self.output / 'static-manifest.json').read_bytes(), manifest)
+
+    def test_large_manifest_builds_free_plan_bindings_and_reconstructs_asset_map(self):
+        for number in range(130):
+            asset = self.root / 'static' / 'assets' / f'sample-{number}.png'
+            asset.write_bytes(f'public fixture {number}'.encode())
+        manifest = self.build()['static_manifest']
+        bindings = json.loads((self.output / 'static-manifest-bindings.json').read_text())
+        self.assertEqual(set(bindings), {'STATIC_MANIFEST', 'STATIC_MANIFEST_CONTINUATION'})
+        self.assertTrue(all(len(value.encode('ascii')) <= 5120 for value in bindings.values()))
+        encoded = bindings['STATIC_MANIFEST'] + bindings['STATIC_MANIFEST_CONTINUATION']
+        self.assertEqual(json.loads(zlib.decompress(base64.b64decode(encoded[5:]))), manifest)
+        self.assertEqual((self.output / 'static-manifest-binding.txt').read_text(), encoded)
+
+    def test_small_manifest_uses_only_the_original_binding(self):
+        self.build()
+        bindings = json.loads((self.output / 'static-manifest-bindings.json').read_text())
+        self.assertEqual(bindings, {'STATIC_MANIFEST': (self.output / 'static-manifest-binding.txt').read_text()})
 
     def test_projector_assets_are_required_and_have_portable_mime_types(self):
         static = self.root / 'static'
