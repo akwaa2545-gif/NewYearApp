@@ -2,7 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 const state = {csrf:null, profile:null, view:'home', workspaces:{}, drawing:false, winnerHistorySaving:false, rewardReordering:false, rewardDragId:null, selectedPrizeId:null, prizeImageUploading:false, keyBuffer:'', keyAt:0, adminChecked:null, adminDrawCount:null, adminLoading:false, adminRefreshPending:false, adminEmployeeOperation:null, adminBulkCheckinOperation:null, adminAttendanceOperation:null, adminDrawOperation:null, adminDialog:null, attendancePage:1, attendanceRequestId:0, wristbandPerson:null, wristbandRequestId:0, wristbandLoading:false, wristbandSaving:false, wristbandOperation:null};
-let appActivity = null, appPollTimer = null, appRefreshInFlight = false;
+let appActivity = null, appPollTimer = null, appPollPeriod = null, appRefreshInFlight = false;
 let projectorPollTimer = null, projectorRefreshInFlight = false;
 let staffProjectorState = null;
 let staffPrizeSelectionPending = false;
@@ -16,12 +16,24 @@ let loginDestination = 'admin';
 function appBackgroundAllowed() { return appActivity?.isActive() === true; }
 
 function pauseAppBackground() {
-  clearInterval(appPollTimer); appPollTimer = null;
+  if (appPollTimer !== null) clearInterval(appPollTimer);
+  appPollTimer = null;
   stopProjectorPolling();
 }
 
+function scheduleAppPolling() {
+  if (!appBackgroundAllowed() || !state.profile || $('appView').hidden) return;
+  const period = state.view === 'home' ? 20000 : 60000;
+  if (appPollTimer !== null) {
+    if (appPollPeriod === period) return;
+    clearInterval(appPollTimer);
+  }
+  appPollPeriod = period;
+  appPollTimer = setInterval(refreshAppBackground, period);
+}
+
 async function refreshAppBackground(resuming = false) {
-  if (!appBackgroundAllowed() || !state.profile || appRefreshInFlight) return;
+  if (!appBackgroundAllowed() || !state.profile || $('appView').hidden || appRefreshInFlight) return;
   void window.EventDeskStorage?.confirmBackup?.(true);
   if (['checkin','verify','wristband'].includes(state.view)) return;
   appRefreshInFlight = true;
@@ -45,7 +57,7 @@ function startAppBackground() {
   appActivity = window.EventDeskActivity.create();
   const resume = (refresh) => {
     if (!appBackgroundAllowed()) return;
-    if (appPollTimer === null) appPollTimer = setInterval(refreshAppBackground, 60000);
+    scheduleAppPolling();
     if (state.view === 'draw') connectProjectorState();
     if (refresh) refreshAppBackground(true);
   };
@@ -229,7 +241,7 @@ function showLogin(message='', preserveStaff=false, destination=state.view === '
     if (workspace.reviewPending || workspace.lookupPending || workspace.actionPending || employeePopupOpen(workspace)) resetWorkspace(workspace, false);
     stopCamera(workspace);
   });
-  stopProjectorPolling();
+  pauseAppBackground();
   if (!preserveStaff) { state.csrf = null; state.profile = null; }
   state.adminChecked = null; state.adminDrawCount = null;
   $('appView').hidden = true; $('loginView').hidden = false;
@@ -252,7 +264,7 @@ function showApp(profile, destination) {
   });
   document.title = `${profile.event_name || 'Company Party'} · Staff`;
   const requestedView = location.hash === '#/' ? 'home' : /^#\/(checkin|verify|draw|admin|attendance|wristband)$/.exec(location.hash)?.[1];
-  goView(destination || requestedView || (profile.role === 'admin' ? 'admin' : 'home'));
+  goView(destination || requestedView || (profile.role === 'admin' ? 'admin' : 'home'), {refreshSummary:false});
   const projectorSettings = $('projectorSettingsForm');
   projectorSettings.hidden = profile.role !== 'admin';
   if (profile.role === 'admin') loadProjectorSettings().catch(() => {
@@ -287,7 +299,7 @@ async function login(event) {
   }
 }
 
-function goView(name) {
+function goView(name, {refreshSummary = true} = {}) {
   if (!['home','checkin','verify','draw','admin','attendance','wristband'].includes(name)) name = 'home';
   if (name === 'draw' && state.profile?.role !== 'admin') {
     history.replaceState(null, '', '#/draw');
@@ -306,12 +318,13 @@ function goView(name) {
   });
   document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id === `view-${name}`));
   state.view = name;
+  scheduleAppPolling();
   document.body.dataset.view = name;
   $('adminLoginButton').hidden = name !== 'home' || state.profile?.role === 'admin';
   $('headerBackButton').hidden = name === 'home';
   history.replaceState(null, '', name === 'home' ? '#/' : `#/${name}`);
   window.scrollTo({top:0, behavior:'smooth'});
-  if (name === 'home' || name === 'draw') refreshStats().catch(() => {});
+  if (refreshSummary && (name === 'home' || name === 'draw')) refreshStats().catch(() => {});
   if (name === 'attendance') loadAttendance();
   if (name === 'admin') refreshAdmin().catch(() => {});
   if (name === 'draw') {
@@ -325,8 +338,12 @@ function goView(name) {
 
 async function refreshStats() {
   const stats = await api('/api/stats');
-  $('totalCount').textContent = Number(stats.total_employees ?? stats.total ?? 0).toLocaleString();
-  $('checkedCount').textContent = Number(stats.checked_in ?? 0).toLocaleString();
+  const checked = Number(stats.checked_in ?? 0).toLocaleString();
+  const total = Number(stats.total_employees ?? stats.total ?? 0).toLocaleString();
+  const count = $('totalCount');
+  const summary = `${checked} / ${total}`;
+  if (count.textContent !== summary) count.textContent = summary;
+  $('checkedCount').textContent = checked;
   $('eligibleCount').textContent = Number(stats.eligible ?? 0).toLocaleString();
   $('drawEligible').textContent = Number(stats.eligible ?? 0).toLocaleString();
   $('drawEligibleSummary').textContent = Number(stats.eligible ?? 0).toLocaleString();

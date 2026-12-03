@@ -17,12 +17,14 @@ function fixture(page, includeActivity = true) {
     return nodes.get(id);
   };
   const window = target();
-  const document = {...target(), hidden:false, hasFocus:() => focused, getElementById:node, body:{dataset:{}}};
+  window.scrollTo = () => {};
+  const document = {...target(), hidden:false, hasFocus:() => focused, getElementById:node,
+    querySelectorAll:() => [], body:{dataset:{}}};
   function EventSource() { this.closed = false; this.readyState = 1; this.close = () => { this.closed = true; this.readyState = 2; }; this.addEventListener = () => {}; sources.push(this); }
   window.EventSource = EventSource;
   class ClockDate extends Date { static now() { return now; } }
   const context = vm.createContext({window, document, EventSource, Date:ClockDate, console, navigator:{onLine:true},
-    location:{search:''}, URLSearchParams, matchMedia:() => ({matches:true}), localStorage:{getItem() {}},
+    location:{search:''}, history:{replaceState() {}}, URLSearchParams, matchMedia:() => ({matches:true}), localStorage:{getItem() {}},
     setTimeout:(callback, delay) => { const id = ++nextId; timers.set(id, {callback, at:now + delay}); return id; },
     clearTimeout:id => timers.delete(id),
     setInterval:(callback, delay) => { const id = ++nextId; timers.set(id, {callback, at:now + delay, repeat:delay}); return id; },
@@ -32,7 +34,10 @@ function fixture(page, includeActivity = true) {
   if (page) {
     if (page === 'projector') run(fs.readFileSync('static/projector-energy.js', 'utf8'));
     run(fs.readFileSync(`static/${page}.js`, 'utf8').replace(/\ninitialize\(\);\s*$/, '\n'));
-    if (page === 'app') run("state.profile = {role:'staff'}; state.view = 'draw'; refreshStats = async () => fetch('/stats'); loadWinnerHistory = async () => fetch('/history'); loadProjectorState = async () => fetch('/api/projector/state'); renderProjectorState = () => {}; startAppBackground(); connectProjectorState();");
+    if (page === 'app') {
+      node('appView').hidden = false;
+      run("const realRefreshStats = refreshStats; state.profile = {role:'staff'}; state.view = 'draw'; refreshStats = async () => fetch('/stats'); loadWinnerHistory = async () => fetch('/history'); loadProjectorState = async () => fetch('/api/projector/state'); renderProjectorState = () => {}; startAppBackground(); connectProjectorState();");
+    }
     else run('render = () => {}; projectorReady = true; startProjectorBackground();');
   }
   async function tick(ms) {
@@ -295,6 +300,49 @@ test('scanner views make no background requests even during continuous activity'
   f.run("state.view = 'checkin'");
   for (let minute = 0; minute < 60; minute++) { f.document.dispatch('keydown'); await f.tick(60000); }
   assert.equal(f.calls.length, 0);
+});
+
+test('home displays the confirmed check-ins out of the employee total', async () => {
+  const f = fixture('app');
+  f.run("api = async () => ({checked_in:13, total_employees:1712, eligible:10})");
+  await f.run('realRefreshStats()');
+  assert.equal(f.node('totalCount').textContent, '13 / 1,712');
+  assert.equal(f.node('checkedCount').textContent, '13');
+  assert.equal(f.node('drawEligible').textContent, '10');
+  f.run("api = async () => ({checked_in:0, total:1712})");
+  await f.run('realRefreshStats()');
+  assert.equal(f.node('totalCount').textContent, '0 / 1,712');
+});
+
+test('home updates every twenty seconds while active and stops on blur, idle, or navigation', async () => {
+  const f = fixture('app');
+  const statsCalls = () => f.calls.filter(path => path === '/stats').length;
+  f.run("goView('home')");
+  await f.settle();
+  assert.equal(statsCalls(), 1);
+  await f.tick(19999);
+  assert.equal(statsCalls(), 1);
+  await f.tick(1);
+  assert.equal(statsCalls(), 2);
+
+  f.focus(false);
+  await f.tick(40000);
+  assert.equal(statsCalls(), 2);
+  f.focus(true);
+  await f.settle();
+  assert.equal(statsCalls(), 3);
+  await f.tick(120000);
+  const idleCount = statsCalls();
+  assert.ok(idleCount > 3);
+  await f.tick(40000);
+  assert.equal(statsCalls(), idleCount);
+
+  f.document.dispatch('pointerdown');
+  await f.settle();
+  assert.equal(statsCalls(), idleCount + 1);
+  f.run("goView('checkin')");
+  await f.tick(40000);
+  assert.equal(statsCalls(), idleCount + 1);
 });
 
 test('the projector board does not refresh winner cards on a separate timer', async () => {

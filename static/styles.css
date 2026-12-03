@@ -256,10 +256,12 @@ input,select,textarea{width:100%;border:1px solid #d8dee9;border-radius:0;backgr
 .task-card:is(.checkin,.verify,.draw) strong{margin-top:44px}
 .button,.icon-button,.back-button,.scan-tabs,.scan-tabs button{border-radius:0}
 @media(max-width:640px){.task-card:is(.checkin,.verify,.draw){display:block;border-radius:0;min-height:0;padding:14px 16px}.task-card:is(.checkin,.verify,.draw) strong{margin-top:0}.task-card.admin{border-radius:0}.task-card:is(.checkin,.verify,.draw) .task-link{margin-top:7px}}
-.event-summary{min-width:0;padding:0;background:none;border:0}.event-summary strong{margin:0;color:#c9522c;font-size:clamp(48px,6vw,72px)}
+.event-summary{min-width:0;padding:0;background:none;border:0}
+.event-summary span{color:var(--ink);font-size:14px;font-weight:700}
+.event-summary strong{margin:0;color:#c9522c;font-size:clamp(30px,8.5vw,72px);line-height:1.12;white-space:nowrap}
 .event-summary{text-align:right}
 .home-hero{justify-content:center}.event-summary{text-align:center}.workspace-footer{text-align:center;margin:30px 0 0}
-@media(max-width:640px){.event-summary{display:block;padding:0}.event-summary strong{font-size:52px}}
+@media(max-width:640px){.event-summary{display:block;padding:0}}
 .task-card:is(.checkin,.verify,.draw){display:flex;align-items:center;justify-content:center;text-align:center;min-height:160px;padding:24px}
 .task-card:is(.checkin,.verify,.draw){border-left:1px solid var(--line)}
 .task-card:is(.checkin,.verify,.draw) strong{margin:0}

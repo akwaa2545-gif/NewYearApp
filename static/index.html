@@ -49,7 +49,12 @@
     <p id="storageStatus" class="storage-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     <main>
       <section id="view-home" class="view active">
-        <div class="home-hero"><div class="event-summary"><strong id="totalCount" aria-label="Employee count">—</strong></div></div>
+        <div class="home-hero">
+          <div class="event-summary" role="status">
+            <span>Checked in</span>
+            <strong id="totalCount">—</strong>
+          </div>
+        </div>
         <div class="task-grid">
           <div class="checkin-task-group" data-roles="admin staff checkin_staff"><button class="task-card checkin" type="button" data-view="checkin"><strong>Scan</strong></button><button class="attendance-link" type="button" data-view="attendance">Check-in history</button></div>
           <button class="task-card verify" type="button" data-view="verify" data-roles="verification_staff" hidden=""><strong>Check ID</strong></button>
