@@ -389,10 +389,14 @@ window.EventDeskPlinkoBoard = (() => {
     return {element:group, x:binEdge(center, BIN_LANDING), entryX:mouthCenter, mouthWidth:mouthRadius * 2};
   }
 
-  function quickDropPath(startY, pegRows, entryX, landingX, mouthWidth) {
+  function quickDropPath(startY, pegRows, entryX, landingX, mouthWidth, previousPegs = new Set()) {
     const radius = BALL_RADIUS + PEG_RADIUS;
     const gravity = 1520;
     const pegs = pegRows.flat();
+    // These preferences vary the presentation. The destination is supplied by the server.
+    const phase = Math.random() * 2 * Math.PI;
+    const sway = 56 + Math.random() * 50;
+    const preferredTime = .322 + Math.random() * .047;
     const start = {x:CENTER, y:startY, vx:0, vy:0, score:0};
 
     function arc(from, target, seconds, fall = gravity * seconds ** 2 / 2) {
@@ -418,16 +422,19 @@ window.EventDeskPlinkoBoard = (() => {
     // Keep the best route into each contact based on the preceding rebound velocity.
     let previous = [start], penultimate;
     for (const [rowIndex, row] of pegRows.entries()) {
-      const ideal = CENTER + (entryX - CENTER) * ((rowIndex + 1) / (pegRows.length + 1)) ** 1.12;
+      const progress = (rowIndex + 1) / (pegRows.length + 1);
+      const drift = sway * Math.sin(Math.PI * progress) * Math.sin(phase + progress * Math.PI);
+      const ideal = CENTER + (entryX - CENTER) * progress ** 1.12 + drift;
       const next = [];
       for (const peg of row) {
+        const repeatCost = previousPegs.has(peg.element) ? 40 : 0;
         for (const nx of [-.72, -.52, -.32, .32, .52, .72]) {
           const ny = -Math.sqrt(1 - nx * nx);
           const contact = {x:peg.x + radius * nx, y:peg.y + radius * ny, nx, ny, peg:peg.element, rowIndex};
           let best = null;
           for (const from of previous) {
             const initial = !from.peg;
-            if (Math.abs(contact.x - from.x) > (initial ? 21 : 88)) continue;
+            if (Math.abs(contact.x - from.x) > (initial ? 42 : 88)) continue;
             const impact = initial ? 0 : from.vx * from.nx + from.vy * from.ny;
             const lateral = initial ? 0 : from.vx * .83 - 1.36 * impact * from.nx;
             const upward = initial ? 0 : from.vy * .75 - 1.36 * impact * from.ny;
@@ -437,7 +444,7 @@ window.EventDeskPlinkoBoard = (() => {
               if (segment.vx * nx + segment.vy * ny >= 0) continue;
               if (!initial && segment.vx * from.nx + segment.launchY * from.ny <= 0) continue;
               segment.score = from.score + ((segment.vx - lateral) ** 2 + (segment.launchY - upward) ** 2) / 1400 +
-                ((contact.x - ideal) / 24) ** 2 + (initial ? 0 : ((seconds - .347) / .04) ** 2);
+                ((contact.x - ideal) / 24) ** 2 + repeatCost + (initial ? 0 : ((seconds - preferredTime) / .04) ** 2);
               if ((!best || segment.score < best.score) && clear(segment)) best = segment;
             }
           }
@@ -556,6 +563,7 @@ window.EventDeskPlinkoBoard = (() => {
     let frame = 0;
     let settle = null;
     let highlightedPeg = null;
+    const previousPegs = new Set();
 
     function moveBall(x, y, rotation = 0) {
       ball.setAttribute('cx', x);
@@ -617,9 +625,12 @@ window.EventDeskPlinkoBoard = (() => {
       }
 
       const path = [{x:CENTER, y:startY, duration:0}];
-      const gravityPath = quick ? quickDropPath(startY, pegRows, entryX, x, mouthWidth) : null;
-      if (gravityPath) path.push(...gravityPath);
-      else {
+      const gravityPath = quick ? quickDropPath(startY, pegRows, entryX, x, mouthWidth, previousPegs) : null;
+      if (gravityPath) {
+        path.push(...gravityPath);
+        previousPegs.clear();
+        for (const segment of gravityPath) if (segment.peg) previousPegs.add(segment.peg);
+      } else {
         for (const [index, row] of pegRows.entries()) {
           const from = path.at(-1);
           const progress = (index + 1) / pegRows.length;
