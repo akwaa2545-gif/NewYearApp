@@ -7,7 +7,7 @@ window.EventDeskWeightedWheel = (() => {
     return [Math.sin(radians) * radius, -Math.cos(radians) * radius];
   }
 
-  // Segment sizes are presentation only. The server chooses using employee counts.
+  // Each displayed digit gets an equal sector. The server supplies the result.
   function sectors(slots) {
     return slots.map((slot, index) => {
       const start = 360 * index / slots.length;

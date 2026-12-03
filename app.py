@@ -1505,17 +1505,18 @@ def _plinko_candidates(db):
     return candidates
 
 
-def _md_plinko_slots(db):
-    rows = db.execute('SELECT e.employee_id FROM employees e WHERE ' + CHECKED_IN_EMPLOYEE)
-    digits = {digit for row in rows for digit in row['employee_id'] if digit in '0123456789'}
-    return [{'digit': digit} for digit in sorted(digits)]
+def _position_slots(candidates, position):
+    digits = sorted({code[position] for code in candidates})
+    return [{'digit': digit} for digit in digits]
 
 
 def _plinko_snapshot(row):
     snapshot = json.loads(row['candidates_json'])
-    # Lucky Wheel and MD draws started by earlier versions use a flat ID-to-row map.
+    # Resume older draws with the board and selection rules they started with.
     if 'candidates' not in snapshot:
         return {'candidates': snapshot}
+    if snapshot['version'] == 2:
+        snapshot['slots_by_position'] = [snapshot['slots']] * EMPLOYEE_ID_WIDTH
     return snapshot
 
 
@@ -1527,7 +1528,10 @@ def _plinko_result(db, row):
     remaining = [code for code in candidates if code.startswith(prefix)]
     slots = []
     if row['status'] == 'active':
-        slots = snapshot['slots'] if 'selected_code' in snapshot else plinko_slots(remaining, len(rounds))
+        if 'selected_code' in snapshot:
+            slots = snapshot['slots_by_position'][len(rounds)]
+        else:
+            slots = plinko_slots(remaining, len(rounds))
     winner = None
     if row['status'] == 'completed':
         entry = db.execute('''SELECT w.id AS winner_id,w.round_id,w.prize_id,w.prize_name AS prize,
@@ -1580,9 +1584,7 @@ def get_plinko_state(game='plinko'):
         else:
             message = None
         preview = _plinko_envelope(prize_id, draw, count, can_start=message is None, start_message=message)
-        preview['slots'] = []
-        if message is None:
-            preview['slots'] = _md_plinko_slots(db) if game == 'plinko' else plinko_slots(candidates, 0)
+        preview['slots'] = _position_slots(candidates, 0) if message is None else []
         return preview
 
 
@@ -1621,12 +1623,10 @@ def _create_plinko_draw(db, prize_id, actor, game='plinko'):
                           'unsupported_employee_id')
     draw_id, stamp = prefix + secrets.token_hex(15), now()
     _retire_unassigned_plinko(db, actor, plinko_prize_id(db))
-    snapshot = candidates
-    if game == 'plinko':
-        # Commit the private winning ID together with the draw, before any reveal.
-        selected_code = tuple(candidates)[secrets.randbelow(len(candidates))]
-        snapshot = {'version': 2, 'candidates': candidates, 'selected_code': selected_code,
-                    'slots': _md_plinko_slots(db)}
+    # Both games reveal the same kind of private, uniformly sampled employee ticket.
+    selected_code = tuple(candidates)[secrets.randbelow(len(candidates))]
+    snapshot = {'version': 3, 'candidates': candidates, 'selected_code': selected_code,
+                'slots_by_position': [_position_slots(candidates, i) for i in range(EMPLOYEE_ID_WIDTH)]}
     db.execute('''INSERT INTO plinko_draws(id,prize_id,started_at,status,candidates_json)
                   VALUES (?,?,?,'active',?)''', (draw_id, prize_id, stamp, json.dumps(snapshot)))
     audit(db, actor, game + '.started', 'plinko_draw', draw_id,
@@ -1688,7 +1688,7 @@ def _advance_plinko_draw(db, row, draw, actor, game):
             slots = plinko_slots(remaining, index)
             digit = choose_plinko_digit(slots)
         else:
-            slots = snapshot['slots']
+            slots = draw['slots']
             digit = selected_code[index]
         remaining = [code for code in remaining if code[index] == digit]
         rounds.append({'index': index, 'slots': slots, 'selected_digit': digit,

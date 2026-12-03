@@ -163,7 +163,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, quick
     progress.hidden = (!active && !quickReady) || !showId;
     element('plinkoIdLabel').hidden = progress.hidden;
     if (!presentingRound) renderDigits(active ? draw.prefix : '', length, active);
-    if (quick && !wheel && active && !working && draw.prefix && resultDigit.textContent !== draw.prefix.at(-1)) {
+    if (quick && active && !working && draw.prefix && resultDigit.textContent !== draw.prefix.at(-1)) {
       setScoreboardDigit(resultDigit, draw.prefix.at(-1));
     }
     if (active || quickReady) {

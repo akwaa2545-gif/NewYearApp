@@ -91,32 +91,33 @@ class PlinkoDrawTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.update_settings({'arcade_game_assignments': invalid}, 'admin')
 
-    def test_iphone_wheel_weights_checked_in_candidates_and_replays_award_once(self):
+    def test_wheel_reveals_saved_id_using_each_positions_full_eligible_pool(self):
         iphone = app.save_prize({'name': 'iPhone 18 Pro Max'}, 'test')['id']
-        self.employees('0012345', '0112345', '2012345', '9012345')
-        self.check_in('0012345', '0112345', '2012345')
+        eligible = ('0012345', '0112345', '2772346')
+        self.employees(*eligible, '9899999')
+        self.check_in(*eligible)
         game = 'lucky_wheel'
-        draw = app.start_plinko_draw(iphone, 'test', game)['draw']
-        self.assertEqual(draw['slots'], [
-            {'digit': '0', 'count': 2, 'probability': 2 / 3},
-            {'digit': '2', 'count': 1, 'probability': 1 / 3},
-        ])
-        self.assertTrue(app.get_projector_state()['wheel_active'])
-        self.assertFalse(app.get_projector_state()['plinko_active'])
-        self.assertEqual(app.draw_configured_prize(self.watch, 'test')[1], 'draw_in_progress')
-        self.check_in('9012345')
-        with patch.object(app.secrets, 'randbelow', side_effect=[1, 0]) as secure:
-            second = app.drop_plinko_digit(draw['id'], 0, 'test', game)['draw']
-            self.assertEqual(second['prefix'], '0')
-            self.assertEqual([slot['digit'] for slot in second['slots']], ['0', '1'])
-            self.assertEqual(app.get_plinko_state(game)['draw'], second)
-            self.assertIsNone(app.get_plinko_state()['draw'])
-            completed = app.drop_plinko_digit(draw['id'], 1, 'test', game)['draw']
-            self.assertEqual(app.drop_plinko_digit(draw['id'], 1, 'test', game)['draw'], completed)
-        self.assertEqual([call.args[0] for call in secure.call_args_list], [3, 2])
-        self.assertEqual(completed['winner']['employee_id'], '0012345')
-        self.assertEqual(len(completed['rounds']), 7)
-        self.assertEqual(app.get_plinko_state(game)['draw'], completed)
+        with patch.object(app.secrets, 'randbelow', return_value=0) as secure:
+            draw = app.start_plinko_draw(iphone, 'test', game)['draw']
+            secure.assert_called_once_with(len(eligible))
+            self.assertTrue(app.get_projector_state()['wheel_active'])
+            self.assertFalse(app.get_projector_state()['plinko_active'])
+            self.assertEqual(app.draw_configured_prize(self.watch, 'test')[1], 'draw_in_progress')
+            self.check_in('9899999')
+            # The second-position 7 remains visible even after the first digit reveals 0.
+            for index, options in enumerate(('02', '017', '17', '2', '3', '4', '56')):
+                self.assertEqual([slot['digit'] for slot in draw['slots']], list(options))
+                self.assertIsNone(draw['winner'])
+                self.assertEqual(app.start_plinko_draw(iphone, 'test', game)['draw'], draw)
+                self.assertEqual(app.get_plinko_state(game)['draw'], draw)
+                self.assertIsNone(app.get_plinko_state()['draw'])
+                draw = app.drop_plinko_digit(draw['id'], index, 'test', game)['draw']
+                self.assertEqual(draw['prefix'], eligible[0][:index + 1])
+                self.assertEqual(app.drop_plinko_digit(draw['id'], index, 'test', game)['draw'], draw)
+            secure.assert_called_once_with(len(eligible))
+        self.assertEqual(draw['winner']['employee_id'], eligible[0])
+        self.assertEqual(len(draw['rounds']), 7)
+        self.assertEqual(app.get_plinko_state(game)['draw'], draw)
         with app.db_connection() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 1)
 
@@ -146,10 +147,10 @@ class PlinkoDrawTests(unittest.TestCase):
         with app.db_connection() as db, self.assertRaises(sqlite3.IntegrityError):
             db.execute("INSERT INTO employees(employee_id,name,qr_token) VALUES ('0104050','Duplicate','duplicate-token')")
         self.check_in(*eligible)
-        slots = [{'digit': digit} for digit in sorted(set(''.join(eligible)))]
+        options = [[{'digit': digit} for digit in sorted(set(column))] for column in zip(*eligible)]
         preview = app.get_plinko_state()
         self.assertIsNone(preview['draw'])
-        self.assertEqual(preview['slots'], slots)
+        self.assertEqual(preview['slots'], options[0])
         with patch.object(app.secrets, 'randbelow', return_value=1) as secure:
             with ThreadPoolExecutor(max_workers=3) as executor:
                 starts = list(executor.map(lambda _: self.start(), range(3)))
@@ -163,6 +164,7 @@ class PlinkoDrawTests(unittest.TestCase):
             row = db.execute('SELECT candidates_json FROM plinko_draws WHERE id=?', (draw['id'],)).fetchone()
             snapshot = json.loads(row['candidates_json'])
             self.assertEqual(set(snapshot['candidates']), set(eligible))
+            self.assertEqual(snapshot['slots_by_position'], options)
             expected = snapshot['selected_code']
             self.assertEqual(expected, eligible[1])
             self.assertEqual(db.execute('SELECT COUNT(*) FROM lucky_draw_winners').fetchone()[0], 0)
@@ -172,7 +174,7 @@ class PlinkoDrawTests(unittest.TestCase):
             for index in range(7):
                 self.assertIsNone(draw['winner'])
                 self.assertEqual(draw['round'], index)
-                self.assertEqual(draw['slots'], slots)
+                self.assertEqual(draw['slots'], options[index])
                 result = self.drop(draw)
                 self.assertEqual(result['prefix'], expected[:index + 1])
                 self.assertEqual(self.drop(draw), result)
@@ -220,27 +222,55 @@ class PlinkoDrawTests(unittest.TestCase):
                 secure.assert_called_once_with(len(eligible))
         self.assertCountEqual(outcomes, eligible)
 
-    def test_legacy_active_prefix_draw_resumes_with_its_original_weighted_rules(self):
+    def check_legacy_prefix_draw(self, prize_id, game):
         self.employees('0123456', '0987654', '2123456')
         self.check_in('0123456', '0987654', '2123456')
-        draw = self.start()
+        draw = app.start_plinko_draw(prize_id, 'test', game)['draw']
         with app.db_connection() as db:
             candidates = dict(db.execute('SELECT employee_id,id FROM employees ORDER BY id'))
             first = {'index': 0, 'slots': app.plinko_slots(candidates, 0), 'selected_digit': '0',
                      'forced': False, 'remaining_count': 2, 'drawn_at': draw['started_at']}
             db.execute('UPDATE plinko_draws SET candidates_json=?, rounds_json=? WHERE id=?',
                        (json.dumps(candidates), json.dumps([first]), draw['id']))
-        recovered = app.get_plinko_state()['draw']
+        recovered = app.get_plinko_state(game)['draw']
         self.assertEqual(recovered['prefix'], '0')
         self.assertEqual([slot['digit'] for slot in recovered['slots']], ['1', '9'])
         with patch.object(app.secrets, 'randbelow', return_value=1) as secure:
-            completed = self.drop(recovered)
+            completed = app.drop_plinko_digit(draw['id'], 1, 'test', game)['draw']
             secure.assert_called_once_with(2)
         self.assertEqual(completed['winner']['employee_id'], '0987654')
 
+    def test_legacy_active_plinko_prefix_draw_resumes_with_original_weighted_rules(self):
+        self.check_legacy_prefix_draw(self.gift, 'plinko')
+
+    def test_legacy_active_wheel_prefix_draw_resumes_with_original_weighted_rules(self):
+        iphone = app.save_prize({'name': 'iPhone 18 Pro Max'}, 'test')['id']
+        self.check_legacy_prefix_draw(iphone, 'lucky_wheel')
+
+    def test_legacy_md_winner_first_snapshot_preserves_board_and_saved_winner(self):
+        target = '0102030'
+        self.employees(target, '3210000')
+        self.check_in(target, '3210000')
+        draw = self.start()
+        slots = [{'digit': d} for d in '0123']
+        with app.db_connection() as db:
+            candidates = dict(db.execute('SELECT employee_id,id FROM employees ORDER BY id'))
+            legacy = {'version': 2, 'candidates': candidates, 'selected_code': target, 'slots': slots}
+            first = {'index': 0, 'slots': slots, 'selected_digit': '0', 'forced': False,
+                     'remaining_count': 1, 'drawn_at': draw['started_at']}
+            db.execute('UPDATE plinko_draws SET candidates_json=?, rounds_json=? WHERE id=?',
+                       (json.dumps(legacy), json.dumps([first]), draw['id']))
+        with patch.object(app.secrets, 'randbelow', side_effect=AssertionError('Already selected')):
+            draw = app.get_plinko_state()['draw']
+            for index in range(1, 7):
+                self.assertEqual(draw['slots'], slots)
+                self.assertEqual(draw['prefix'], target[:index])
+                draw = self.drop(draw)
+        self.assertEqual(draw['winner']['employee_id'], target)
+
     def test_existing_exclusions_and_overlap(self):
-        self.employees('0010008', '0100000', '1000000')
-        self.check_in('0010008')
+        self.employees('8010008', '0100000', '1000000')
+        self.check_in('8010008')
         awarded = app.draw_configured_prize(self.watch - 1, 'test')[0]
         self.assertTrue(awarded)
         with app.db_connection() as db:
@@ -250,7 +280,7 @@ class PlinkoDrawTests(unittest.TestCase):
             db.execute("UPDATE employees SET checked_in_at=NULL WHERE employee_id='0100000'")
         started = self.start()
         self.assertEqual(started['eligible_count'], 2)
-        self.assertEqual([slot['digit'] for slot in started['slots']], ['0', '1', '8'])
+        self.assertEqual([slot['digit'] for slot in started['slots']], ['0', '1'])
         with app.db_connection() as db:
             saved = json.loads(db.execute('SELECT candidates_json FROM plinko_draws').fetchone()[0])
             self.assertEqual(set(saved['candidates']), {'0100000', '1000000'})
