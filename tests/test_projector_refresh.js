@@ -319,9 +319,11 @@ test('Quick Plinko plays four locked rounds with two, two, two, and one sequenti
   assert.equal(f.node('plinkoResultDigit').textContent, '7');
   assert.equal(game.draw().prefix, '07');
   assert.equal(f.node('plinkoDrop').disabled, false);
+  f.node('plinkoResultDigit').textContent = '';
   game = create();
   await game.sync();
   assert.equal(game.draw().prefix, '07');
+  assert.equal(f.node('plinkoResultDigit').textContent, '7');
   await f.node('plinkoDrop').listeners.click();
   assert.equal(game.draw().prefix, '0789');
   assert.equal(game.draw().winner, null);

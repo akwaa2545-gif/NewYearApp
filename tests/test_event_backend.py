@@ -82,7 +82,6 @@ class EventBackendTests(unittest.TestCase):
         with self.store.transaction() as tx:
             self.assertEqual(tx.db.execute('SELECT COUNT(*) FROM staff_sessions').fetchone()[0], 1)
 
-    @patch.object(app, 'ENABLED_ARCADE_GAMES', {'plinko'})
     def test_plinko_mutations_share_event_receipts_and_replication(self):
         with self.store.transaction() as tx, self.engine._bind(tx):
             gift = app.save_prize({'name': 'Special Gift from MD'}, 'test')['id']
@@ -97,11 +96,14 @@ class EventBackendTests(unittest.TestCase):
         self.assertEqual(start['status'], 200)
         draw = json.loads(base64.b64decode(start['body_base64']))['draw']
         self.assertIn('plinko_draws', {change['table'] for batch in start['changes'] for change in batch['changes']})
-        command = self.command('/api/plinko/drop', data={'draw_id': draw['id'], 'round': draw['round']},
-                               headers=headers, after_revision=start['revision'])
-        result = self.engine.handle(command)
-        self.assertEqual(result['status'], 200)
-        completed = json.loads(base64.b64decode(result['body_base64']))['draw']
+        result = start
+        for index in range(7):
+            command = self.command('/api/plinko/drop', data={'draw_id': draw['id'], 'round': index},
+                                   headers=headers, after_revision=result['revision'])
+            result = self.engine.handle(command)
+            self.assertEqual(result['status'], 200)
+            completed = json.loads(base64.b64decode(result['body_base64']))['draw']
+            self.assertEqual(completed['prefix'], '0000123'[:index + 1])
         self.assertEqual(completed['winner']['employee_id'], '0000123')
         replay = self.engine.handle({**command, 'after_revision': result['revision']})
         self.assertTrue(replay['receipt_found'])
