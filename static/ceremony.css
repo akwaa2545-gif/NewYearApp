@@ -543,16 +543,23 @@
   height: auto;
   z-index: 12;
   pointer-events: none;
-  filter: drop-shadow(0 0 .28cqh #ff5148) drop-shadow(0 0 .82cqh #ff1834bf);
-  animation: draw-ready-pulse 1.7s ease-in-out infinite alternate;
+  filter: drop-shadow(0 .18cqh .14cqh #340618ab)
+          drop-shadow(0 0 .23cqh #ff362fd6)
+          drop-shadow(0 .2cqh .56cqh #ff273b80);
+}
+.draw-arrow-lamps > g {
+  opacity: .25;
+  /* One 150ms step per bank keeps the chase continuous around all 17 banks. */
+  animation: draw-arrow-chase 2550ms ease-in-out infinite;
+  animation-delay: calc(var(--step) * 150ms - 320ms);
 }
 .is-standard-draw:has(#drawStage[data-energy="ready"]:not([hidden], .is-revealed) #energyControls:not([hidden]) #confirmProjectorDraw:enabled:not([hidden])) #drawReadyArrow,
 .is-digit-game-playing:not(.is-saikoro-view):has(.is-plinko-playing:not([hidden]) #plinkoDrop:enabled:not([hidden])) #drawReadyArrow,
 .is-saikoro-view.is-digit-game-playing:has(.is-plinko-playing:not([hidden]) #luckySpinLever:enabled:not([hidden], .is-pulling, .is-dragging)) #drawReadyArrow { display: block; }
-@keyframes draw-ready-pulse {
-  from { opacity: .24; }
-  to { opacity: .95; }
+@keyframes draw-arrow-chase {
+  0%, 36%, 100% { opacity: .25; }
+  11%, 18% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #drawReadyArrow { animation: none; opacity: .8; }
+  .draw-arrow-lamps > g { animation: none; opacity: .88; }
 }

@@ -645,7 +645,7 @@ test('projector shows the published prizes until staff selects one, then returns
   assert.deepEqual(cards.map(card => card.children.find(child => child.className === 'poster-prize-rank')?.textContent),
     [undefined, '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']);
   assert.equal(cards[0].children.find(child => child.classList.contains('poster-prize-rank--award'))
-    ?.getAttribute('aria-label'), 'Best Prize');
+    ?.getAttribute('aria-label'), 'Secret Prize');
   f.render(f.state({sequence:2, phase:'ready_for_next', prizes}));
   assert.equal(f.node('drawStage').hidden, true);
   assert.equal(f.node('prizeBoard').hidden, false);
@@ -940,7 +940,7 @@ test('the draw nameplate carries the matching separate showcase rank badge', () 
   f.node('showRewards').listeners.click();
   cards[0].listeners.click();
   const medal = f.node('prizeTrack').children[0].children.find(child => child.classList.contains('poster-prize-rank--award'));
-  assert.equal(medal?.getAttribute('aria-label'), 'Best Prize');
+  assert.equal(medal?.getAttribute('aria-label'), 'Secret Prize');
   assert.equal(f.node('projectorPrize').textContent, 'Special Gift from MD');
 });
 

@@ -572,12 +572,63 @@
 
     <svg id="drawReadyArrow" viewBox="0 0 165 68" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="drawArrowLight" gradientUnits="userSpaceOnUse" x1="5" y1="11" x2="160" y2="61">
-          <stop stop-color="#ffafa1"/><stop offset=".18" stop-color="#ff453e"/>
-          <stop offset=".59" stop-color="#ff172f" stop-opacity=".88"/><stop offset="1" stop-color="#ff123a" stop-opacity="0"/>
+        <linearGradient id="drawArrowEnamel" x2=".12" y2="1">
+          <stop stop-color="#ff7061"/><stop offset=".22" stop-color="#f73528"/>
+          <stop offset=".55" stop-color="#db171c"/><stop offset=".83" stop-color="#bd0816"/>
+          <stop offset="1" stop-color="#eb2825"/>
         </linearGradient>
+        <linearGradient id="drawArrowRim" x2=".08" y2="1">
+          <stop stop-color="#ffb791"/><stop offset=".35" stop-color="#ff5440"/>
+          <stop offset=".77" stop-color="#ff8170"/><stop offset="1" stop-color="#ff3431"/>
+        </linearGradient>
+        <radialGradient id="drawArrowLens" cx=".43" cy=".37" r=".65">
+          <stop stop-color="#fffefa"/><stop offset=".59" stop-color="#fffbe9"/>
+          <stop offset=".81" stop-color="#ffe2af"/><stop offset="1" stop-color="#ff755a"/>
+        </radialGradient>
+        <radialGradient id="drawArrowBulbGlow">
+          <stop offset=".48" stop-color="#ff4a3b" stop-opacity=".96"/>
+          <stop offset=".76" stop-color="#ff2437" stop-opacity=".58"/><stop offset="1" stop-color="#ff1532" stop-opacity="0"/>
+        </radialGradient>
+        <path id="drawArrowSign" d="M2 -2.4 44.5 -22.4 Q49.5 -24.6 48.5 -18.6 L47.1 -11.2
+          Q46.7 -9.4 49 -9.4 L152 -10.7 A9.5 9.5 0 0 1 152 8.3 L49 9.4
+          Q46.7 9.4 47.1 11.4 L48.5 19.1 Q49.5 25 44.5 22.7 L2 2.4 Q-2.3 0 2 -2.4 Z"/>
+        <g id="drawArrowBulb">
+          <circle r="4.3" fill="url(#drawArrowBulbGlow)"/>
+          <circle r="2.65" fill="url(#drawArrowLens)" stroke="#ff6554" stroke-width=".55"/>
+        </g>
+        <g id="drawArrowBulbPair">
+          <use href="#drawArrowBulb" y="-5.4"/><use href="#drawArrowBulb" y="4.5"/>
+        </g>
       </defs>
-      <path fill="url(#drawArrowLight)" d="M5 12 Q3 10 6 10 L60 5 Q64 5 61 8 L44 17 Q42 18 45 19 L162 59 L160 64 L39 29 Q36 28 37 31 L44 48 Q45 52 42 49 Z"/>
+      <g transform="translate(5 10) rotate(18)" stroke-linejoin="round">
+        <use href="#drawArrowSign" transform="translate(.8 2)" fill="#870b1b" stroke="#76101b" stroke-width="2.2"/>
+        <use href="#drawArrowSign" fill="url(#drawArrowEnamel)" stroke="#ff2d32" stroke-width="3"/>
+        <use href="#drawArrowSign" fill="none" stroke="url(#drawArrowRim)" stroke-width="1.15"/>
+        <path d="M5 -1.4 44.8 -20.5 M51 -8 150.5 -9" fill="none" stroke="#ffd3ae" stroke-opacity=".53" stroke-width=".75" stroke-linecap="round"/>
+        <!-- Only the lamps chase. The enamel face and raised rim stay illuminated. -->
+        <g class="draw-arrow-lamps">
+          <g style="--step:0"><use href="#drawArrowBulb" x="157.8" y="-1.2"/></g>
+          <g style="--step:1"><use href="#drawArrowBulbPair" x="151"/></g>
+          <g style="--step:2"><use href="#drawArrowBulbPair" x="141"/></g>
+          <g style="--step:3"><use href="#drawArrowBulbPair" x="131"/></g>
+          <g style="--step:4"><use href="#drawArrowBulbPair" x="121"/></g>
+          <g style="--step:5"><use href="#drawArrowBulbPair" x="111"/></g>
+          <g style="--step:6"><use href="#drawArrowBulbPair" x="101"/></g>
+          <g style="--step:7"><use href="#drawArrowBulbPair" x="91"/></g>
+          <g style="--step:8"><use href="#drawArrowBulbPair" x="81"/></g>
+          <g style="--step:9"><use href="#drawArrowBulbPair" x="71"/></g>
+          <g style="--step:10"><use href="#drawArrowBulbPair" x="61"/></g>
+          <g style="--step:11"><use href="#drawArrowBulbPair" x="51"/></g>
+          <g style="--step:12">
+            <use href="#drawArrowBulb" x="43.2" y="-16.8"/><use href="#drawArrowBulb" x="42.8" y="-8.6"/>
+            <use href="#drawArrowBulb" x="42.8" y="8.6"/><use href="#drawArrowBulb" x="43.2" y="17"/>
+          </g>
+          <g style="--step:13"><use href="#drawArrowBulb" x="34" y="-13.4"/><use href="#drawArrowBulb" x="34" y="13.6"/></g>
+          <g style="--step:14"><use href="#drawArrowBulb" x="25.4" y="-9.4"/><use href="#drawArrowBulb" x="25.4" y="9.6"/></g>
+          <g style="--step:15"><use href="#drawArrowBulb" x="17" y="-5.3"/><use href="#drawArrowBulb" x="17" y="5.5"/></g>
+          <g style="--step:16"><use href="#drawArrowBulb" x="8.5"/></g>
+        </g>
+      </g>
     </svg>
     <div id="celebration" class="celebration" aria-hidden="true"></div>
     <button id="soundToggle" class="projector-sound-toggle" type="button" hidden>Enable sound</button>

@@ -216,7 +216,7 @@ function makePrizeBadge(rank, overview = false) {
   if (rank === undefined) {
     badge.classList.add('poster-prize-rank--award');
     badge.setAttribute('role', 'img');
-    badge.setAttribute('aria-label', 'Best Prize');
+    badge.setAttribute('aria-label', 'Secret Prize');
     return badge;
   }
   const suffix = rank % 100 >= 11 && rank % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][rank % 10] || 'th';
