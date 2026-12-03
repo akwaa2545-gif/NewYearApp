@@ -28,23 +28,28 @@
 }
 .saikoro-dice > svg { display: block; overflow: visible; }
 
-/* The handle pivots around the fixed bearing. Its button stays under the pointer. */
+/* The side casting is bolted to the cabinet. Only the shaft and grip follow the pull. */
+@property --spin-lever-travel {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 .is-saikoro-view .plinko-machine #plinkoDrop,
 .is-saikoro-view #drawReadyArrow { display: none !important; }
 .saikoro-cabinet #luckySpinLever {
   --lever-pull: 0;
   position: absolute;
-  top: 88.8%;
-  left: 23%;
-  width: 60%;
-  aspect-ratio: 440 / 180;
+  left: 70.5%;
+  bottom: 1.1%;
+  width: 22.5%;
+  aspect-ratio: 200 / 315;
   display: block;
   border: 0;
   padding: 0;
   margin: 0;
   box-shadow: none;
   border-radius: 0;
-  background: transparent url("/static/assets/lucky-spin-lever.svg") left center / 200% 100% no-repeat;
+  background: transparent url("/static/assets/lucky-spin-lever.svg") left center / 400% 100% no-repeat;
   transform: none;
   opacity: 1;
   touch-action: none;
@@ -54,67 +59,72 @@
 }
 .saikoro-cabinet #luckySpinLever:disabled { cursor: default; opacity: 1; }
 .saikoro-cabinet #luckySpinLever:enabled:active { cursor: grabbing; }
-.spin-lever-arm, .spin-lever-label { position: absolute; pointer-events: none; }
-.spin-lever-arm {
+.spin-lever-arm, .spin-lever-arm::before, .spin-lever-arm::after, #luckySpinLever::after {
+  position: absolute;
   inset: 0;
-  background: url("/static/assets/lucky-spin-lever.svg") right center / 200% 100% no-repeat;
-  transform-origin: 63.4091% 68.8889%;
-  transform: rotate(calc(var(--lever-pull) * 77deg));
-  filter: drop-shadow(0 .18cqh .19cqh #150e1c9c);
+  pointer-events: none;
+}
+.spin-lever-arm {
+  --spin-lever-travel: var(--lever-pull);
+  filter: drop-shadow(.18cqh .27cqh .18cqh #21132b72);
+}
+.spin-lever-arm::before, .spin-lever-arm::after, #luckySpinLever::after {
+  content: "";
+  background-image: url("/static/assets/lucky-spin-lever.svg");
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+}
+/* Parallel projection of the pull at the bearing. The grip travels with its rod tip. */
+.spin-lever-arm::before {
+  background-position: 33.333333% center;
+  transform-origin: 49% 71.746%;
+  transform: matrix(1, 0, calc(.015 * var(--spin-lever-travel)), calc(1 - .70 * var(--spin-lever-travel)), 0, 0);
+}
+.spin-lever-arm::after {
+  background-position: 66.666667% center;
+  transform-origin: 68% 15.556%;
+  transform: translate(calc(-1.3275% * var(--spin-lever-travel)), calc(39.3333% * var(--spin-lever-travel)))
+    scale(calc(1 + .045 * var(--spin-lever-travel)));
 }
 #luckySpinLever:enabled:not(.is-dragging,.is-pulling) .spin-lever-arm {
-  transition: transform 220ms cubic-bezier(.22,.74,.34,1.12);
+  transition: --spin-lever-travel 220ms cubic-bezier(.22,.74,.34,1.12);
 }
-#luckySpinLever.is-pulling .spin-lever-arm {
-  animation: spin-lever-stroke 560ms both;
-}
+#luckySpinLever.is-pulling .spin-lever-arm { animation: spin-lever-stroke 560ms both; }
 @keyframes spin-lever-stroke {
-  0% { transform: rotate(calc(var(--lever-start, 0) * 77deg)); animation-timing-function: cubic-bezier(.38,.12,.69,1); }
-  38%, 48% { transform: rotate(77deg); animation-timing-function: cubic-bezier(.25,.67,.25,1); }
-  82% { transform: rotate(-4deg); animation-timing-function: ease-in-out; }
-  100% { transform: rotate(0); }
+  0% { --spin-lever-travel: var(--lever-start, 0); animation-timing-function: cubic-bezier(.38,.12,.69,1); }
+  38%, 48% { --spin-lever-travel: 1; animation-timing-function: cubic-bezier(.25,.67,.25,1); }
+  82% { --spin-lever-travel: -.045; animation-timing-function: ease-in-out; }
+  100% { --spin-lever-travel: 0; }
 }
 .spin-lever-label {
-  left: 10.6%;
-  top: 60.6%;
-  width: 43.5%;
-  height: 18.7%;
-  display: grid;
-  place-items: center;
-  color: #ffe6a4;
-  font: 800 clamp(12px, min(2.2cqh, 1.45cqw), 31px)/1 Cinzel, Georgia, serif;
-  letter-spacing: .035em;
-  white-space: nowrap;
-  transform: rotate(-.7deg) skewX(-7deg);
-  text-shadow: 0 1px 0 #110d11, 0 0 .35cqh #ffc4646b;
+  /* The engraved plate supplies the visible lettering; retain the native button name. */
+  position: absolute;
+  inset: 76% 17% 7% 18%;
+  overflow: hidden;
+  color: transparent;
+  font-size: 1px;
+  pointer-events: none;
 }
 #luckySpinLever:focus-visible .spin-lever-label {
   outline: .18cqh solid #96edff;
   outline-offset: .16cqh;
 }
 .saikoro-cabinet #luckySpinLever:focus-visible { outline: 0; }
+#luckySpinLever::after { content: none; }
 #luckySpinLever:enabled:not(.is-pulling,.is-dragging)::after {
   content: '';
-  pointer-events: none;
-  position: absolute;
-  left: 80.5%;
-  top: 15.5%;
-  width: 8.8%;
-  height: 40%;
-  background: linear-gradient(to bottom, transparent, #ff6b738c 40%, #fff0be 78%, #ff8f6d 98%);
-  clip-path: polygon(37% 0,63% 0,63% 61%,99% 47%,50% 100%,1% 47%,37% 61%);
+  background-position: right center;
   animation: spin-lever-cue 1.45s ease-in-out infinite alternate;
 }
 @keyframes spin-lever-cue {
-  from { opacity: .34; transform: translateY(-3%); }
-  to { opacity: 1; transform: translateY(3%); }
+  from { opacity: .36; }
+  to { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   #luckySpinLever:enabled:not(.is-pulling,.is-dragging)::after { animation: none; opacity: .82; }
   #luckySpinLever:enabled:not(.is-dragging,.is-pulling) .spin-lever-arm { transition: none; }
-  #luckySpinLever.is-pulling .spin-lever-arm { animation: none; transform: rotate(0); }
+  #luckySpinLever.is-pulling .spin-lever-arm { animation: none; }
 }
-
 
 .is-saikoro-view #plinkoResultDigit {
   display: flex;

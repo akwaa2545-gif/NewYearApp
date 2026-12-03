@@ -5,7 +5,9 @@ window.EventDeskLuckySpinBoard = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const STEP = Math.PI / 5;
   const RADIUS = 98;
-  const locations = [[], [300], [201,399], [126,300,474]];
+  const EYE = 2.8; // Camera distance in drum radii.
+  const FOCAL = Math.sqrt(EYE * EYE - 1);
+  const locations = [[], [300], [201,399], [152,300,448]];
   let serial = 0;
 
   function element(tag, attributes, parent) {
@@ -31,11 +33,18 @@ window.EventDeskLuckySpinBoard = (() => {
       [.35,'#9c5a16'],[.48,'#ffe2a0'],[.505,'#fff9d9'],[.55,'#b97c24'],[.80,'#8d4d12'],[.93,'#f8c559'],[1,'#673609']]);
     gradient('porcelain',[[0,'#75603c'],[.08,'#ba9f72'],[.22,'#f2dfb6'],[.36,'#fff4db'],[.48,'#fffbea'],
       [.57,'#fff2d2'],[.73,'#f1d8ab'],[.86,'#cfb07d'],[.96,'#957748'],[1,'#6c5330']]);
+    gradient('tile',[[0,'#fffded'],[.10,'#fff6d8'],[.49,'#fff1ce'],[.84,'#f5dda5'],[1,'#deb777']],{x2:.18});
+    gradient('rolled-edge',[[0,'#7e4410'],[.07,'#ffce65'],[.13,'#fffae4'],[.20,'#d08c23'],
+      [.38,'#785020'],[.48,'#ffe2a0'],[.53,'#fff9de'],[.58,'#b96814'],[.82,'#7c4311'],[.92,'#fbc560'],[1,'#65360d']]);
     gradient('sides',[[0,'#4e2c13',.5],[.045,'#fff8dc',.52],[.09,'#dbb775',.28],[.2,'#fff8e8',.04],
       [.7,'#fff',0],[.92,'#997345',.15],[1,'#533817',.47]],{x2:1,y2:0});
     gradient('ink',[[0,'#283f6b'],[.26,'#122952'],[.8,'#0a1e42'],[1,'#081735']]);
     gradient('lacquer',[[0,'#3c7597'],[.1,'#afdcf0'],[.17,'#194574'],[.45,'#092140'],[.8,'#061127'],[1,'#285478']]);
-    gradient('glass',[[0,'#fff7cb',.04],[.17,'#fffbe9',.32],[.28,'#fffbe9',0],[.65,'#fffbe9',0],[1,'#34200f',.16]]);
+    gradient('glass',[[0,'#34263c',.6],[.09,'#513653',.31],[.21,'#f8efd8',.15],[.32,'#fff',0],
+      [.64,'#fff',0],[.84,'#392d44',.17],[.97,'#34273a',.47],[1,'#674524',.52]]);
+    // The stationary line on the glass fades across the printing to keep its ink legible.
+    gradient('payline',[[0,'#fff097'],[.11,'#ffbb46'],[.28,'#f8a63b',.56],[.38,'#ffd07e',.03],
+      [.62,'#ffd07e',.03],[.72,'#f8a63b',.56],[.89,'#ffbb46'],[1,'#fff097']],{x2:1,y2:0});
     const shadow = element('radialGradient',{id:prefix+'shadow'},defs);
     for (const [offset,opacity] of [[0,.83],[.54,.62],[1,0]]) {
       element('stop',{offset,'stop-color':'#030719','stop-opacity':opacity},shadow);
@@ -57,41 +66,46 @@ window.EventDeskLuckySpinBoard = (() => {
       element('ellipse',{cx:x,cy:161,rx:14,ry:21,fill:fill('brass'),stroke:'#805522','stroke-width':2},svg);
       element('ellipse',{cx:x,cy:161,rx:7,ry:12,fill:fill('lacquer'),stroke:'#f5d488'},svg);
     }
+    element('rect',{x:44,y:156,width:512,height:10,rx:5,fill:'#ffad21',opacity:.32},svg);
+    element('rect',{x:44,y:159.5,width:512,height:3,rx:1.5,fill:'#fff2a6'},svg);
 
     const reels = Array.from({length:3},(_,index) => {
       const group = element('g',{'data-spin-reel':index},svg);
       const panel = 'M-80 -98H77C88 -98 92 -55 92 0S88 98 77 98H-80C-90 98 -94 55 -94 0S-90 -98 -80 -98Z';
       const clip = element('clipPath',{id:prefix+'paper-'+index},defs);
       element('path',{d:panel},clip);
-      element('ellipse',{cx:1,cy:103,rx:108,ry:13,fill:fill('shadow')},group);
+      element('ellipse',{cx:4,cy:105,rx:106,ry:16,fill:fill('shadow')},group);
       element('ellipse',{cx:81,cy:0,rx:19,ry:102,fill:fill('brass'),stroke:'#673910','stroke-width':2},group);
       element('ellipse',{cx:85,cy:0,rx:11,ry:91,fill:fill('lacquer'),stroke:'#ffd47c','stroke-width':2},group);
       element('ellipse',{cx:87,cy:0,rx:5,ry:67,fill:fill('brass')},group);
-      element('path',{d:panel,fill:fill('porcelain'),stroke:fill('brass'),'stroke-width':7,'stroke-linejoin':'round'},group);
+      element('path',{d:panel,fill:fill('porcelain'),stroke:fill('brass'),'stroke-width':8,'stroke-linejoin':'round'},group);
       const band = element('g',{},element('g',{'clip-path':fill('paper-'+index)},group));
       const faces = Array.from({length:10},() => {
         const row = element('g',{},band);
-        element('path',{d:'M-72 -29H72',fill:'none',stroke:'#927249','stroke-opacity':.49,'stroke-width':1.1},row);
-        element('path',{d:'M-72 -27.5H72',fill:'none',stroke:'#fffcec','stroke-opacity':.88,'stroke-width':1},row);
-        const glyph = element('text',{x:0,y:-5,'font-family':'Georgia, Cambria, serif','font-size':68,'font-weight':700,
+        element('rect',{x:-79,y:-43,width:156,height:86,rx:12,fill:fill('tile'),stroke:'#9c661e','stroke-width':2.6},row);
+        element('path',{d:'M-76 28V-29Q-76-40-65-40H62Q72-40 74-32',fill:'none',stroke:'#fffde9','stroke-width':2.4},row);
+        const glyph = element('text',{x:-2,y:-5,'font-family':'Georgia, Cambria, serif','font-size':84,'font-style':'italic','font-weight':700,
           'font-variant-numeric':'lining-nums tabular-nums','text-anchor':'middle','dominant-baseline':'central',
           fill:fill('ink'),stroke:'#fff4d3','stroke-width':1.9,'paint-order':'stroke fill'},row);
         return {row,glyph};
       });
       element('path',{d:panel,fill:fill('sides')},group);
       element('path',{d:panel,fill:fill('glass')},group);
-      for (const x of [-86,78]) {
-        element('path',{d:'M'+x+' -98C'+(x-14)+' -72 '+(x-14)+' 69 '+x+' 98',
-          stroke:fill('brass'),'stroke-width':6,fill:'none'},group);
-        element('path',{d:'M'+(x-1)+' -98C'+(x-15)+' -71 '+(x-15)+' 67 '+(x-1)+' 97',
-          stroke:'#ffe3a2','stroke-width':1.25,fill:'none'},group);
+      for (const side of [-1,1]) {
+        const rim=element('g',{transform:'scale('+side+' 1)'},group);
+        element('path',{d:'M74-99Q89-103 94-78C102-37 102 41 94 79Q89 103 74 99C92 76 92-76 74-99Z',
+          fill:fill('rolled-edge'),stroke:'#9f651e','stroke-width':1.5},rim);
+        element('path',{d:'M78-97C93-83 98-31 97-9M96 43Q93 88 80 97',fill:'none',stroke:'#fff0b5','stroke-width':2.2},rim);
+        element('path',{d:'M76-96C91-69 91 66 76 96',fill:'none',stroke:'#653711','stroke-width':1.7},rim);
       }
+      element('rect',{x:-98,y:-4,width:196,height:8,rx:4,fill:fill('payline'),opacity:.22},group);
+      element('rect',{x:-98,y:-1.35,width:196,height:2.7,rx:1.35,fill:fill('payline')},group);
       return {group,band,faces,order:[],position:0,x:300,width:0,blurred:false};
     });
     // The index markers are fixed to the bearings, independently of the drums.
     for (const [x,dir] of [[41,1],[559,-1]]) {
-      element('path',{d:'M0 -7L11 0L0 7Z',transform:'translate('+x+' 161) scale('+dir+' 1)',
-        fill:'#ffd37b',stroke:'#84430c','stroke-width':1.6},svg);
+      element('path',{d:'M-3 -8L12 0L-3 8Z',transform:'translate('+x+' 161) scale('+dir+' 1)',
+        fill:'#fff2ac',stroke:'#e7942c','stroke-width':2},svg);
     }
 
     let count = 0, frame = 0, resizeFrame = 0, pending = null;
@@ -104,8 +118,8 @@ window.EventDeskLuckySpinBoard = (() => {
       resizeFrame=0;
       count=n;
       host.dataset.reelCount=String(n);
-      const width=n===3?158:186;
-      const lanes=reels.slice(0,n).map((reel,i) => ({reel,from:reel.width?reel.x:538,width:reel.width,x:locations[n][i]}));
+      const width=n===3?138:186;
+      const lanes=reels.slice(0,n).map((reel,i) => ({reel,from:reel.width?reel.x:516,width:reel.width,x:locations[n][i]}));
       for (const [i,reel] of reels.entries()) {
         reel.group.setAttribute('display',i<n?'inline':'none');
         if (i>=n) reel.width=0;
@@ -127,21 +141,23 @@ window.EventDeskLuckySpinBoard = (() => {
       }
       for (let i=0;i<10;i++) {
         const angle=(i-value)*STEP, depth=Math.cos(angle), face=reel.faces[i];
-        const visible=depth>.04;
+        const visible=depth>1/EYE;
         face.row.setAttribute('visibility',visible?'visible':'hidden');
         if (!visible) continue;
-        // Orthographic projection onto the curved paper strip: the pitch and the
-        // height of each printed digit both contract as it turns round the edge.
-        const y=RADIUS*Math.sin(angle);
-        face.row.setAttribute('transform','translate(0 '+y.toFixed(2)+') scale(1 '+depth.toFixed(4)+')');
-        face.row.setAttribute('opacity',(.48+.52*depth).toFixed(3));
+        // Project the tangent plate through a finite camera. Its center travels
+        // around the drum and its apparent height contracts toward the silhouette.
+        const distance=EYE-depth;
+        const y=RADIUS*FOCAL*Math.sin(angle)/distance;
+        const height=(EYE-1)*(EYE*depth-1)/(distance*distance);
+        face.row.setAttribute('transform','translate(0 '+y.toFixed(2)+') scale(1 '+height.toFixed(4)+')');
+        face.row.setAttribute('opacity',(.53+.47*height).toFixed(3));
       }
     }
     function shuffle(reel,keepVisible) {
       const digits=displayDigits([],10);
       if (keepVisible) {
         const previous=reel.order;
-        const fixed=previous.map((digit,i)=>Math.cos((i-reel.position)*STEP)>.04 ? digit : null);
+        const fixed=previous.map((digit,i)=>Math.cos((i-reel.position)*STEP)>1/EYE ? digit : null);
         const hidden=digits.filter(digit=>!fixed.includes(digit));
         reel.order=fixed.map(digit=>digit??hidden.shift());
       } else reel.order=digits;
