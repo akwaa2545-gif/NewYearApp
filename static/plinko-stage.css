@@ -433,7 +433,7 @@
     conic-gradient(from -23deg, #fff8dc, #dda336 12%, #642705 21%, #e9ac3d 32%, #fff6a5 43%, #9c520e 58%, #f6ce72 69%, #fff9c1 79%, #94510a 88%, #fff8dc) border-box;
   color: #fff3ce;
   box-shadow: inset 0 0 0 .26cqh #741602, inset 0 0 0 .48cqh #ffa940,
-    inset 0 -.6cqh 1.1cqh #ff6e14, 0 0 0 .15cqh #fff1ad, 0 var(--drop-depth, .52cqh) 0 .16cqh #713908,
+    inset 0 -.6cqh 1.1cqh #ff6e14, 0 0 0 .15cqh #fff1ad, 0 .52cqh 0 .16cqh #713908,
     0 .72cqh 1.15cqh #190811e8, 0 0 1.2cqh #ffab427f;
   text-shadow: 0 .2cqh .3cqh #45120a, 0 0 .65cqh #ff7d30;
   font: 900 clamp(13px, min(3cqh, 1.9cqw), 42px)/.94 "Segoe UI", sans-serif;
@@ -442,7 +442,15 @@
   transition: filter .16s ease, box-shadow .16s ease;
 }
 
-.is-quick-plinko-view .plinko-machine .plinko-drop::before { content: none; }
+.is-quick-plinko-view .plinko-machine .plinko-drop::before {
+  content: '';
+  position: absolute;
+  inset: -.9cqh;
+  border-radius: inherit;
+  opacity: 0;
+  box-shadow: 0 0 0 .13cqh #ffdc868c, 0 0 1.15cqh .22cqh #ffac546e;
+  pointer-events: none;
+}
 .is-quick-plinko-view .plinko-machine .plinko-drop::after {
   content: '';
   width: .65em;
@@ -453,9 +461,23 @@
 }
 
 .is-quick-plinko-view .plinko-machine .plinko-drop:enabled:hover { filter: brightness(1.1); }
-.is-quick-plinko-view .plinko-machine .plinko-drop:enabled:active {
-  --drop-depth: .24cqh;
-  filter: brightness(.94);
+.is-quick-plinko-view .plinko-machine .plinko-drop:enabled:active,
+.is-quick-plinko-view .plinko-machine .plinko-drop:disabled {
+  opacity: 1;
+  filter: none;
+  box-shadow: inset 0 .53cqh .85cqh .14cqh #4c0008ed, inset 0 0 0 .43cqh #c87b2b,
+    inset 0 -.25cqh .53cqh #ff772a91, 0 0 0 .15cqh #fff1ad, 0 .2cqh 0 .13cqh #713908,
+    0 .38cqh .68cqh #190811cf, 0 0 .68cqh #ffab4233;
+}
+
+.is-quick-plinko-view .plinko-machine:has(.plinko-ball-trail.is-moving) .plinko-drop:disabled::before {
+  opacity: .45;
+  animation: plinko-drop-pulse 1.45s ease-in-out infinite;
+}
+
+@keyframes plinko-drop-pulse {
+  0%, 100% { opacity: .24; }
+  50% { opacity: .72; }
 }
 
 @keyframes plinko-controls-arrive {
@@ -491,6 +513,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .is-quick-plinko-view .plinko-machine .plinko-drop { transition: none; }
+  .is-quick-plinko-view .plinko-machine:has(.plinko-ball-trail.is-moving) .plinko-drop:disabled::before { animation: none; }
   .plinko-machine, .plinko-progress, .plinko-drop { transition: none; }
   .plinko-drop:enabled, .is-digit-game-playing .plinko-progress, .is-digit-game-playing .plinko-id-digit.is-filled,
   .is-quick-plinko-view .plinko-progress .plinko-id-digit.is-filled { animation: none; }
