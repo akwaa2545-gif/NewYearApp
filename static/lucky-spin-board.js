@@ -213,7 +213,8 @@ window.EventDeskLuckySpinBoard = (() => {
         delete reel.group.dataset.centerDigit;
         const target=reel.order.indexOf(digit);
         const distance=20+(target-start+10)%10;
-        return {reel,start,distance,duration:1680+i*155,lastRow:Math.floor(start),stopped:false};
+        // Start together, then leave a readable beat between successive landings.
+        return {reel,start,distance,duration:2450+i*1150,lastRow:Math.floor(start),stopped:false};
       });
       if (reducedMotion?.matches) {
         digits.forEach((digit,i)=>{settle(reels[i],digit); onStop?.(i);});
@@ -238,8 +239,8 @@ window.EventDeskLuckySpinBoard = (() => {
             onStop?.(i);
             continue;
           }
-          const row=drive.start+drive.distance*reelTravel(t,.14,.62);
-          position(drive.reel,row,t>.09 && t<.68);
+          const row=drive.start+drive.distance*reelTravel(t,.14,.70);
+          position(drive.reel,row,t>.09 && t<.60);
           if (Math.floor(row)!==drive.lastRow && now-lastClick>=56) { onTick?.(i); lastClick=now; }
           drive.lastRow=Math.floor(row);
         }

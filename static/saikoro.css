@@ -117,29 +117,3 @@
   #luckySpinLever:enabled:not(.is-dragging,.is-pulling) .spin-lever-arm { transition: none; }
   #luckySpinLever.is-pulling .spin-lever-arm { animation: none; }
 }
-
-.is-saikoro-view #plinkoResultDigit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  column-gap: .75cqw;
-  width: 90%;
-  min-width: 0;
-  height: min(100%, 16.8cqh);
-  aspect-ratio: auto;
-}
-.is-saikoro-view .saikoro-result-face {
-  position: relative;
-  flex: 0 1 auto;
-  min-width: 0;
-  height: 100%;
-  max-width: 46%;
-  aspect-ratio: 3 / 4;
-}
-.is-saikoro-view .saikoro-result-face .plinko-led-glyph {
-  display: block;
-  inset: 0;
-  transform: none;
-  width: 100%;
-  height: 100%;
-}

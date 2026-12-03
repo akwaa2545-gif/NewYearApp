@@ -21,6 +21,44 @@ test('the live wheel gives each candidate the same angular share, including tiny
   }
 });
 
+test('the live wheel takes a sustained braking pass before revealing the saved sector', async () => {
+  const animations = [];
+  function surface() {
+    return {
+      style:{}, dataset:{}, children:[], attrs:{}, classList:{add(){}, remove(){}},
+      setAttribute(k,v){ this.attrs[k]=v; },
+      append(...nodes){ this.children.push(...nodes); },
+      replaceChildren(...nodes){ this.children=nodes; },
+      querySelector(selector){ return this.children.find(node=>selector.includes('"'+node.attrs['data-wheel-digit']+'"')); },
+      animate(frames,timing){
+        let finish;
+        const finished = new Promise(resolve=>{finish=resolve;});
+        const animation = {frames,timing,finished,finish,cancel(){}};
+        animations.push(animation);
+        return animation;
+      }
+    };
+  }
+  const dial=surface(), window={};
+  vm.runInNewContext(fs.readFileSync('static/weighted-wheel.js','utf8'), {
+    window,document:{createElementNS:surface,getElementById:surface},
+    requestAnimationFrame:()=>1, cancelAnimationFrame(){}
+  });
+  const wheel=window.EventDeskWeightedWheel.create(dial,{matches:false});
+  wheel.render(['9','0','2'].map(digit=>({digit})));
+  const play=wheel.play('0',{forced:false});
+  const [rotor,...labels]=animations;
+  assert.ok(rotor.timing.duration>=3500);
+  assert.deepEqual(labels.map(label=>label.timing),[rotor.timing,rotor.timing,rotor.timing]);
+  const angle=Number(rotor.frames.at(-1).transform.match(/[\d.]+/)[0]);
+  assert.equal(angle%360,180,'Middle of the saved 0 sector finishes under the pointer');
+  const target=dial.children[1].children[1].children[1];
+  assert.equal(target.dataset.plinkoDigit,undefined);
+  rotor.finish();
+  assert.strictEqual(await play,target);
+  assert.equal(target.dataset.plinkoDigit,'0');
+});
+
 function cabinet() {
   function surface() {
     return {style:{}, animate(frames) {

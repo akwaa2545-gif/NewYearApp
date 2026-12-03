@@ -518,6 +518,17 @@
   .event-header,.is-overview .poster-prize,.energy-controls::after { animation: none; }
 }
 
+/* The reel show borrows the arcade scoreboard and leaves room for the central prize. */
+#standardPanelMount .plinko-progress {
+  top: 24%;
+  left: auto;
+  right: 1.4%;
+  translate: none;
+  scale: .75;
+  transform-origin: top right;
+}
+#standardPanelMount :is(.plinko-stats, .plinko-message, .plinko-drop) { display: none; }
+
 /* One light cue follows the enabled control on the shared projector stage. */
 .is-standard-draw #confirmProjectorDraw,
 .is-digit-game-playing #plinkoDrop { anchor-name: --ready-draw-button; }

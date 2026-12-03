@@ -331,7 +331,7 @@
           </svg>
         </div>
       </div>
-      <div class="plinko-progress">
+      <div id="drawScoreboardPanel" class="plinko-progress">
         <svg class="plinko-panel-art" viewBox="0 0 440 423" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="plinko-panel-gold" x2=".72" y2="1" gradientUnits="objectBoundingBox">
@@ -507,6 +507,9 @@
     </section>
 
     <section id="drawStage" class="projector-stage" hidden>
+      <aside id="standardScoreboard" class="is-quick-plinko-view" aria-label="Draw scoreboard" hidden>
+        <div id="standardPanelMount" class="plinko-stage is-plinko-playing is-digit-game-playing"></div>
+      </aside>
       <div class="id-draw-wrap">
         <svg class="reel-circuits" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>

@@ -45,6 +45,7 @@ function bindSpinLever(lever, spin, reducedMotion) {
 }
 
 function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels, quick = false}) {
+  const {arcadeTurnEnd, lastArcadeDigits, createLandedReveal, renderLandedResult, setScoreboardDigit} = window.EventDeskDigitDraw;
   const element = id => document.getElementById(id);
   const stage = element('plinkoStage'), machine = element('plinkoMachine');
   const drop = element(reels ? 'luckySpinLever' : 'plinkoDrop'), retry = element('plinkoRetry');
@@ -125,20 +126,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
     return reducedMotion.matches ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  function setScoreboardDigit(element, value) {
-    element.textContent = value;
-    if (!value) return;
-    const svgNamespace = 'http://www.w3.org/2000/svg';
-    const glyph = document.createElementNS(svgNamespace, 'svg');
-    glyph.setAttribute('viewBox', '0 0 6 8');
-    glyph.setAttribute('class', 'plinko-led-glyph');
-    glyph.setAttribute('aria-hidden', 'true');
-    const pixels = document.createElementNS(svgNamespace, 'use');
-    pixels.setAttribute('href', `#plinko-led-glyph-${value === '–' ? 'dash' : value}`);
-    glyph.append(pixels);
-    element.append(glyph);
-  }
-
   function renderDigits(prefix, length, active = false) {
     if (progress.children.length !== length) {
       progress.replaceChildren(...Array.from({length}, () => {
@@ -160,30 +147,31 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
     else progress.setAttribute('aria-label', prefix ? `Employee ID ${prefix}` : 'Employee ID');
   }
 
-  function showLandedReels(digits) {
-    resultDigit.replaceChildren();
-    resultDigit.dataset.landed = digits;
-    resultDigit.setAttribute('aria-label', digits.split('').join(' '));
-    for (const digit of digits) {
-      const face = document.createElement('span');
-      face.className = 'saikoro-result-face plinko-scoreboard-digit';
-      face.dataset.plinkoDigit = digit;
-      setScoreboardDigit(face, digit);
-      resultDigit.append(face);
-    }
+  function presentStops(next) {
+    return createLandedReveal({
+      onResult:digits => renderLandedResult(resultDigit, digits, !reducedMotion.matches),
+      onTransfer:transfer,
+      onId:prefix => renderDigits(prefix, next.id_length, prefix.length < next.id_length),
+      isCurrent:() => selected && draw?.id === next.id
+    });
   }
 
   async function revealReelSpin(next, offset) {
-    const digits = next.prefix.slice(offset, window.EventDeskDigitDraw.arcadeTurnEnd(offset));
+    const digits = next.prefix.slice(offset, arcadeTurnEnd(offset));
+    const reveal = presentStops(next);
+    let lastReveal;
     presentingRound = true;
     audio?.startReels?.();
-    await reels.play([...digits], {onTick:() => audio?.reelMechanism?.('tick'), onStop:() => audio?.reelMechanism?.('brake')});
+    await reels.play([...digits], {
+      onTick:() => audio?.reelMechanism?.('tick'),
+      onStop:index => {
+        audio?.reelMechanism?.('brake');
+        lastReveal = reveal(next.prefix.slice(0, offset + index + 1));
+      }
+    });
     audio?.finishDraw();
-    showLandedReels(digits);
-    await pause(240);
-    await Promise.all(Array.from(resultDigit.children, (face, i) => transfer(face, offset + i)));
-    renderDigits(next.prefix, next.id_length);
-    audio?.lockDigit(Math.min(6, offset + digits.length - 1));
+    await lastReveal;
+    audio?.lockDigit(offset + digits.length - 1);
   }
 
   function renderBoard(round, digits) {
@@ -198,7 +186,9 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
     const visible = selected && settled;
     const active = draw?.status === 'active';
     const completed = draw?.status === 'completed' && Boolean(draw.winner);
-    const playing = visible && (active || (entered && !completed));
+    // A poll during the final reading beat must leave the completed ID on stage.
+    const showingFinalId = quick && completed && working && presentingRound;
+    const playing = visible && (active || showingFinalId || (entered && !completed));
     if (visible && active) hasPlayed = true;
     document.getElementById('presentation').classList.toggle('is-digit-game-playing', playing);
     stage.hidden = !visible;
@@ -234,19 +224,17 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
       message.textContent = '';
       delete message.dataset.availability;
     }
-    progress.hidden = (!active && !quickReady) || !showId;
+    progress.hidden = (!active && !quickReady && !showingFinalId) || !showId;
     element('plinkoIdLabel').hidden = progress.hidden;
     if (!presentingRound) renderDigits(active ? draw.prefix : '', length, active);
-    if (reels && playing && !working && !presentingRound) {
+    if (quick && playing && !working && !presentingRound) {
       const prefix = draw?.prefix || '';
-      const lastRoll = window.EventDeskDigitDraw.lastArcadeDigits(prefix);
+      const lastRoll = lastArcadeDigits(prefix);
       if (resultDigit.dataset.landed !== lastRoll) {
-        showLandedReels(lastRoll);
-        if (lastRoll) reels.setRestingDigits([...lastRoll]);
+        renderLandedResult(resultDigit, lastRoll);
+        if (reels && lastRoll) reels.setRestingDigits([...lastRoll]);
       }
-      reels.prepareRoll(window.EventDeskDigitDraw.arcadeTurnEnd(prefix.length) - prefix.length);
-    } else if (!reels && quick && active && !working && draw.prefix && resultDigit.textContent !== draw.prefix.at(-1)) {
-      setScoreboardDigit(resultDigit, draw.prefix.at(-1));
+      if (reels) reels.prepareRoll(arcadeTurnEnd(prefix.length) - prefix.length);
     }
     if (!reels && (active || quickReady)) {
       const round = active ? (draw.round ?? 0) : 0;
@@ -276,11 +264,8 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
       startAttempted = false;
       slotKey = '';
       board.reset();
-      if (resultDigit) resultDigit.textContent = '';
-      if (reels) {
-        delete resultDigit.dataset.landed;
-        drop.hidden = true;
-      }
+      if (resultDigit) renderLandedResult(resultDigit, '');
+      if (reels) drop.hidden = true;
       message.textContent = '';
     }
     selected = visible;
@@ -408,7 +393,6 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
       if (!reels && quick && action === 'drop' && !replay) rememberReveal({id:body.draw_id, round:body.round});
       if (!reels && quick && action !== 'start' && !replay) {
         await boardReady;
-        if (resultDigit.textContent) await pause(180);
       }
       const result = action === 'reveal' ? null : await request(action, body);
       const next = result?.draw ?? draw;
@@ -426,19 +410,19 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
           await renderBoard(body.round, window.EventDeskDigitDraw.displayDigits(round.selected_digit));
         }
         if (forced) message.textContent = 'Confirming the saved digit.';
-        if (resultDigit) resultDigit.textContent = '';
         if (!forced) audio?.startDraw();
         const slot = await board.play(round.selected_digit, {forced, onPegHit:audio?.pegHit, round:before.round});
-        if (resultDigit) setScoreboardDigit(resultDigit, round.selected_digit);
         audio?.finishDraw();
         audio?.lockDigit(Math.min(before.prefix.length, 6));
-        await pause(quick ? 520 : (forced ? 420 : 680));
-        await transfer(resultDigit ?? slot, before.prefix.length);
         if (quick) {
           const count = before.round + 1;
-          renderDigits(next.prefix.slice(0, count), next.id_length, count < next.id_length);
+          await presentStops(next)(next.prefix.slice(0, count));
           rememberReveal(next.status === 'completed' && count < next.round ? {id:next.id, round:count} : null);
-        } else if (wheel) {
+        } else {
+          await pause(forced ? 420 : 680);
+          await transfer(slot, before.prefix.length);
+        }
+        if (!quick && wheel) {
           renderDigits(next.prefix.slice(0, before.round + 1), next.id_length, true);
           for (const step of next.rounds.slice(before.round + 1)) {
             message.textContent = step.forced ? 'Confirming the saved digit.' : '';
@@ -451,7 +435,7 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
             await transfer(label, step.index);
             renderDigits(next.prefix.slice(0, step.index + 1), next.id_length, true);
           }
-        } else if (next.remaining_count === 1 && next.prefix.length > before.prefix.length + 1) {
+        } else if (!quick && next.remaining_count === 1 && next.prefix.length > before.prefix.length + 1) {
           message.textContent = 'One employee remains. Confirming the remaining fixed digits.';
           for (let length = before.prefix.length + 1; length <= next.prefix.length; length += 1) {
             renderDigits(next.prefix.slice(0, length), next.id_length);
@@ -459,16 +443,17 @@ function create({audio, reducedMotion, getCsrf, onChange, onWinner, wheel, reels
           }
         }
       }
-      presentingRound = false;
       if (result) accept(result);
       const visibleDraw = shownDraw();
+      presentingRound = quick && !replay && Boolean(round) && visibleDraw?.status === 'completed';
       if (visibleDraw?.status === 'active') {
         hasPlayed = true;
         display();
         if (!quick) await pause(action === 'start' ? 560 : 270);
       } else if (visibleDraw?.status === 'completed' && round && selected && !replay) {
         if (!quick) display();
-        await pause(quick ? 540 : 680);
+        if (quick) await new Promise(resolve => setTimeout(resolve, 540));
+        else await pause(680);
       }
       if (visibleDraw?.status !== 'completed' || !round || replay) {
         if (round && !replay) await pause(quick ? 85 : 150);

@@ -11,6 +11,70 @@ window.EventDeskDigitDraw = (() => {
     const start = arcadeTurnEnds.findLast(end => end < prefix.length) ?? 0;
     return prefix.slice(start);
   }
+  // Queue physical stops so a slow frame or simultaneous stop cannot skip a reading beat.
+  function createLandedReveal({onResult, onId, onTransfer, isCurrent = () => true,
+      wait = ms => new Promise(resolve => setTimeout(resolve, ms))}) {
+    let queued = Promise.resolve();
+    return prefix => {
+      queued = queued.then(async () => {
+        if (!isCurrent()) return;
+        const face = onResult(lastArcadeDigits(prefix));
+        await wait(850);
+        if (!isCurrent()) return;
+        if (onTransfer) await onTransfer(face, prefix.length - 1);
+        if (isCurrent()) onId(prefix);
+      });
+      return queued;
+    };
+  }
+
+  function setScoreboardDigit(element, value) {
+    element.textContent = value;
+    if (!value) return;
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const glyph = document.createElementNS(svgNamespace, 'svg');
+    glyph.setAttribute('viewBox', '0 0 6 8');
+    glyph.setAttribute('class', 'plinko-led-glyph');
+    glyph.setAttribute('aria-hidden', 'true');
+    const pixels = document.createElementNS(svgNamespace, 'use');
+    pixels.setAttribute('href', `#plinko-led-glyph-${value === '–' ? 'dash' : value}`);
+    glyph.append(pixels);
+    element.append(glyph);
+  }
+
+  function renderLandedResult(host, digits, animate = false) {
+    // Preserve the earlier LED faces while appending the next digit of this turn.
+    const previous = host.dataset.landed || '';
+    const motion = animate && host.animate;
+    const lefts = motion ? Array.from(host.children, face => face.getBoundingClientRect().left) : [];
+    let start = previous.length;
+    if (!digits || !digits.startsWith(previous) || host.children.length !== start) {
+      host.replaceChildren();
+      start = 0;
+    }
+    for (const digit of digits.slice(start)) {
+      const face = document.createElement('span');
+      face.className = 'plinko-result-face plinko-scoreboard-digit';
+      face.dataset.plinkoDigit = digit;
+      setScoreboardDigit(face, digit);
+      host.append(face);
+    }
+    if (motion && digits !== previous) {
+      const timing = {duration:230, easing:'ease-out'};
+      Array.from(host.children).forEach((face, index) => {
+        if (index < start) {
+          const dx = lefts[index] - face.getBoundingClientRect().left;
+          face.animate([{transform:`translateX(${dx}px)`}, {transform:'none'}], timing);
+        } else {
+          face.animate([{opacity:.3, transform:'translateY(.35cqh)'}, {opacity:1, transform:'none'}], timing);
+        }
+      });
+    }
+    host.dataset.landed = digits;
+    host.setAttribute('aria-label', digits.split('').join(' '));
+    return host.children[digits.length - 1];
+  }
+
   const ROWS_PER_TURN = 10;
   const config = Object.freeze({
     firstStopMs: 5000,
@@ -144,6 +208,7 @@ window.EventDeskDigitDraw = (() => {
       if (options.reducedMotion) {
         options.onStep?.({index:WIDTH - 1, digit:Number(id[WIDTH - 1]), duration:0});
         show(id);
+        for (let index = 0; index < WIDTH; index++) options.onLand?.(id.slice(0, index + 1));
         onComplete();
         return true;
       }
@@ -171,6 +236,7 @@ window.EventDeskDigitDraw = (() => {
             reel.cell.classList.remove('is-active');
             reel.cell.classList.add('is-locked');
             locked++;
+            options.onLand?.(id.slice(0, locked));
             if (elapsed - wheel.duration < 100) options.onTick?.({index, phase:'stop', progress:1});
             continue;
           }
@@ -204,5 +270,6 @@ window.EventDeskDigitDraw = (() => {
     reset();
     return {reset, pending, show, play, isSpinning:() => frame !== null};
   }
-  return {create, normalize, config, displayDigits, reelTravel:distance, arcadeTurnEnd, lastArcadeDigits};
+  return {create, normalize, config, displayDigits, reelTravel:distance, arcadeTurnEnd, lastArcadeDigits,
+    createLandedReveal, renderLandedResult, setScoreboardDigit};
 })();

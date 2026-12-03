@@ -96,7 +96,7 @@ window.EventDeskWeightedWheel = (() => {
       const targetAngle = sector.end - sector.start === 360 ? 0 : 360 - sector.middle;
       const next = angle + (forced ? 0 : 1080) + normalize(targetAngle - angle);
       if (!forced && !reducedMotion.matches) {
-        const timing = {duration:2850, easing:'cubic-bezier(.38,0,.13,1)'};
+        const timing = {duration:3650, easing:'cubic-bezier(.31,0,.25,1)'};
         rotor.classList.add('is-spinning');
         const spin = rotor.animate([{transform:'rotate(' + angle + 'deg)'}, {transform:'rotate(' + next + 'deg)'}], timing);
         movement = spin;
