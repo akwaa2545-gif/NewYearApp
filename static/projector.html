@@ -254,7 +254,7 @@
         <div id="plinkoBoard"></div>
       </div>
       <div class="plinko-progress">
-        <svg class="plinko-panel-art" viewBox="0 0 440 408" preserveAspectRatio="none" aria-hidden="true">
+        <svg class="plinko-panel-art" viewBox="0 0 440 423" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="plinko-panel-gold" x2=".72" y2="1" gradientUnits="objectBoundingBox">
               <stop stop-color="#331503"/><stop offset=".09" stop-color="#fff4be"/>
@@ -272,11 +272,11 @@
               <stop stop-color="#f7d784"/><stop offset=".39" stop-color="#2594f7"/><stop offset=".65" stop-color="#1d247e"/>
               <stop offset=".89" stop-color="#007ef8"/><stop offset="1" stop-color="#9ffbff"/>
             </linearGradient>
-            <linearGradient id="plinko-panel-glass" x2="0" y2="1" gradientUnits="objectBoundingBox">
-              <stop stop-color="#16478c"/><stop offset=".20" stop-color="#07163b"/>
-              <stop offset=".26" stop-color="#380a11"/><stop offset=".53" stop-color="#210408"/>
-              <stop offset=".87" stop-color="#620b0d"/><stop offset="1" stop-color="#290710"/>
-            </linearGradient>
+            <radialGradient id="plinko-panel-glass" cx=".51" cy=".10" r=".90">
+              <stop stop-color="#1564ce"/><stop offset=".22" stop-color="#102b75"/>
+              <stop offset=".54" stop-color="#080f32"/><stop offset=".85" stop-color="#0a1746"/>
+              <stop offset="1" stop-color="#092b62"/>
+            </radialGradient>
             <pattern id="plinko-led-gold-dot" width="1" height="1" patternUnits="userSpaceOnUse">
               <circle cx=".5" cy=".5" r=".38" fill="#ffda74"/>
               <circle cx=".47" cy=".45" r=".29" fill="#fff8cb"/>
@@ -312,58 +312,53 @@
               <path fill="url(#plinko-led-gold-dot)" transform="translate(.5 .5)" d="M1 0h1v1h-1z M2 0h1v1h-1z M3 0h1v1h-1z M0 1h1v1h-1z M1 1h1v1h-1z M3 1h1v1h-1z M4 1h1v1h-1z M0 2h1v1h-1z M1 2h1v1h-1z M3 2h1v1h-1z M4 2h1v1h-1z M1 3h1v1h-1z M2 3h1v1h-1z M3 3h1v1h-1z M4 3h1v1h-1z M3 4h1v1h-1z M4 4h1v1h-1z M3 5h1v1h-1z M4 5h1v1h-1z M1 6h1v1h-1z M2 6h1v1h-1z M3 6h1v1h-1z"/>
             </symbol>
             <symbol id="plinko-led-glyph-dash" viewBox="0 0 6 8">
-              <path fill="url(#plinko-led-gold-dot)" transform="translate(.5 .5)" d="M1 3h1v1h-1z M2 3h1v1h-1z M3 3h1v1h-1z"/>
+              <path fill="url(#plinko-led-gold-dot)" transform="translate(.5 .5)" d="M0 3h5v1H0Z"/>
             </symbol>
-            <pattern id="plinko-panel-matrix" width="3.5" height="3" patternUnits="userSpaceOnUse">
-              <circle cx="1.75" cy="1.5" r=".79" fill="#ff3c22"/>
-            </pattern>
-            <linearGradient id="plinko-panel-matrix-fade" x2="0" y2="1" gradientUnits="objectBoundingBox">
-              <stop offset=".17" stop-color="white" stop-opacity="0"/><stop offset=".24" stop-color="white" stop-opacity=".41"/>
-              <stop offset=".53" stop-color="white" stop-opacity=".26"/><stop offset=".84" stop-color="white" stop-opacity=".61"/>
-              <stop offset=".98" stop-color="white" stop-opacity=".23"/>
-            </linearGradient>
-            <mask id="plinko-panel-screen" maskUnits="userSpaceOnUse" x="0" y="0" width="440" height="408">
-              <rect width="440" height="408" fill="url(#plinko-panel-matrix-fade)"/>
-            </mask>
             <radialGradient id="plinko-panel-bloom">
               <stop stop-color="#fff6c4"/><stop offset=".43" stop-color="#ffbf39" stop-opacity=".72"/>
               <stop offset="1" stop-color="#ff8000" stop-opacity="0"/>
             </radialGradient>
-            <path id="plinko-panel-outline" d="M49 61H84Q117 61 133 46Q153 28 178 28Q198 7 220 7Q242 7 262 28Q287 28 307 46Q323 61 356 61H391Q432 61 432 105V338Q432 389 384 390H171Q149 390 127 381L38 337Q8 325 8 303V105Q8 61 49 61Z"/>
+            <path id="plinko-panel-outline"
+                  d="M8 112Q8 87 34 74C75 56 119 52 151 33Q176 17 192 9Q220 -3 246 9Q271 20 289 33C321 52 365 56 406 74Q432 87 432 112V340Q432 389 385 390H176Q152 390 135 382L40 323Q8 308 8 284Z"/>
             <g id="plinko-panel-lamp">
               <circle r="15" fill="url(#plinko-panel-bloom)"/>
               <circle r="7.6" fill="#ffcb63"/><circle r="5.6" fill="#fffad8"/>
               <circle r="3.2" cx="-1" cy="-1" fill="#fff"/>
             </g>
           </defs>
-          <use href="#plinko-panel-outline" transform="translate(0 8)" fill="#070c2a" stroke="#010726" stroke-width="6"/>
-          <use href="#plinko-panel-outline" fill="url(#plinko-panel-gold)" stroke="#fff3b0" stroke-width="2.2"/>
-          <use href="#plinko-panel-outline" transform="translate(8 6) scale(.964 .968)" fill="url(#plinko-panel-metal)" stroke="#6d3809" stroke-width="3"/>
-          <use href="#plinko-panel-outline" transform="translate(22 14) scale(.9 .926)" fill="url(#plinko-panel-glass)" stroke="#fff3bd" stroke-width="2.4"/>
-          <g mask="url(#plinko-panel-screen)">
-            <use href="#plinko-panel-outline" transform="translate(27 18) scale(.878 .904)" fill="url(#plinko-panel-matrix)"/>
-          </g>
+          <path id="plinko-panel-base" d="M133 385Q144 370 284 370Q416 370 426 385V406Q419 421 281 421Q154 421 133 406Z"
+                fill="url(#plinko-panel-metal)" stroke="#f5bf60" stroke-width="1.8"/>
+          <path d="M133 385Q144 370 284 370Q416 370 426 385Q424 401 280 401Q156 401 133 385Z"
+                fill="url(#plinko-panel-gold)" stroke="#fff0ad" stroke-width="1.7"/>
+          <path d="M138 396Q160 412 280 412Q407 412 422 397" fill="none" stroke="#ffdd88" stroke-width="2.2"/>
+          <use href="#plinko-panel-outline" transform="translate(0 8)" fill="#150c20" stroke="#10091a" stroke-width="6"/>
+          <use href="#plinko-panel-outline" fill="url(#plinko-panel-gold)" stroke="#fff2b1" stroke-width="2.7"/>
+          <use href="#plinko-panel-outline" transform="translate(8 6) scale(.964 .968)" fill="url(#plinko-panel-metal)" stroke="#713905" stroke-width="3"/>
+          <use href="#plinko-panel-outline" transform="translate(22 14) scale(.9 .926)" fill="url(#plinko-panel-glass)" stroke="#fff3bd" stroke-width="2.7"/>
           <use href="#plinko-panel-outline" transform="translate(27 18) scale(.878 .904)" fill="none" stroke="url(#plinko-panel-rail)" stroke-width="3.4"/>
-          <path d="M220 22L226 38L244 38L230 49L235 66L220 56L205 66L210 49L196 38L214 38Z"
-                fill="url(#plinko-panel-metal)" stroke="#fff6b2" stroke-width="2"/>
-          <path d="M151 47L190 77M282 47L251 77M173 39L201 72M267 39L238 72M129 62L179 77M307 62L259 77"
-                stroke="#5ce3ff" stroke-width="2" opacity=".7"/>
-          <path d="M65 342L125 372Q140 381 163 381H382Q396 381 398 368" fill="none" stroke="#20c5ff" stroke-width="4" class="plinko-panel-underlight"/>
+          <path d="M220 81L120 63M220 81L148 50M220 81L179 36M220 81L200 28M220 81L240 28M220 81L261 36M220 81L292 50M220 81L320 63"
+                fill="none" stroke="#16a9ff" stroke-width="2.3" class="plinko-panel-underlight"/>
+          <path d="M220 22L227 39L246 39L231 51L237 70L220 58L203 70L209 51L194 39L213 39Z"
+                fill="url(#plinko-panel-metal)" stroke="#fff5aa" stroke-width="2.4"/>
+          <path d="M71 335L143 378Q158 382 171 382H382Q398 382 404 369"
+                fill="none" stroke="#28cdff" stroke-width="4" class="plinko-panel-underlight"/>
           <g class="plinko-panel-lamps">
-            <use href="#plinko-panel-lamp" x="42" y="78"/><use href="#plinko-panel-lamp" x="81" y="70"/>
-            <use href="#plinko-panel-lamp" x="122" y="63"/><use href="#plinko-panel-lamp" x="165" y="39"/>
-            <use href="#plinko-panel-lamp" x="275" y="39"/><use href="#plinko-panel-lamp" x="318" y="63"/>
-            <use href="#plinko-panel-lamp" x="359" y="70"/><use href="#plinko-panel-lamp" x="398" y="78"/>
-            <use href="#plinko-panel-lamp" x="20" y="119"/><use href="#plinko-panel-lamp" x="420" y="119"/>
-            <use href="#plinko-panel-lamp" x="20" y="169"/><use href="#plinko-panel-lamp" x="420" y="169"/>
-            <use href="#plinko-panel-lamp" x="20" y="219"/><use href="#plinko-panel-lamp" x="420" y="219"/>
-            <use href="#plinko-panel-lamp" x="20" y="269"/><use href="#plinko-panel-lamp" x="420" y="269"/>
-            <use href="#plinko-panel-lamp" x="23" y="311"/><use href="#plinko-panel-lamp" x="420" y="319"/>
-            <use href="#plinko-panel-lamp" x="58" y="343"/><use href="#plinko-panel-lamp" x="112" y="369"/>
-            <use href="#plinko-panel-lamp" x="155" y="378"/><use href="#plinko-panel-lamp" x="200" y="378"/>
-            <use href="#plinko-panel-lamp" x="239" y="378"/><use href="#plinko-panel-lamp" x="289" y="378"/>
-            <use href="#plinko-panel-lamp" x="339" y="378"/>
-            <use href="#plinko-panel-lamp" x="390" y="375"/>
+            <use href="#plinko-panel-lamp" x="37" y="82"/><use href="#plinko-panel-lamp" x="403" y="82"/>
+            <use href="#plinko-panel-lamp" x="74" y="68"/><use href="#plinko-panel-lamp" x="366" y="68"/>
+            <use href="#plinko-panel-lamp" x="113" y="56"/><use href="#plinko-panel-lamp" x="327" y="56"/>
+            <use href="#plinko-panel-lamp" x="150" y="43"/><use href="#plinko-panel-lamp" x="290" y="43"/>
+            <use href="#plinko-panel-lamp" x="183" y="25"/><use href="#plinko-panel-lamp" x="257" y="25"/>
+            <use href="#plinko-panel-lamp" x="220" y="13"/>
+            <use href="#plinko-panel-lamp" x="20" y="117"/><use href="#plinko-panel-lamp" x="420" y="117"/>
+            <use href="#plinko-panel-lamp" x="20" y="160"/><use href="#plinko-panel-lamp" x="420" y="160"/>
+            <use href="#plinko-panel-lamp" x="20" y="203"/><use href="#plinko-panel-lamp" x="420" y="203"/>
+            <use href="#plinko-panel-lamp" x="20" y="246"/><use href="#plinko-panel-lamp" x="420" y="246"/>
+            <use href="#plinko-panel-lamp" x="20" y="289"/><use href="#plinko-panel-lamp" x="420" y="289"/>
+            <use href="#plinko-panel-lamp" x="51" y="320"/><use href="#plinko-panel-lamp" x="420" y="333"/>
+            <use href="#plinko-panel-lamp" x="98" y="348"/><use href="#plinko-panel-lamp" x="403" y="365"/>
+            <use href="#plinko-panel-lamp" x="144" y="376"/><use href="#plinko-panel-lamp" x="191" y="379"/>
+            <use href="#plinko-panel-lamp" x="241" y="379"/><use href="#plinko-panel-lamp" x="292" y="379"/>
+            <use href="#plinko-panel-lamp" x="343" y="379"/><use href="#plinko-panel-lamp" x="385" y="376"/>
           </g>
         </svg>
         <dl id="plinkoStats" class="plinko-stats" hidden>
